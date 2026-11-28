@@ -493,3 +493,73 @@ Diretrizes para a avaliação:
 **Pergunta central:** O NEXUS, na forma atual e com a arquitetura de produto, código e documentação que possui, é uma ferramenta adequada para resolver o problema que motivou sua criação — e o benefício que oferece justifica sua complexidade e seu custo de manutenção?
 
 A avaliação deve ser independente, crítica e prática. O objetivo não é preservar o projeto a qualquer custo; é descobrir qual caminho faz mais sentido diante das evidências.
+
+
+---
+
+## 15. Investigação adicional: como antecipar lacunas de produto e implementação
+
+Além de avaliar o estado atual do NEXUS, o Conselho deve analisar uma questão de engenharia de produto que é central para sua evolução:
+
+**Como desenvolver o NEXUS de modo sistemático para descobrir necessidades, capacidades ausentes e inconsistências antes que elas só sejam percebidas quando um usuário encontra um caso específico?**
+
+O problema pode ser ilustrado pela recorrência. O aplicativo passou a oferecer tarefas recorrentes. Porém, compromissos e eventos também podem se repetir na vida real: uma consulta semanal, uma reunião mensal, uma aula em dias fixos, um evento periódico. Se ninguém levantar esses cenários durante o planejamento, a ausência só aparece quando alguém tenta cadastrar um compromisso recorrente. Nesse momento, a equipe precisa voltar ao domínio, rever arquitetura, persistência, agenda, lembretes, backup, importação e testes para acrescentar uma capacidade que poderia ter sido identificada antes.
+
+Esse exemplo não deve ser tratado como uma solicitação isolada para implementar recorrência em tudo. Ele representa uma classe de lacunas: funcionalidades que existem em um módulo, mas não foram avaliadas em outros contextos onde a mesma necessidade conceitual também pode ocorrer.
+
+### 15.1 O que queremos descobrir
+
+O Conselho deve investigar métodos concretos para reduzir a dependência de ideias espontâneas do criador e de problemas descobertos tardiamente. Considere, entre outros:
+
+- **Análise de domínio:** como decompor cada área do NEXUS em conceitos, capacidades, regras, estados, relações e operações necessárias?
+- **Matriz de capacidades transversais:** como identificar recursos que podem ser necessários em várias entidades ou módulos, como recorrência, lembretes, anexos, histórico, arquivamento, busca, filtros, notificações, sincronização, importação/exportação e permissões?
+- **Simetria e assimetria entre módulos:** como detectar que tarefas suportam uma capacidade, enquanto compromissos ou eventos não, e decidir se isso é uma lacuna real ou uma diferença intencional?
+- **Cenários e jornadas:** como derivar casos de uso a partir da rotina real do usuário, incluindo exceções, mudanças, cancelamentos, atrasos, conflitos e situações pouco frequentes?
+- **Análise de ciclo de vida:** como avaliar o que acontece com um registro desde sua criação até edição, repetição, conclusão, cancelamento, arquivamento, exclusão, restauração e exportação?
+- **Consistência entre camadas:** como garantir que uma capacidade planejada considere interface, modelo de dados, regras de domínio, persistência, agenda, notificações, widgets, backup, Inbox, migrações e testes, quando aplicável?
+- **Análise de impacto e dependências:** como descobrir antecipadamente quais partes do sistema precisam mudar quando uma nova capacidade é adicionada?
+- **Critérios de completude:** como definir o que significa uma funcionalidade estar realmente concluída, além de compilar e passar nos testes já existentes?
+- **Validação por contraexemplos:** como tentar quebrar uma proposta antes de implementá-la, procurando cenários que contradigam suas premissas?
+- **Referências externas e padrões de mercado:** como aprender com padrões consolidados de calendários, gerenciadores de tarefas e sistemas financeiros sem copiar funcionalidades indiscriminadamente?
+
+### 15.2 A expectativa não é prever tudo
+
+Não se espera que o Conselho proponha um método capaz de antecipar qualquer necessidade futura. Isso seria impossível e poderia levar a excesso de engenharia, abstrações prematuras e funcionalidades que ninguém usa.
+
+A meta é construir uma forma de raciocínio e revisão que aumente a chance de descobrir lacunas previsíveis a partir do domínio já conhecido. Por exemplo: se o NEXUS já possui tarefas, compromissos e eventos, é razoável perguntar quais capacidades compartilhadas ou distintas cada tipo de registro precisa ter. Isso não significa que todos devam receber exatamente os mesmos campos ou comportamentos.
+
+O método deve ajudar a distinguir:
+1. Capacidade essencial para coerência do domínio.
+2. Capacidade útil, mas opcional.
+3. Diferença intencional entre tipos de registro.
+4. Caso raro que pode esperar por evidência de uso.
+5. Complexidade que não vale a pena introduzir.
+
+### 15.3 Que tipo de resposta esperamos
+
+Não basta recomendar genericamente “fazer mais testes”, “usar boas práticas” ou “documentar melhor”. O Conselho deve propor um método aplicável ao NEXUS, com etapas, artefatos e critérios claros. Explique, por exemplo:
+
+- Em que momento do desenvolvimento esse exame deve acontecer.
+- Quais perguntas devem ser feitas antes de aprovar uma funcionalidade.
+- Como mapear capacidades por entidade e por módulo.
+- Como verificar dependências e efeitos colaterais entre módulos.
+- Como derivar cenários de teste a partir dos requisitos e dos casos de uso.
+- Como identificar lacunas sem transformar o planejamento em uma pesquisa interminável.
+- Como estabelecer uma definição verificável de pronto para cada funcionalidade.
+- Como manter o método leve o suficiente para uma pessoa coordenando o desenvolvimento com ferramentas de IA.
+
+Se possível, demonstre o método usando o próprio exemplo de recorrência: parta da existência de tarefas, compromissos e eventos e mostre como uma análise sistemática teria revelado a necessidade de avaliar recorrência para cada tipo de registro, sem presumir que a solução técnica deva ser idêntica.
+
+O resultado desejado é um **processo de desenvolvimento orientado por domínio, cenários, dependências e critérios de completude**, capaz de encontrar lacunas conhecidas ou deriváveis antes que virem surpresas durante o uso.
+
+### 15.4 Limite de escopo desta investigação
+
+Esta solicitação é conceitual e estratégica. O Conselho não deve criar agora um sistema automático de documentação, triagem de recomendações, sincronização entre agentes, recebimento de avaliações ou incorporação automática de decisões.
+
+A avaliação será lida e considerada manualmente pelo responsável pelo projeto. Nenhuma recomendação do Conselho será implementada automaticamente ou considerada aprovada apenas por ter sido apresentada.
+
+O objetivo desta rodada é entender se esse método é necessário, qual seria sua forma adequada e quais princípios deveriam orientar seu desenho. A decisão de construir qualquer mecanismo posterior fica fora do escopo desta apresentação.
+
+### Pergunta adicional ao Conselho
+
+**Como podemos desenvolver o NEXUS de forma que suas necessidades previsíveis sejam descobertas sistematicamente antes da implementação, reduzindo lacunas funcionais e retrabalho, sem cair em planejamento infinito, abstrações prematuras ou funcionalidades desnecessárias?**
