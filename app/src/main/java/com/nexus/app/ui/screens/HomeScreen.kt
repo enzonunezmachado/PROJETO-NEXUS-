@@ -208,69 +208,15 @@ fun HomeScreen(
                             }
                         } else {
                             if (block.showOverdueOrAlerts) {
-                                val overdueStmtsCount = snapshot.openStatements.count { it.statement.status == StatementStatus.OVERDUE }
                                 val conflictCount = snapshot.todayAppointments.count { it.hasConflict }
-                                val hasFinanceAlert = snapshot.financeSummary.overdueExpenseCents > 0L || overdueStmtsCount > 0
-                                val hasConflictAlert = conflictCount > 0
-                                val financeAlertSubtitle = buildString {
-                                    if (snapshot.financeSummary.overdueExpenseCents > 0L) {
-                                        append("Contas vencidas: ${DateTimeUtils.formatBrl(snapshot.financeSummary.overdueExpenseCents)}")
-                                    }
-                                    if (overdueStmtsCount > 0) {
-                                        if (isNotEmpty()) append(" · ")
-                                        append("$overdueStmtsCount fatura(s) em atraso")
-                                    }
-                                }
-                                val financeAlertClick = if (overdueStmtsCount > 0 && snapshot.financeSummary.overdueExpenseCents == 0L) {
-                                    onOpenFinanceCards
-                                } else {
-                                    onOpenFinance
-                                }
-
-                                if (isWide && hasFinanceAlert && hasConflictAlert) {
-                                    item(key = "blk_alerts_row") {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                        ) {
-                                            Box(modifier = Modifier.weight(1f)) {
-                                                AlertBannerCard(
-                                                    title = "Atenção financeira",
-                                                    subtitle = financeAlertSubtitle,
-                                                    severity = AlertSeverity.DANGER,
-                                                    onClick = financeAlertClick
-                                                )
-                                            }
-                                            Box(modifier = Modifier.weight(1f)) {
-                                                AlertBannerCard(
-                                                    title = "Conflito de horário hoje",
-                                                    subtitle = "$conflictCount compromisso(s) com sobreposição na Agenda.",
-                                                    severity = AlertSeverity.WARNING,
-                                                    onClick = onOpenAgenda
-                                                )
-                                            }
-                                        }
-                                    }
-                                } else {
-                                    if (hasFinanceAlert) {
-                                        item(key = "blk_alert_finance") {
-                                            AlertBannerCard(
-                                                title = "Atenção financeira",
-                                                subtitle = financeAlertSubtitle,
-                                                severity = AlertSeverity.DANGER,
-                                                onClick = financeAlertClick
-                                            )
-                                        }
-                                    }
-                                    if (hasConflictAlert) {
-                                        item(key = "blk_alert_conflict") {
-                                            AlertBannerCard(
-                                                title = "Conflito de horário hoje",
-                                                subtitle = "$conflictCount compromisso(s) com sobreposição na Agenda.",
-                                                severity = AlertSeverity.WARNING,
-                                                onClick = onOpenAgenda
-                                            )
-                                        }
+                                if (conflictCount > 0) {
+                                    item(key = "blk_alert_conflict") {
+                                        AlertBannerCard(
+                                            title = "Conflito de horário hoje",
+                                            subtitle = "$conflictCount compromisso(s) com sobreposição na Agenda.",
+                                            severity = AlertSeverity.WARNING,
+                                            onClick = onOpenAgenda
+                                        )
                                     }
                                 }
                             }
@@ -338,27 +284,53 @@ fun HomeScreen(
                     }
 
                     DashboardBlockType.FINANCE_SUMMARY -> {
-                        item(key = "blk_finance_summary") {
-                            FinanceSummaryBlock(
-                                snapshot = snapshot,
-                                config = block,
-                                onOpenFinance = onOpenFinance,
-                                onOpenTransaction = onOpenTransaction
-                            )
+                        val totalUpcomingEventCost = snapshot.upcomingEvents.sumOf { it.estimatedTotalCostCents }
+                        val paidUpcomingEventCost = snapshot.upcomingEvents.sumOf { it.paidTotalCostCents }
+                        if (totalUpcomingEventCost > 0L) {
+                            item(key = "blk_finance_summary") {
+                                NexusCard(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    elevated = false,
+                                    onClick = onOpenFinance
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column {
+                                            Text(
+                                                text = "Custos previstos em eventos",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = palette.textSecondary
+                                            )
+                                            Spacer(modifier = Modifier.height(2.dp))
+                                            Text(
+                                                text = DateTimeUtils.formatBrl(totalUpcomingEventCost),
+                                                style = MaterialTheme.typography.titleMedium.copy(
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    fontFeatureSettings = "tnum"
+                                                ),
+                                                color = palette.textPrimary
+                                            )
+                                            if (paidUpcomingEventCost > 0L) {
+                                                Text(
+                                                    text = "Pago: ${DateTimeUtils.formatBrl(paidUpcomingEventCost)}",
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                                    color = palette.positive
+                                                )
+                                            }
+                                        }
+                                        TextButton(onClick = onOpenFinance) {
+                                            Text("Eventos", color = palette.info)
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
 
-                    DashboardBlockType.CHARTS_INDICATORS -> {
-                        item(key = "blk_charts") {
-                            DashboardChartsBlock(
-                                snapshot = snapshot,
-                                showCashflow = block.showPrimaryDetail,
-                                showCategoryBreakdown = block.showSecondaryDetail,
-                                isWide = isWide,
-                                onOpenFinance = onOpenFinance
-                            )
-                        }
-                    }
+                    DashboardBlockType.CHARTS_INDICATORS -> Unit
 
                     DashboardBlockType.TODAY_AGENDA -> {
                         if (block.showPrimaryDetail) {
@@ -486,123 +458,7 @@ fun HomeScreen(
                         }
                     }
 
-                    DashboardBlockType.UPCOMING_PAYMENTS -> {
-                        val hasDue = snapshot.upcomingPayments.isNotEmpty()
-                        val hasStmts = block.showSecondaryDetail && snapshot.openStatements.isNotEmpty()
-                        if (hasDue || hasStmts) {
-                            item(key = "blk_upcoming_pay_hdr") {
-                                SectionHeader(
-                                    title = "Próximos pagamentos",
-                                    trailing = "${snapshot.upcomingPayments.size + if (hasStmts) snapshot.openStatements.size else 0}",
-                                    actionLabel = "Finanças",
-                                    onAction = onOpenFinance
-                                )
-                            }
-                            adaptiveTwoColumnItems(
-                                itemsList = snapshot.upcomingPayments.take(block.maxItems),
-                                isWide = isWide,
-                                keyPrefix = "up_tx",
-                                keyOf = { it.transaction.id }
-                            ) { tw ->
-                                val tx = tw.transaction
-                                val isOverdue = tx.status == FinancialStatus.OVERDUE
-                                NexusCard(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    elevated = true,
-                                    onClick = { onOpenTransaction(tx.id) }
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                                            Icon(
-                                                imageVector = Icons.Outlined.ReceiptLong,
-                                                contentDescription = null,
-                                                tint = if (isOverdue && block.showOverdueOrAlerts) palette.danger else palette.textSecondary
-                                            )
-                                            Spacer(modifier = Modifier.width(10.dp))
-                                            Column {
-                                                Text(tx.description, style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
-                                                Text(
-                                                    text = buildString {
-                                                        tx.dueAt?.let { append("Vence ${DateTimeUtils.formatDate(it)}") }
-                                                        if (isOverdue) append(" · Em atraso")
-                                                    },
-                                                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                                                    color = if (isOverdue && block.showOverdueOrAlerts) palette.danger else palette.textSecondary
-                                                )
-                                            }
-                                        }
-                                        if (block.showPrimaryDetail) {
-                                            val sign = if (tx.type == TransactionType.INCOME) "+" else "-"
-                                            Text(
-                                                text = "$sign${DateTimeUtils.formatBrl(tx.amountCents)}",
-                                                style = MaterialTheme.typography.titleMedium.copy(
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    fontFeatureSettings = "tnum"
-                                                ),
-                                                color = if (tx.type == TransactionType.INCOME) palette.positive else palette.textPrimary
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                            if (hasStmts) {
-                                adaptiveTwoColumnItems(
-                                    itemsList = snapshot.openStatements.take(block.maxItems),
-                                    isWide = isWide,
-                                    keyPrefix = "up_stmt",
-                                    keyOf = { it.statement.id }
-                                ) { sw ->
-                                    val isOverdueStmt = sw.statement.status == StatementStatus.OVERDUE
-                                    NexusCard(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        elevated = true,
-                                        onClick = onOpenFinanceCards
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                                                Icon(
-                                                    imageVector = Icons.Outlined.CreditCard,
-                                                    contentDescription = null,
-                                                    tint = if (isOverdueStmt && block.showOverdueOrAlerts) palette.danger else palette.highlight
-                                                )
-                                                Spacer(modifier = Modifier.width(10.dp))
-                                                Column {
-                                                    Text(
-                                                        text = "Fatura ${sw.card.name} (${sw.statement.yearMonth})",
-                                                        style = MaterialTheme.typography.titleMedium,
-                                                        color = palette.textPrimary
-                                                    )
-                                                    Text(
-                                                        text = "Vence ${DateTimeUtils.formatDate(sw.statement.dueAt)} · ${sw.statement.status.label}",
-                                                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                                                        color = if (isOverdueStmt && block.showOverdueOrAlerts) palette.danger else palette.textSecondary
-                                                    )
-                                                }
-                                            }
-                                            if (block.showPrimaryDetail) {
-                                                Text(
-                                                    text = DateTimeUtils.formatBrl(sw.totalCents),
-                                                    style = MaterialTheme.typography.titleMedium.copy(
-                                                        fontWeight = FontWeight.SemiBold,
-                                                        fontFeatureSettings = "tnum"
-                                                    ),
-                                                    color = if (isOverdueStmt && block.showOverdueOrAlerts) palette.danger else palette.textPrimary
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    DashboardBlockType.UPCOMING_PAYMENTS -> Unit
 
                     DashboardBlockType.GOALS -> {
                         val hasPersonal = block.showPrimaryDetail && snapshot.personalGoals.isNotEmpty()

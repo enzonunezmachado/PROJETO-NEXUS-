@@ -126,7 +126,6 @@ private val BOTTOM_NAV_TAB_ORDER = listOf(
     MainTab.TASKS,
     MainTab.AGENDA,
     MainTab.HOME,
-    MainTab.FINANCE,
     MainTab.EVENTS
 )
 
@@ -143,16 +142,12 @@ sealed interface SubRoute {
     data class Planning(val initialGoalId: String? = null) : SubRoute
     data object DashboardCustomization : SubRoute
     data object QuoteLibrary : SubRoute
-    data object Market : SubRoute
-    data class MarketAssetDetail(val assetCode: String) : SubRoute
 }
 
 private fun SubRoute.toBackSubRouteKind(): BackSubRouteKind = when (this) {
     SubRoute.None -> BackSubRouteKind.NONE
     SubRoute.MoreMenu,
     SubRoute.GlobalSearch,
-    SubRoute.Market,
-    is SubRoute.MarketAssetDetail,
     SubRoute.DashboardCustomization,
     is SubRoute.RoutineAssistant -> BackSubRouteKind.TOP_LEVEL_SUBROUTE
     is SubRoute.Planning,
@@ -550,12 +545,8 @@ private fun NexusAppRoot(
                         currentTab = MainTab.TASKS
                         activeEditor = ActiveEditor.None
                     }
-                    NexusWidgetNavigation.TARGET_FINANCE -> {
-                        currentTab = MainTab.FINANCE
-                        viewModel.setFinanceTabMode(FinanceTabMode.OVERVIEW)
-                        activeEditor = ActiveEditor.None
-                    }
-                    NexusWidgetNavigation.TARGET_FINANCE_CARDS -> openFinanceCards()
+                    NexusWidgetNavigation.TARGET_FINANCE,
+                    NexusWidgetNavigation.TARGET_FINANCE_CARDS,
                     NexusWidgetNavigation.TARGET_EVENTS -> {
                         currentTab = MainTab.EVENTS
                         activeEditor = ActiveEditor.None
@@ -573,7 +564,7 @@ private fun NexusAppRoot(
                         }
                     }
                     NexusWidgetNavigation.TARGET_TRANSACTION -> {
-                        currentTab = MainTab.FINANCE
+                        currentTab = MainTab.EVENTS
                         if (!widgetRecordId.isNullOrBlank()) {
                             activeEditor = ActiveEditor.TransactionEditor(widgetRecordId)
                         }
@@ -613,13 +604,6 @@ private fun NexusAppRoot(
                                     modifier = Modifier.padding(vertical = 2.dp)
                                 )
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    IconButton(onClick = { navigateToSubRoute(SubRoute.Market) }) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.ShowChart,
-                                            contentDescription = "Mercado",
-                                            tint = palette.textPrimary
-                                        )
-                                    }
                                     IconButton(onClick = { navigateToSubRoute(SubRoute.GlobalSearch) }) {
                                         Icon(
                                             imageVector = Icons.Outlined.Search,
@@ -692,7 +676,6 @@ private fun NexusAppRoot(
             when (val activeRoute = subRoute) {
                 SubRoute.MoreMenu -> MoreScreen(
                     onOpenPlanning = { navigateToSubRoute(SubRoute.Planning(null)) },
-                    onOpenMarket = { navigateToSubRoute(SubRoute.Market) },
                     onOpenCustomizeDashboard = { navigateToSubRoute(SubRoute.DashboardCustomization) },
                     onOpenQuoteLibrary = { navigateToSubRoute(SubRoute.QuoteLibrary) },
                     onOpenRoutineAssistant = { navigateToSubRoute(SubRoute.RoutineAssistant(0)) },
@@ -903,40 +886,6 @@ private fun NexusAppRoot(
                     onCopied = { viewModel.emitMessage("Relatório copiado para a área de transferência") },
                     modifier = contentModifier
                 )
-                SubRoute.Market -> MarketScreen(
-                    quoteStates = marketQuoteStates,
-                    favoriteCodes = marketFavoriteCodes,
-                    alerts = marketAlerts,
-                    onRefreshAsset = { code -> viewModel.refreshMarketAsset(code, manual = true) },
-                    onRefreshAll = { viewModel.refreshAllMarketQuotes(manual = true) },
-                    onAutoRefreshIfStale = { viewModel.refreshAllMarketQuotes(manual = false) },
-                    onToggleFavorite = viewModel::toggleMarketFavorite,
-                    onCreateAlert = viewModel::createMarketAlert,
-                    onUpdateAlert = viewModel::updateMarketAlert,
-                    onToggleAlertActive = viewModel::toggleMarketAlertActive,
-                    onDeleteAlert = viewModel::deleteMarketAlert,
-                    onOpenAssetDetail = { code -> navigateToSubRoute(SubRoute.MarketAssetDetail(code)) },
-                    onBack = popSubRoute,
-                    modifier = contentModifier
-                )
-                is SubRoute.MarketAssetDetail -> MarketAssetDetailScreen(
-                    assetCode = activeRoute.assetCode,
-                    quoteStates = marketQuoteStates,
-                    historyStates = marketHistoryStates[activeRoute.assetCode].orEmpty(),
-                    isFavorite = activeRoute.assetCode in marketFavoriteCodes,
-                    alerts = marketAlerts,
-                    onRefreshAsset = { code -> viewModel.refreshMarketAsset(code, manual = true) },
-                    onLoadHistory = { code, range, manual ->
-                        viewModel.loadMarketHistory(assetCode = code, range = range, manual = manual)
-                    },
-                    onToggleFavorite = viewModel::toggleMarketFavorite,
-                    onCreateAlert = viewModel::createMarketAlert,
-                    onUpdateAlert = viewModel::updateMarketAlert,
-                    onToggleAlertActive = viewModel::toggleMarketAlertActive,
-                    onDeleteAlert = viewModel::deleteMarketAlert,
-                    onBack = popSubRoute,
-                    modifier = contentModifier
-                )
                 SubRoute.None -> {
                     when (currentTab) {
                         MainTab.HOME -> HomeScreen(
@@ -960,8 +909,8 @@ private fun NexusAppRoot(
                             },
                             onOpenAppointment = openAppointmentEditor,
                             onOpenEvent = openEventEditor,
-                            onOpenFinance = { currentTab = MainTab.FINANCE },
-                            onOpenFinanceCards = openFinanceCards,
+                            onOpenFinance = { currentTab = MainTab.EVENTS },
+                            onOpenFinanceCards = { currentTab = MainTab.EVENTS },
                             onOpenTransaction = { activeEditor = ActiveEditor.TransactionEditor(it) },
                             onQuickAdd = { activeEditor = ActiveEditor.QuickAddChooser },
                             modifier = contentModifier
@@ -1018,66 +967,7 @@ private fun NexusAppRoot(
                             onCreateProject = { activeEditor = ActiveEditor.ProjectEditor(null) },
                             modifier = contentModifier
                         )
-                        MainTab.FINANCE -> FinanceScreen(
-                            dashboardData = financeDashboardData,
-                            usdBrlQuoteState = usdBrlQuoteState,
-                            marketQuoteStates = marketQuoteStates,
-                            onRefreshUsdBrl = { viewModel.refreshUsdBrlQuote(manual = true) },
-                            onRefreshMarketAsset = { code -> viewModel.refreshMarketAsset(code, manual = true) },
-                            onRefreshAllMarketQuotes = { viewModel.refreshAllMarketQuotes(manual = true) },
-                            onAutoRefreshMarketQuotes = { viewModel.refreshAllMarketQuotes(manual = false) },
-                            onOpenMarket = { navigateToSubRoute(SubRoute.Market) },
-                            onOpenMarketAsset = { code -> navigateToSubRoute(SubRoute.MarketAssetDetail(code)) },
-                            allTransactions = allTransactions,
-                            transactions = filteredTransactions,
-                            categories = categories,
-                            filter = financeFilter,
-                            cardsWithStatements = cardsWithStatements,
-                            installmentPurchases = installmentPurchases,
-                            recurringRules = recurringRules,
-                            financialGoals = financialGoals,
-                            loans = loans,
-                            auditHistory = auditHistory,
-                            onTabChange = viewModel::setFinanceTabMode,
-                            onMonthChange = viewModel::setFinanceSelectedMonth,
-                            onTypeFilterChange = viewModel::setFinanceTypeFilter,
-                            onStatusFilterChange = viewModel::setFinanceStatusFilter,
-                            onCategoryFilterChange = viewModel::setFinanceCategoryFilter,
-                            onPaymentMethodFilterChange = viewModel::setFinancePaymentMethodFilter,
-                            onClearFilters = viewModel::clearFinanceFilters,
-                            onEditDeclaredBalance = { activeEditor = ActiveEditor.DeclaredBalance },
-                            onCreateTransaction = { t ->
-                                activeEditor = ActiveEditor.TransactionEditor(null, initialType = t)
-                            },
-                            onOpenTransaction = { txId ->
-                                activeEditor = ActiveEditor.TransactionEditor(txId)
-                            },
-                            onToggleSettleTransaction = viewModel::settleTransaction,
-                            onCreateCard = { activeEditor = ActiveEditor.CreditCardEditor(null) },
-                            onEditCard = { card -> activeEditor = ActiveEditor.CreditCardEditor(card) },
-                            onCloseStatement = viewModel::closeCreditCardStatement,
-                            onPayStatement = viewModel::payCreditCardStatement,
-                            onCreateInstallment = { activeEditor = ActiveEditor.InstallmentEditor },
-                            onSettleRemainingInstallments = viewModel::settleAllRemainingInstallments,
-                            onDeleteInstallmentPurchase = viewModel::deleteInstallmentPurchase,
-                            onCreateRecurring = { activeEditor = ActiveEditor.RecurringEditor },
-                            onToggleRecurringActive = viewModel::toggleRecurringRuleActive,
-                            onDeleteRecurringRule = viewModel::deleteRecurringRule,
-                            onCreateBudget = { activeEditor = ActiveEditor.BudgetEditor },
-                            onDeleteBudget = viewModel::deleteBudget,
-                            onCreateGoal = { activeEditor = ActiveEditor.FinancialGoalEditor(null) },
-                            onEditGoal = { goal -> activeEditor = ActiveEditor.FinancialGoalEditor(goal) },
-                            onUpdateGoalAmount = viewModel::updateFinancialGoalAmount,
-                            onDeleteGoal = viewModel::deleteFinancialGoal,
-                            onCreateLoan = { activeEditor = ActiveEditor.LoanEditor(null) },
-                            onEditLoan = { loan -> activeEditor = ActiveEditor.LoanEditor(loan) },
-                            onPayLoanInstallment = { loan -> activeEditor = ActiveEditor.LoanPayment(loan) },
-                            onDeleteLoan = viewModel::deleteLoan,
-                            onGenerateCsv = viewModel::generateFinancialCsv,
-                            onCsvExported = viewModel::notifyCsvExported,
-                            onLogError = viewModel::logUiError,
-                            modifier = contentModifier
-                        )
+                        MainTab.FINANCE,
                         MainTab.EVENTS -> EventsScreen(
                             events = allEvents,
                             virtualRecurringEvents = virtualRecurringEvents,

@@ -62,6 +62,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.nexus.app.core.DateTimeUtils
@@ -95,6 +96,7 @@ import com.nexus.app.ui.components.ReminderLeadTimeSelector
 import com.nexus.app.ui.theme.LocalNexusPalette
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.YearMonth
 
 @Composable
 fun EventsScreen(
@@ -106,7 +108,24 @@ fun EventsScreen(
 ) {
     val palette = LocalNexusPalette.current
     var filterMode by remember { mutableStateOf("UPCOMING") } // UPCOMING, ALL, PENDING_TICKET
-    val todayStart = DateTimeUtils.localDateToStartOfDayEpoch(DateTimeUtils.todayLocalDate())
+    val todayDate = DateTimeUtils.todayLocalDate()
+    val todayStart = DateTimeUtils.localDateToStartOfDayEpoch(todayDate)
+    val currentMonth = YearMonth.from(todayDate)
+
+    val eventCostTotals = remember(events, currentMonth, todayDate) {
+        val activeEvents = events.filter { it.event.eventStatus != EventLifecycleStatus.CANCELLED }
+        val monthEvents = activeEvents.filter {
+            YearMonth.from(DateTimeUtils.epochToLocalDate(it.event.startAt)) == currentMonth
+        }
+        val yearEvents = activeEvents.filter {
+            DateTimeUtils.epochToLocalDate(it.event.startAt).year == todayDate.year
+        }
+        Triple(
+            monthEvents.sumOf { it.estimatedTotalCostCents },
+            monthEvents.sumOf { it.paidTotalCostCents },
+            yearEvents.sumOf { it.estimatedTotalCostCents }
+        )
+    }
 
     val filtered = remember(events, virtualRecurringEvents, filterMode, todayStart) {
         val combined = (events + virtualRecurringEvents)
@@ -185,6 +204,59 @@ fun EventsScreen(
                             selectedLabelColor = palette.highlight
                         )
                     )
+                }
+            }
+
+            if (eventCostTotals.first > 0L || eventCostTotals.third > 0L) {
+                item {
+                    NexusCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        elevated = false
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text(
+                                    text = "Gasto em eventos (${DateTimeUtils.formatYearMonth(currentMonth)})",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = palette.textSecondary
+                                )
+                                Text(
+                                    text = DateTimeUtils.formatBrl(eventCostTotals.first),
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontFeatureSettings = "tnum"
+                                    ),
+                                    color = palette.textPrimary
+                                )
+                                if (eventCostTotals.second > 0L) {
+                                    Text(
+                                        text = "Pago: ${DateTimeUtils.formatBrl(eventCostTotals.second)}",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                        color = palette.positive
+                                    )
+                                }
+                            }
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(
+                                    text = "Acumulado em ${todayDate.year}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = palette.textSecondary
+                                )
+                                Text(
+                                    text = DateTimeUtils.formatBrl(eventCostTotals.third),
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontFeatureSettings = "tnum"
+                                    ),
+                                    color = palette.highlight
+                                )
+                            }
+                        }
+                    }
                 }
             }
 

@@ -151,14 +151,6 @@ fun MoreScreen(
             }
             item {
                 MoreMenuItem(
-                    icon = Icons.Outlined.ShowChart,
-                    title = "Mercado",
-                    subtitle = "Moedas, cripto, índices, ações, gráficos históricos, acompanhamento e alertas de preço",
-                    onClick = onOpenMarket
-                )
-            }
-            item {
-                MoreMenuItem(
                     icon = Icons.Outlined.DashboardCustomize,
                     title = "Personalizar Dashboard",
                     subtitle = "Ativar, ocultar, reordenar blocos e configurar exibição da tela inicial",
