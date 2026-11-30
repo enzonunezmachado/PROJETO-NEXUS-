@@ -72,6 +72,7 @@ import com.nexus.app.ui.components.AlertBannerCard
 import com.nexus.app.ui.components.AlertSeverity
 import com.nexus.app.ui.components.NexusCard
 import com.nexus.app.ui.components.NexusEmptyState
+import com.nexus.app.ui.components.NexusPageHeader
 import com.nexus.app.ui.components.SectionHeader
 import com.nexus.app.ui.components.TaskRowCard
 import com.nexus.app.ui.components.formatContextualDueDate
@@ -129,18 +130,7 @@ fun TasksAndProjectsScreen(
     }
 
     Column(modifier = modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "Tarefas e Projetos",
-                style = MaterialTheme.typography.headlineMedium,
-                color = palette.textPrimary
-            )
+        NexusPageHeader(title = "Tarefas e Projetos") {
             if (filter.tabMode == TasksTabMode.PROJECTS) {
                 OutlinedButton(
                     onClick = onCreateProject,

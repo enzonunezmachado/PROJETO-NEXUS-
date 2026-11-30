@@ -83,6 +83,7 @@ import com.nexus.app.ui.AgendaFilterState
 import com.nexus.app.ui.AgendaViewMode
 import com.nexus.app.ui.components.NexusCard
 import com.nexus.app.ui.components.NexusEmptyState
+import com.nexus.app.ui.components.NexusPageHeader
 import com.nexus.app.ui.components.parseHexColorOrDefault
 import com.nexus.app.ui.theme.ColoredBorderRole
 import com.nexus.app.ui.theme.LocalNexusPalette
@@ -392,27 +393,26 @@ fun AgendaScreen(
                 }
             }
         } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                item(key = "agenda_header") {
-                    AgendaHeaderRow(
-                        viewMode = filter.viewMode,
-                        isCalendarExpanded = isCalendarExpanded,
-                        activeFilterCount = activeFilterCount,
-                        onToggleExpand = { isCalendarExpanded = !isCalendarExpanded },
-                        onOpenFilters = { showFilterSheet = true }
-                    )
-                }
+            Column(modifier = Modifier.fillMaxSize()) {
+                AgendaHeaderRow(
+                    viewMode = filter.viewMode,
+                    isCalendarExpanded = isCalendarExpanded,
+                    activeFilterCount = activeFilterCount,
+                    onToggleExpand = { isCalendarExpanded = !isCalendarExpanded },
+                    onOpenFilters = { showFilterSheet = true }
+                )
 
-                item(key = "agenda_view_modes") {
-                    AgendaViewModeSelector(
-                        selectedMode = filter.viewMode,
-                        onViewModeChange = onViewModeChange
-                    )
-                }
+                LazyColumn(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    item(key = "agenda_view_modes") {
+                        AgendaViewModeSelector(
+                            selectedMode = filter.viewMode,
+                            onViewModeChange = onViewModeChange
+                        )
+                    }
 
                 if (filter.viewMode != AgendaViewMode.LIST) {
                     item(key = "agenda_date_nav") {
@@ -540,6 +540,7 @@ fun AgendaScreen(
                     }
                 }
             }
+            }
         }
     }
 
@@ -565,58 +566,44 @@ private fun AgendaHeaderRow(
     onOpenFilters: () -> Unit
 ) {
     val palette = LocalNexusPalette.current
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = "Agenda",
-            style = MaterialTheme.typography.headlineMedium,
-            color = palette.textPrimary
-        )
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            if (viewMode == AgendaViewMode.MONTH || viewMode == AgendaViewMode.WEEK) {
-                IconButton(onClick = onToggleExpand) {
-                    Icon(
-                        imageVector = if (isCalendarExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                        contentDescription = if (isCalendarExpanded) "Recolher calendário" else "Expandir calendário",
-                        tint = palette.textPrimary
-                    )
-                }
+    NexusPageHeader(title = "Agenda") {
+        if (viewMode == AgendaViewMode.MONTH || viewMode == AgendaViewMode.WEEK) {
+            IconButton(onClick = onToggleExpand) {
+                Icon(
+                    imageVector = if (isCalendarExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                    contentDescription = if (isCalendarExpanded) "Recolher calendário" else "Expandir calendário",
+                    tint = palette.textPrimary
+                )
             }
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = if (activeFilterCount > 0) palette.surfaceElevated else palette.surface,
-                border = if (activeFilterCount > 0) {
-                    palette.coloredBorder(palette.accentNeon, ColoredBorderRole.MEDIUM_ACCENT)
-                } else {
-                    BorderStroke(1.dp, palette.border)
-                },
-                modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .clickable(onClick = onOpenFilters)
+        }
+        Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = if (activeFilterCount > 0) palette.surfaceElevated else palette.surface,
+            border = if (activeFilterCount > 0) {
+                palette.coloredBorder(palette.accentNeon, ColoredBorderRole.MEDIUM_ACCENT)
+            } else {
+                BorderStroke(1.dp, palette.border)
+            },
+            modifier = Modifier
+                .clip(RoundedCornerShape(10.dp))
+                .clickable(onClick = onOpenFilters)
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Tune,
-                        contentDescription = "Filtrar Agenda",
-                        tint = if (activeFilterCount > 0) palette.accentNeon else palette.textPrimary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = if (activeFilterCount > 0) "Filtros ($activeFilterCount)" else "Filtros",
-                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                        color = if (activeFilterCount > 0) palette.accentNeon else palette.textPrimary
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Outlined.Tune,
+                    contentDescription = "Filtrar Agenda",
+                    tint = if (activeFilterCount > 0) palette.accentNeon else palette.textPrimary,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = if (activeFilterCount > 0) "Filtros ($activeFilterCount)" else "Filtros",
+                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                    color = if (activeFilterCount > 0) palette.accentNeon else palette.textPrimary
+                )
             }
         }
     }

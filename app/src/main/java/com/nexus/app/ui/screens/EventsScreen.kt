@@ -91,6 +91,7 @@ import com.nexus.app.ui.components.ConfirmDiscardChangesDialog
 import com.nexus.app.ui.components.NexusCard
 import com.nexus.app.ui.components.NexusDatePickerDialog
 import com.nexus.app.ui.components.NexusEmptyState
+import com.nexus.app.ui.components.NexusPageHeader
 import com.nexus.app.ui.components.NexusTimePickerDialog
 import com.nexus.app.ui.components.ReminderLeadTimeSelector
 import com.nexus.app.ui.theme.LocalNexusPalette
@@ -145,38 +146,24 @@ fun EventsScreen(
         }
     }
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val isWide = maxWidth >= 720.dp
+    Column(modifier = modifier.fillMaxSize()) {
+        NexusPageHeader(title = "Eventos")
 
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Eventos",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = palette.textPrimary
-                    )
-                    OutlinedButton(onClick = onCreateEvent, shape = RoundedCornerShape(10.dp)) {
-                        Text("Novo evento", color = palette.textPrimary)
-                    }
-                }
-            }
+        BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            val isWide = maxWidth >= 720.dp
 
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                     FilterChip(
                         selected = filterMode == "UPCOMING",
                         onClick = { filterMode = "UPCOMING" },
@@ -305,6 +292,7 @@ fun EventsScreen(
                     }
                 }
             }
+        }
         }
     }
 }

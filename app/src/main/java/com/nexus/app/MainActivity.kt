@@ -6,6 +6,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -82,8 +87,10 @@ import com.nexus.app.ui.screens.CreditCardEditorSheet
 import com.nexus.app.ui.screens.DashboardCustomizationScreen
 import com.nexus.app.ui.screens.DeclaredBalanceDialog
 import com.nexus.app.ui.screens.DiagnosticsScreen
+import com.nexus.app.ui.screens.EventDetailSheet
 import com.nexus.app.ui.screens.EventEditorSheet
 import com.nexus.app.ui.screens.EventsScreen
+import com.nexus.app.ui.screens.TaskDetailSheet
 import com.nexus.app.ui.screens.FinanceScreen
 import com.nexus.app.ui.screens.FinancialGoalEditorDialog
 import com.nexus.app.ui.screens.GlobalSearchScreen
@@ -157,6 +164,12 @@ private fun SubRoute.toBackSubRouteKind(): BackSubRouteKind = when (this) {
     SubRoute.Backup,
     SubRoute.InboxBridge,
     SubRoute.Diagnostics -> BackSubRouteKind.MORE_CHILD_SUBROUTE
+}
+
+sealed interface ActiveDetail {
+    data object None : ActiveDetail
+    data class TaskDetail(val taskId: String) : ActiveDetail
+    data class EventDetail(val eventId: String) : ActiveDetail
 }
 
 sealed interface ActiveEditor {
@@ -290,6 +303,7 @@ private fun NexusAppRoot(
         var currentTab by rememberSaveable { mutableStateOf(MainTab.HOME) }
         var subRoute by remember { mutableStateOf<SubRoute>(SubRoute.None) }
         val subRouteStack = remember { mutableStateListOf<SubRoute>() }
+        var activeDetail by remember { mutableStateOf<ActiveDetail>(ActiveDetail.None) }
         var activeEditor by remember { mutableStateOf<ActiveEditor>(ActiveEditor.None) }
         var loadedAppointment by remember { mutableStateOf<AppointmentEntity?>(null) }
         var loadedAppointmentRecurrence by remember { mutableStateOf<TaskRecurrenceEntity?>(null) }
@@ -341,10 +355,15 @@ private fun NexusAppRoot(
         }
 
         BackHandler(
-            enabled = activeEditor != ActiveEditor.None ||
+            enabled = activeDetail != ActiveDetail.None ||
+                activeEditor != ActiveEditor.None ||
                 subRoute != SubRoute.None ||
                 currentTab != MainTab.HOME
         ) {
+            if (activeDetail != ActiveDetail.None && activeEditor == ActiveEditor.None) {
+                activeDetail = ActiveDetail.None
+                return@BackHandler
+            }
             val resolvedSubRouteKind = when {
                 subRoute == SubRoute.None -> BackSubRouteKind.NONE
                 subRouteStack.lastOrNull() == SubRoute.MoreMenu -> BackSubRouteKind.MORE_CHILD_SUBROUTE
@@ -371,6 +390,34 @@ private fun NexusAppRoot(
         LaunchedEffect(Unit) {
             viewModel.snackbarEvents.collect { msg ->
                 snackbarHostState.showSnackbar(msg)
+            }
+        }
+
+        val openTaskDetail: (String) -> Unit = { taskId ->
+            val virtualPair = RecurrenceEngine.parseVirtualOccurrenceId(taskId)
+            if (virtualPair != null) {
+                viewModel.openOrMaterializeRecurringOccurrence(
+                    recurrenceId = virtualPair.first,
+                    occurrenceDateIso = virtualPair.second
+                ) { materializedId ->
+                    activeDetail = ActiveDetail.TaskDetail(materializedId)
+                }
+            } else {
+                activeDetail = ActiveDetail.TaskDetail(taskId)
+            }
+        }
+
+        val openEventDetail: (String) -> Unit = { eventId ->
+            val virtualPair = RecurrenceEngine.parseVirtualOccurrenceId(eventId)
+            if (virtualPair != null) {
+                viewModel.openOrMaterializeRecurringEventOccurrence(
+                    recurrenceId = virtualPair.first,
+                    occurrenceDateIso = virtualPair.second
+                ) { materializedId ->
+                    activeDetail = ActiveDetail.EventDetail(materializedId)
+                }
+            } else {
+                activeDetail = ActiveDetail.EventDetail(eventId)
             }
         }
 
@@ -882,95 +929,140 @@ private fun NexusAppRoot(
                     modifier = contentModifier
                 )
                 SubRoute.None -> {
-                    when (currentTab) {
-                        MainTab.HOME -> HomeScreen(
-                            snapshot = dashboard,
-                            dailyBriefing = dailyBriefing,
-                            onOpenRoutineAssistant = { navigateToSubRoute(SubRoute.RoutineAssistant(0)) },
-                            onOpenCustomizeDashboard = { navigateToSubRoute(SubRoute.DashboardCustomization) },
-                            onOpenQuoteLibrary = { navigateToSubRoute(SubRoute.QuoteLibrary) },
-                            onOpenPlanning = { goalId -> navigateToSubRoute(SubRoute.Planning(goalId)) },
-                            onOpenTasks = {
-                                currentTab = MainTab.TASKS
-                            },
-                            onOpenTasksOverdue = {
-                                viewModel.setTasksTabMode(TasksTabMode.OVERDUE)
-                                currentTab = MainTab.TASKS
-                            },
-                            onOpenTask = { openTaskEditor(it, null) },
-                            onToggleTaskComplete = viewModel::toggleTaskCompletion,
-                            onOpenAgenda = {
-                                currentTab = MainTab.AGENDA
-                            },
-                            onOpenAppointment = openAppointmentEditor,
-                            onOpenEvent = openEventEditor,
-                            onOpenFinance = { currentTab = MainTab.EVENTS },
-                            onOpenFinanceCards = { currentTab = MainTab.EVENTS },
-                            onOpenTransaction = { activeEditor = ActiveEditor.TransactionEditor(it) },
-                            onQuickAdd = { activeEditor = ActiveEditor.QuickAddChooser },
-                            modifier = contentModifier
-                        )
-                        MainTab.AGENDA -> AgendaScreen(
-                            occurrences = agendaOccurrences,
-                            categories = categories,
-                            filter = agendaFilter,
-                            onViewModeChange = viewModel::setAgendaViewMode,
-                            onDateChange = viewModel::setAgendaSelectedDate,
-                            onKindFilterChange = viewModel::setAgendaKindFilter,
-                            onCategoryFilterChange = viewModel::setAgendaCategoryFilter,
-                            onShowPaidChange = viewModel::setAgendaShowPaid,
-                            onClearFilters = viewModel::clearAgendaFilters,
-                            onOpenAppointment = openAppointmentEditor,
-                            onOpenTask = { openTaskEditor(it, null) },
-                            onOpenEvent = openEventEditor,
-                            onOpenTransaction = { activeEditor = ActiveEditor.TransactionEditor(it) },
-                            onOpenCards = openFinanceCards,
-                            onOpenProject = { activeEditor = ActiveEditor.ProjectEditor(it) },
-                            onCreateAppointment = { openAppointmentEditor(null) },
-                            onOpenVirtualRecurringTask = { recId, dateIso ->
-                                viewModel.openOrMaterializeRecurringOccurrence(recId, dateIso) { materializedTaskId ->
-                                    activeEditor = ActiveEditor.TaskEditor(materializedTaskId)
-                                }
-                            },
-                            onOpenVirtualRecurringAppointment = { recId, dateIso ->
-                                viewModel.openOrMaterializeRecurringAppointmentOccurrence(recId, dateIso) { materializedApptId ->
-                                    openAppointmentEditor(materializedApptId)
-                                }
-                            },
-                            onOpenVirtualRecurringEvent = { recId, dateIso ->
-                                viewModel.openOrMaterializeRecurringEventOccurrence(recId, dateIso) { materializedEventId ->
-                                    openEventEditor(materializedEventId)
-                                }
-                            },
-                            modifier = contentModifier
-                        )
-                        MainTab.TASKS -> TasksAndProjectsScreen(
-                            tasks = filteredTasks,
-                            allTasks = allTasks,
-                            projects = allProjects,
-                            filter = tasksFilter,
-                            onTabChange = viewModel::setTasksTabMode,
-                            onStatusFilterChange = viewModel::setTasksStatusFilter,
-                            onPriorityFilterChange = viewModel::setTasksPriorityFilter,
-                            onProjectFilterChange = viewModel::setTasksProjectFilter,
-                            onClearFilters = viewModel::clearTasksFilters,
-                            onOpenTask = { openTaskEditor(it, null) },
-                            onToggleTaskComplete = viewModel::toggleTaskCompletion,
-                            onUpdateTaskStatus = viewModel::updateTaskStatus,
-                            onOpenProject = { activeEditor = ActiveEditor.ProjectEditor(it) },
-                            onCreateTask = { openTaskEditor(null, null) },
-                            onCreateProject = { activeEditor = ActiveEditor.ProjectEditor(null) },
-                            modifier = contentModifier
-                        )
-                        MainTab.FINANCE,
-                        MainTab.EVENTS -> EventsScreen(
-                            events = allEvents,
-                            virtualRecurringEvents = virtualRecurringEvents,
-                            onOpenEvent = openEventEditor,
-                            onCreateEvent = { openEventEditor(null) },
-                            modifier = contentModifier
-                        )
+                    AnimatedContent(
+                        targetState = currentTab,
+                        transitionSpec = {
+                            fadeIn(animationSpec = tween(180)) togetherWith fadeOut(animationSpec = tween(140))
+                        },
+                        label = "MainTabTransition"
+                    ) { tab ->
+                        when (tab) {
+                            MainTab.HOME -> HomeScreen(
+                                snapshot = dashboard,
+                                dailyBriefing = dailyBriefing,
+                                onOpenRoutineAssistant = { navigateToSubRoute(SubRoute.RoutineAssistant(0)) },
+                                onOpenCustomizeDashboard = { navigateToSubRoute(SubRoute.DashboardCustomization) },
+                                onOpenQuoteLibrary = { navigateToSubRoute(SubRoute.QuoteLibrary) },
+                                onOpenPlanning = { goalId -> navigateToSubRoute(SubRoute.Planning(goalId)) },
+                                onOpenTasks = {
+                                    currentTab = MainTab.TASKS
+                                },
+                                onOpenTasksOverdue = {
+                                    viewModel.setTasksTabMode(TasksTabMode.OVERDUE)
+                                    currentTab = MainTab.TASKS
+                                },
+                                onOpenTask = openTaskDetail,
+                                onToggleTaskComplete = viewModel::toggleTaskCompletion,
+                                onOpenAgenda = {
+                                    currentTab = MainTab.AGENDA
+                                },
+                                onOpenAppointment = openAppointmentEditor,
+                                onOpenEvent = openEventDetail,
+                                onOpenFinance = { currentTab = MainTab.EVENTS },
+                                onOpenFinanceCards = { currentTab = MainTab.EVENTS },
+                                onOpenTransaction = { activeEditor = ActiveEditor.TransactionEditor(it) },
+                                onQuickAdd = { activeEditor = ActiveEditor.QuickAddChooser },
+                                modifier = contentModifier
+                            )
+                            MainTab.AGENDA -> AgendaScreen(
+                                occurrences = agendaOccurrences,
+                                categories = categories,
+                                filter = agendaFilter,
+                                onViewModeChange = viewModel::setAgendaViewMode,
+                                onDateChange = viewModel::setAgendaSelectedDate,
+                                onKindFilterChange = viewModel::setAgendaKindFilter,
+                                onCategoryFilterChange = viewModel::setAgendaCategoryFilter,
+                                onShowPaidChange = viewModel::setAgendaShowPaid,
+                                onClearFilters = viewModel::clearAgendaFilters,
+                                onOpenAppointment = openAppointmentEditor,
+                                onOpenTask = openTaskDetail,
+                                onOpenEvent = openEventDetail,
+                                onOpenTransaction = { activeEditor = ActiveEditor.TransactionEditor(it) },
+                                onOpenCards = openFinanceCards,
+                                onOpenProject = { activeEditor = ActiveEditor.ProjectEditor(it) },
+                                onCreateAppointment = { openAppointmentEditor(null) },
+                                onOpenVirtualRecurringTask = { recId, dateIso ->
+                                    viewModel.openOrMaterializeRecurringOccurrence(recId, dateIso) { materializedTaskId ->
+                                        activeDetail = ActiveDetail.TaskDetail(materializedTaskId)
+                                    }
+                                },
+                                onOpenVirtualRecurringAppointment = { recId, dateIso ->
+                                    viewModel.openOrMaterializeRecurringAppointmentOccurrence(recId, dateIso) { materializedApptId ->
+                                        openAppointmentEditor(materializedApptId)
+                                    }
+                                },
+                                onOpenVirtualRecurringEvent = { recId, dateIso ->
+                                    viewModel.openOrMaterializeRecurringEventOccurrence(recId, dateIso) { materializedEventId ->
+                                        activeDetail = ActiveDetail.EventDetail(materializedEventId)
+                                    }
+                                },
+                                modifier = contentModifier
+                            )
+                            MainTab.TASKS -> TasksAndProjectsScreen(
+                                tasks = filteredTasks,
+                                allTasks = allTasks,
+                                projects = allProjects,
+                                filter = tasksFilter,
+                                onTabChange = viewModel::setTasksTabMode,
+                                onStatusFilterChange = viewModel::setTasksStatusFilter,
+                                onPriorityFilterChange = viewModel::setTasksPriorityFilter,
+                                onProjectFilterChange = viewModel::setTasksProjectFilter,
+                                onClearFilters = viewModel::clearTasksFilters,
+                                onOpenTask = openTaskDetail,
+                                onToggleTaskComplete = viewModel::toggleTaskCompletion,
+                                onUpdateTaskStatus = viewModel::updateTaskStatus,
+                                onOpenProject = { activeEditor = ActiveEditor.ProjectEditor(it) },
+                                onCreateTask = { openTaskEditor(null, null) },
+                                onCreateProject = { activeEditor = ActiveEditor.ProjectEditor(null) },
+                                modifier = contentModifier
+                            )
+                            MainTab.FINANCE,
+                            MainTab.EVENTS -> EventsScreen(
+                                events = allEvents,
+                                virtualRecurringEvents = virtualRecurringEvents,
+                                onOpenEvent = openEventDetail,
+                                onCreateEvent = { openEventEditor(null) },
+                                modifier = contentModifier
+                            )
+                        }
                     }
+                }
+            }
+        }
+
+        when (val detail = activeDetail) {
+            ActiveDetail.None -> Unit
+            is ActiveDetail.TaskDetail -> {
+                val taskItem = allTasks.firstOrNull { it.task.id == detail.taskId }
+                if (taskItem == null) {
+                    activeDetail = ActiveDetail.None
+                } else {
+                    TaskDetailSheet(
+                        item = taskItem,
+                        onDismiss = { activeDetail = ActiveDetail.None },
+                        onToggleComplete = viewModel::toggleTaskCompletion,
+                        onToggleSubtask = viewModel::toggleSubtask,
+                        onEdit = { id -> openTaskEditor(id, null) },
+                        onDelete = { id, scope -> viewModel.deleteTask(id, scope) }
+                    )
+                }
+            }
+            is ActiveDetail.EventDetail -> {
+                val eventItem = allEvents.firstOrNull { it.event.id == detail.eventId }
+                if (eventItem == null) {
+                    activeDetail = ActiveDetail.None
+                } else {
+                    val eventChecklist by remember(detail.eventId) {
+                        viewModel.observeEventChecklist(detail.eventId)
+                    }.collectAsStateWithLifecycle(initialValue = emptyList())
+                    EventDetailSheet(
+                        item = eventItem,
+                        checklistItems = eventChecklist,
+                        onDismiss = { activeDetail = ActiveDetail.None },
+                        onToggleChecklistItem = viewModel::toggleScheduleChecklistItem,
+                        onEdit = { id -> openEventEditor(id) },
+                        onDelete = { id, scope -> viewModel.deleteEvent(id, scope) }
+                    )
                 }
             }
         }
