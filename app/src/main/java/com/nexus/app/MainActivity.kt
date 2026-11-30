@@ -493,11 +493,6 @@ private fun NexusAppRoot(
                 navigateToSubRoute(SubRoute.MoreMenu)
                 navigateToSubRoute(SubRoute.InboxBridge)
                 onIntentConsumed()
-            } else if (!marketAssetCode.isNullOrBlank() && MarketAssetCatalog.findByCode(marketAssetCode) != null) {
-                navigateToSubRoute(SubRoute.None)
-                navigateToSubRoute(SubRoute.Market)
-                navigateToSubRoute(SubRoute.MarketAssetDetail(marketAssetCode))
-                onIntentConsumed()
             } else if (openRoutine || sourceType == ReminderSourceType.ROUTINE_MORNING || sourceType == ReminderSourceType.ROUTINE_NIGHT) {
                 val tabIdx = if (sourceType == ReminderSourceType.ROUTINE_NIGHT) 1 else 0
                 navigateToSubRoute(SubRoute.None)

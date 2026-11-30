@@ -220,7 +220,7 @@ fun EventsScreen(
                         ) {
                             Column {
                                 Text(
-                                    text = "Gasto em eventos (${DateTimeUtils.formatYearMonth(currentMonth)})",
+                                    text = "Gasto em eventos (${DateTimeUtils.formatMonthYear(todayDate)})",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = palette.textSecondary
                                 )
