@@ -1484,8 +1484,6 @@ private fun CardsTabContent(
     onOpenTransaction: (String) -> Unit
 ) {
     val palette = LocalNexusPalette.current
-    var pendingDeleteInstallment by remember { mutableStateOf<InstallmentPurchaseWithItems?>(null) }
-    var pendingDeleteRecurring by remember { mutableStateOf<RecurringRuleEntity?>(null) }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val isWide = maxWidth >= 680.dp

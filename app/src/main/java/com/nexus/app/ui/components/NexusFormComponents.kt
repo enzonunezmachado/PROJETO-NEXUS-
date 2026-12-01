@@ -108,8 +108,8 @@ fun NexusFormSheet(
         ) {
             Column(
                 modifier = modifier
-                    .fillMaxWidth()
                     .widthIn(max = 640.dp)
+                    .fillMaxWidth()
                     .imePadding()
                     .navigationBarsPadding()
             ) {
@@ -271,8 +271,8 @@ fun NexusDialog(
         ) {
             Column(
                 modifier = modifier
-                    .fillMaxWidth()
                     .widthIn(max = 480.dp)
+                    .fillMaxWidth()
                     .clip(shape)
                     .background(fillBrush, shape)
                     .border(BorderStroke(1.dp, borderBrush), shape)
@@ -675,8 +675,8 @@ fun <T> NexusSelectionDialog(
         ) {
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
                     .widthIn(max = 460.dp)
+                    .fillMaxWidth()
                     .clip(shape)
                     .background(fillBrush, shape)
                     .border(BorderStroke(1.dp, borderBrush), shape)
@@ -810,53 +810,58 @@ fun NexusSnackbar(
     }
     val borderColor = if (palette.isDark) Color.White.copy(alpha = 0.18f) else palette.border
 
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .widthIn(max = 520.dp),
-        shape = shape,
-        color = Color.Transparent,
-        shadowElevation = if (palette.isDark) 8.dp else 6.dp
+    Box(
+        modifier = modifier.fillMaxWidth(),
+        contentAlignment = Alignment.Center
     ) {
-        Row(
+        Surface(
             modifier = Modifier
-                .fillMaxWidth()
-                .background(bgBrush, shape)
-                .border(BorderStroke(1.dp, borderColor), shape)
-                .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                .widthIn(max = 520.dp)
+                .fillMaxWidth(),
+            shape = shape,
+            color = Color.Transparent,
+            shadowElevation = if (palette.isDark) 8.dp else 6.dp
         ) {
-            Text(
-                text = snackbarData.visuals.message,
-                style = MaterialTheme.typography.bodyMedium,
-                color = palette.textPrimary,
-                modifier = Modifier.weight(1f)
-            )
-            val actionLabel = snackbarData.visuals.actionLabel
-            if (!actionLabel.isNullOrBlank()) {
-                TextButton(
-                    onClick = { snackbarData.performAction() },
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) {
-                    Text(
-                        text = actionLabel,
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                        color = palette.highlight
-                    )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(bgBrush, shape)
+                    .border(BorderStroke(1.dp, borderColor), shape)
+                    .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = snackbarData.visuals.message,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.textPrimary,
+                    modifier = Modifier.weight(1f)
+                )
+                val actionLabel = snackbarData.visuals.actionLabel
+                if (!actionLabel.isNullOrBlank()) {
+                    TextButton(
+                        onClick = { snackbarData.performAction() },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Text(
+                            text = actionLabel,
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            color = palette.highlight
+                        )
+                    }
                 }
-            }
-            if (snackbarData.visuals.withDismissAction) {
-                IconButton(
-                    onClick = { snackbarData.dismiss() },
-                    modifier = Modifier.size(48.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Close,
-                        contentDescription = "Fechar aviso",
-                        tint = palette.textSecondary,
-                        modifier = Modifier.size(18.dp)
-                    )
+                if (snackbarData.visuals.withDismissAction) {
+                    IconButton(
+                        onClick = { snackbarData.dismiss() },
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Close,
+                            contentDescription = "Fechar aviso",
+                            tint = palette.textSecondary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
         }
