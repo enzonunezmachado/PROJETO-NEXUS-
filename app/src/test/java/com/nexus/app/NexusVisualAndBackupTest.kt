@@ -49,6 +49,34 @@ class NexusVisualAndBackupTest {
     }
 
     @Test
+    fun ambientGlowExtractor_darkBackgroundWithCentralGoldenTree_projectsWarmAtmosphereWithoutMudOrNeon() {
+        val w = 32
+        val h = 32
+        val darkNight = 0xFF0E0E10.toInt()
+        val pixels = IntArray(w * h) { darkNight }
+        for (y in 7 until 25) {
+            for (x in 11 until 21) {
+                pixels[y * w + x] = 0xFFFFC83D.toInt()
+            }
+        }
+
+        val p = EventAmbientGlowExtractor.extractFromArgbPixels(pixels, w, h, "Evento")
+
+        // Deve extrair o dourado quente (não o fundo preto) em toda a atmosfera ao redor
+        assertTrue("primary deve ser dourado quente", p.primary.red > p.primary.blue + 0.22f)
+        assertTrue("secondary também recebe o dourado central", p.secondary.red > p.secondary.blue + 0.22f)
+        assertTrue("não deve escurecer em lama", p.primary.red >= 0.62f)
+
+        // Sem aspecto neon: saturação controlada (<= 0.75f) e brilho contido (<= 0.86f)
+        val maxC = maxOf(p.primary.red, p.primary.green, p.primary.blue)
+        val minC = minOf(p.primary.red, p.primary.green, p.primary.blue)
+        val sat = if (maxC > 0f) (maxC - minC) / maxC else 0f
+        assertTrue("saturação elegante sem neon: $sat", sat <= 0.75f)
+        assertTrue("brilho atmosférico sem estourar: $maxC", maxC <= 0.86f)
+        assertTrue("cena escura recebe presença ambiental suave", p.ambientPresence > 1.05f)
+    }
+
+    @Test
     fun ambientGlowExtractor_darkSceneWithYellowLeftAndBlueRight_projectsEachSide() {
         val w = 32
         val h = 32
@@ -59,17 +87,29 @@ class NexusVisualAndBackupTest {
 
         val p = EventAmbientGlowExtractor.extractFromArgbPixels(pixels, w, h, "Workshop")
 
-        assertTrue("primary deve ser amarelo/quente", p.primary.red > p.primary.blue + 0.3f)
-        assertTrue("secondary deve ser azul/ciano", p.secondary.blue > p.secondary.red + 0.3f)
-        assertTrue("brilho emissivo", maxOf(p.primary.red, p.primary.green) >= 0.85f)
-        assertTrue("cena escura recebe compensação", p.sceneBoost > 1.1f)
+        assertTrue("primary deve ser amarelo/dourado", p.primary.red > p.primary.blue + 0.20f)
+        assertTrue("secondary deve ser azul/frio", p.secondary.blue > p.secondary.red + 0.20f)
+        assertTrue("luminosidade atmosférica calibrada", maxOf(p.primary.red, p.primary.green) in 0.64f..0.86f)
+        assertTrue("cena escura recebe compensação suave", p.ambientPresence > 1.05f)
+    }
+
+    @Test
+    fun ambientGlowExtractor_coldImage_projectsCoolAtmosphereWithoutNeon() {
+        val pixels = IntArray(24 * 24) { 0xFF0F4BC8.toInt() }
+        val p = EventAmbientGlowExtractor.extractFromArgbPixels(pixels, 24, 24, "Hackathon")
+
+        assertTrue("predominância fria azul", p.primary.blue > p.primary.red + 0.25f)
+        val maxC = maxOf(p.primary.red, p.primary.green, p.primary.blue)
+        val minC = minOf(p.primary.red, p.primary.green, p.primary.blue)
+        val sat = (maxC - minC) / maxC
+        assertTrue("sem saturação neon", sat <= 0.75f)
     }
 
     @Test
     fun ambientGlowExtractor_fullyGrayDarkImage_usesLiftedNeutralNotMud() {
         val pixels = IntArray(16 * 16) { 0xFF404040.toInt() }
         val p = EventAmbientGlowExtractor.extractFromArgbPixels(pixels, 16, 16, "Reunião")
-        assertTrue(p.primary.red >= 0.65f)
+        assertTrue(p.primary.red in 0.60f..0.82f)
     }
 
     @Test

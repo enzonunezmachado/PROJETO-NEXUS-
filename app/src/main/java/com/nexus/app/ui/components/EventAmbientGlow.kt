@@ -12,10 +12,12 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -23,8 +25,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -43,11 +43,27 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
+/**
+ * Representa a contribuição luminosa extraída de uma imagem para o ambiente (Image Glow).
+ * As cores já são calibradas para difusão atmosférica elegante sobre fundo escuro OLED (#050505),
+ * evitando saturação neon ou escurecimento lamacento.
+ */
 data class AmbientGlowPalette(
     val primary: Color,
     val secondary: Color,
     val tertiary: Color,
-    val sceneBoost: Float = 1.0f
+    val ambientPresence: Float = 1.0f
+)
+
+/**
+ * Fonte luminosa derivada de uma imagem para alimentar a atmosfera difusa do background da tela.
+ */
+data class AmbientLightSource(
+    val id: String,
+    val coverUri: String,
+    val fallbackTitle: String,
+    val isMonochrome: Boolean = false,
+    val intensityBoost: Float = 1f
 )
 
 object EventAmbientGlowExtractor {
@@ -78,7 +94,7 @@ object EventAmbientGlowExtractor {
                 }
                 val prev = (i + HUE_BINS - 1) % HUE_BINS
                 val next = (i + 1) % HUE_BINS
-                val smoothed = weights[i] + 0.30f * weights[prev] + 0.30f * weights[next]
+                val smoothed = weights[i] + 0.35f * weights[prev] + 0.35f * weights[next]
                 if (smoothed > bestScore) {
                     bestScore = smoothed
                     bestBin = i
@@ -117,32 +133,32 @@ object EventAmbientGlowExtractor {
         return when {
             listOf("praia", "mar", "litoral", "ilha", "beach", "rio", "agua", "oceano").any { norm.contains(it) } ->
                 AmbientGlowPalette(
-                    primary = Color(0xFF0EA5E9),
-                    secondary = Color(0xFF06B6D4),
-                    tertiary = Color(0xFF14B8A6)
+                    primary = Color(0xFF2E8BC0),
+                    secondary = Color(0xFF2896A6),
+                    tertiary = Color(0xFF2A9D8F)
                 )
             listOf("bariloche", "neve", "frio", "inverno", "montanha", "serra", "ski", "patagonia").any { norm.contains(it) } ->
                 AmbientGlowPalette(
-                    primary = Color(0xFF38BDF8),
-                    secondary = Color(0xFF60A5FA),
-                    tertiary = Color(0xFF93C5FD)
+                    primary = Color(0xFF4A9AD4),
+                    secondary = Color(0xFF5B8FD9),
+                    tertiary = Color(0xFF7BA7DE)
                 )
             listOf("show", "festival", "rock", "festa", "balada", "concert", "music", "dj", "teatro").any { norm.contains(it) } ->
                 AmbientGlowPalette(
-                    primary = Color(0xFFA855F7),
-                    secondary = Color(0xFFEC4899),
-                    tertiary = Color(0xFFEF4444)
+                    primary = Color(0xFF8E54C7),
+                    secondary = Color(0xFFC2528B),
+                    tertiary = Color(0xFFBF5252)
                 )
             listOf("cafe", "almoco", "jantar", "vo", "familia", "aniversario", "natal").any { norm.contains(it) } ->
                 AmbientGlowPalette(
-                    primary = Color(0xFFF59E0B),
-                    secondary = Color(0xFFEA580C),
-                    tertiary = Color(0xFF94A3B8)
+                    primary = Color(0xFFD1963B),
+                    secondary = Color(0xFFC46D3B),
+                    tertiary = Color(0xFF7D8FA3)
                 )
             else -> AmbientGlowPalette(
                 primary = Color(0xFF64748B),
-                secondary = Color(0xFF94A3B8),
-                tertiary = Color(0xFF475569)
+                secondary = Color(0xFF8393A7),
+                tertiary = Color(0xFF4F5E73)
             )
         }
     }
@@ -155,7 +171,7 @@ object EventAmbientGlowExtractor {
         val cleanUri = coverUri?.trim().orEmpty()
         if (cleanUri.isEmpty()) return fallbackPaletteForEvent(fallbackTitle)
 
-        val cacheKey = "v2|$cleanUri"
+        val cacheKey = "v3|$cleanUri"
         cache[cacheKey]?.let { return it }
 
         val extracted = withContext(Dispatchers.IO) {
@@ -187,10 +203,11 @@ object EventAmbientGlowExtractor {
     }
 
     /**
-     * Extração zonal estilo Ambilight:
-     * - Prioriza fontes emissivas de luz/cor (v² × chroma) para que pontos luminosos em cenas escuras
-     *   (ex: árvore de Natal dourada à esquerda + janela azul à direita) não sejam engolidos pelo fundo escuro.
-     * - Amostra zonas espaciais (esquerda, direita e centro/base) para projetar cada cor atrás do respectivo lado.
+     * Extrai a contribuição luminosa (Image Glow) da imagem:
+     * - Elementos luminosos em fundos escuros (ex: árvore dourada central em fundo noturno) são
+     *   capturados pela sua energia luminosa sem serem apagados pelos pixels escuros de fundo.
+     * - Regiões amplas e sobrepostas produzem transições suaves pelo ambiente.
+     * - As cores extraídas são calibradas com saturação e brilho contidos, sem aspecto neon.
      */
     internal fun extractFromArgbPixels(
         pixels: IntArray,
@@ -202,9 +219,9 @@ object EventAmbientGlowExtractor {
             return fallbackPaletteForEvent(fallbackTitle)
         }
 
-        val leftHist = HueHistogram()
-        val rightHist = HueHistogram()
-        val bottomHist = HueHistogram()
+        val upperLeftHist = HueHistogram()
+        val upperRightHist = HueHistogram()
+        val lowerCenterHist = HueHistogram()
         val globalHist = HueHistogram()
 
         var neutralR = 0f
@@ -243,10 +260,9 @@ object EventAmbientGlowExtractor {
                     }
 
                     val xNorm = if (width > 1) x.toFloat() / (width - 1).toFloat() else 0.5f
+                    val isClippedNeutralWhite = luma > 0.96f && sat < 0.10f
 
-                    // Fontes emissivas cromáticas (preserva núcleos luminosos até luma=0.97 desde que tenham matiz)
-                    val isClippedNeutralWhite = luma > 0.97f && sat < 0.12f
-                    if (maxC >= 0.18f && chroma >= 0.10f && sat >= 0.12f && !isClippedNeutralWhite) {
+                    if (maxC >= 0.18f && chroma >= 0.08f && sat >= 0.10f && !isClippedNeutralWhite) {
                         var hue6 = when {
                             chroma <= 0.0001f -> 0f
                             maxC == rNorm -> (gNorm - bNorm) / chroma
@@ -256,22 +272,23 @@ object EventAmbientGlowExtractor {
                         if (hue6 < 0f) hue6 += 6f
                         val bin = ((hue6 / 6f) * HUE_BINS).toInt().coerceIn(0, HUE_BINS - 1)
 
-                        // Energia radiante: brilho² × riqueza cromática
-                        val emissiveWeight = (maxC * maxC) * (0.35f + chroma * 1.75f) * 100f
-                        globalHist.add(bin, emissiveWeight, rNorm, gNorm, bNorm)
+                        val luminousWeight = (0.20f + maxC * maxC * 1.35f) * (0.30f + chroma * 1.65f) * 100f
+                        globalHist.add(bin, luminousWeight, rNorm, gNorm, bNorm)
 
-                        if (xNorm <= 0.48f) {
-                            val edgeBoost = 0.85f + 0.45f * (1f - (xNorm / 0.48f))
-                            leftHist.add(bin, emissiveWeight * edgeBoost, rNorm, gNorm, bNorm)
+                        // Regiões amplas e sobrepostas (0.0..0.62 e 0.38..1.0) para que tanto objetos
+                        // centrais quanto luzes laterais gerem atmosfera contínua e difusa
+                        if (xNorm <= 0.62f) {
+                            val wLeft = 1.15f - 0.45f * (xNorm / 0.62f)
+                            upperLeftHist.add(bin, luminousWeight * wLeft, rNorm, gNorm, bNorm)
                         }
-                        if (xNorm >= 0.52f) {
-                            val edgeBoost = 0.85f + 0.45f * ((xNorm - 0.52f) / 0.48f)
-                            rightHist.add(bin, emissiveWeight * edgeBoost, rNorm, gNorm, bNorm)
+                        if (xNorm >= 0.38f) {
+                            val wRight = 0.70f + 0.45f * ((xNorm - 0.38f) / 0.62f)
+                            upperRightHist.add(bin, luminousWeight * wRight, rNorm, gNorm, bNorm)
                         }
-                        if (yNorm >= 0.30f && xNorm in 0.15f..0.85f) {
-                            bottomHist.add(bin, emissiveWeight, rNorm, gNorm, bNorm)
+                        if (yNorm >= 0.25f) {
+                            lowerCenterHist.add(bin, luminousWeight, rNorm, gNorm, bNorm)
                         }
-                    } else if (maxC in 0.20f..0.92f) {
+                    } else if (maxC in 0.18f..0.92f) {
                         val nw = maxC * 2f
                         neutralR += rNorm * nw
                         neutralG += gNorm * nw
@@ -287,36 +304,31 @@ object EventAmbientGlowExtractor {
         if (opaqueCount == 0) return fallbackPaletteForEvent(fallbackTitle)
 
         val darkRatio = darkCount.toFloat() / opaqueCount.toFloat()
-        // Compensação automática de contraste para fotos noturnas/escuras com pontos de luz localizados
-        val autoDarkSceneBoost = (1.0f + ((darkRatio - 0.35f) / 0.50f).coerceIn(0f, 1f) * 0.36f)
+        // Presença ambiental suave para fotos escuras com ponto de luz central/localizado
+        val presence = (1.0f + ((darkRatio - 0.38f) / 0.52f).coerceIn(0f, 1f) * 0.24f)
 
-        val globalFirst = globalHist.pickBest(minScore = 0.5f)
+        val globalFirst = globalHist.pickBest(minScore = 0.4f)
         if (globalFirst != null) {
-            val minZoneEnergy = max(0.35f, globalFirst.score * 0.05f)
-            val leftCluster = leftHist.pickBest(minScore = minZoneEnergy) ?: globalFirst
-            val rightCluster = rightHist.pickBest(minScore = minZoneEnergy)
-                ?: globalHist.pickBest(minScore = minZoneEnergy, excludeNearBin = leftCluster.bin)
-                ?: leftCluster
-            val bottomCluster = bottomHist.pickBest(minScore = minZoneEnergy)
+            val minRegionScore = max(0.30f, globalFirst.score * 0.06f)
+            val cLeft = upperLeftHist.pickBest(minScore = minRegionScore) ?: globalFirst
+            val cRight = upperRightHist.pickBest(minScore = minRegionScore)
+                ?: globalHist.pickBest(minScore = minRegionScore, excludeNearBin = cLeft.bin)
+                ?: cLeft
+            val cBottom = lowerCenterHist.pickBest(minScore = minRegionScore)
 
-            val primaryEmissive = boostToEmissiveLight(leftCluster.color)
-            val secondaryEmissive = boostToEmissiveLight(rightCluster.color)
-            val tertiaryEmissive = if (bottomCluster != null) {
-                boostToEmissiveLight(bottomCluster.color)
+            val primaryTone = calibrateAtmosphericTone(cLeft.color)
+            val secondaryTone = calibrateAtmosphericTone(cRight.color)
+            val tertiaryTone = if (cBottom != null) {
+                calibrateAtmosphericTone(cBottom.color)
             } else {
-                Color(
-                    red = (primaryEmissive.red + secondaryEmissive.red) * 0.5f,
-                    green = (primaryEmissive.green + secondaryEmissive.green) * 0.5f,
-                    blue = (primaryEmissive.blue + secondaryEmissive.blue) * 0.5f,
-                    alpha = 1f
-                )
+                blendColors(primaryTone, secondaryTone, 0.5f)
             }
 
             return AmbientGlowPalette(
-                primary = primaryEmissive,
-                secondary = secondaryEmissive,
-                tertiary = tertiaryEmissive,
-                sceneBoost = autoDarkSceneBoost
+                primary = primaryTone,
+                secondary = secondaryTone,
+                tertiary = tertiaryTone,
+                ambientPresence = presence
             )
         }
 
@@ -324,12 +336,12 @@ object EventAmbientGlowExtractor {
             val nr = (neutralR / neutralW).coerceIn(0f, 1f)
             val ng = (neutralG / neutralW).coerceIn(0f, 1f)
             val nb = (neutralB / neutralW).coerceIn(0f, 1f)
-            val lifted = boostToEmissiveLight(Color(nr, ng, nb, 1f))
+            val lifted = calibrateAtmosphericTone(Color(nr, ng, nb, 1f))
             return AmbientGlowPalette(
                 primary = lifted,
                 secondary = lifted.copy(alpha = 0.92f),
-                tertiary = lifted.copy(alpha = 0.85f),
-                sceneBoost = autoDarkSceneBoost
+                tertiary = lifted.copy(alpha = 0.86f),
+                ambientPresence = presence
             )
         }
 
@@ -337,22 +349,23 @@ object EventAmbientGlowExtractor {
     }
 
     /**
-     * Normaliza uma cor extraída para se comportar como luz emitida sobre preto OLED (#050505),
-     * preservando o matiz original e elevando brilho (Value) e vivacidade cromática.
+     * Calibra um matiz extraído para difusão atmosférica sobre preto OLED:
+     * eleva tons muito escuros para que irradiem luz suave no ambiente, mas limita
+     * a saturação máxima (<= 0.72f) e o brilho (<= 0.84f) para evitar qualquer aspecto neon.
      */
-    internal fun boostToEmissiveLight(color: Color): Color {
+    internal fun calibrateAtmosphericTone(color: Color): Color {
         val r = color.red
         val g = color.green
         val b = color.blue
         val maxC = max(r, max(g, b))
         val minC = min(r, min(g, b))
         val delta = maxC - minC
-        if (maxC <= 0.001f) return Color(0.76f, 0.79f, 0.85f, 1f)
+        if (maxC <= 0.001f) return Color(0.68f, 0.71f, 0.76f, 1f)
 
         val sat = delta / maxC
-        if (sat < 0.10f) {
-            val targetV = maxC.coerceIn(0.70f, 0.86f)
-            return Color(targetV, targetV, (targetV + 0.03f).coerceAtMost(1f), 1f)
+        if (sat < 0.09f) {
+            val targetV = maxC.coerceIn(0.62f, 0.78f)
+            return Color(targetV, targetV, (targetV + 0.02f).coerceAtMost(1f), 1f)
         }
 
         var hue6 = when {
@@ -363,12 +376,12 @@ object EventAmbientGlowExtractor {
         }
         if (hue6 < 0f) hue6 += 6f
 
-        val boostedSat = (sat * 1.22f + 0.08f).coerceIn(0.46f, 0.96f)
-        val boostedVal = max(maxC * 1.15f, 0.92f).coerceIn(0.90f, 0.98f)
+        val targetSat = (sat * 0.88f + 0.08f).coerceIn(0.24f, 0.72f)
+        val targetVal = (0.58f + maxC * 0.26f).coerceIn(0.66f, 0.84f)
 
-        val c = boostedVal * boostedSat
+        val c = targetVal * targetSat
         val x = c * (1f - abs((hue6 % 2f) - 1f))
-        val m = boostedVal - c
+        val m = targetVal - c
         val sector = hue6.toInt().coerceIn(0, 5)
         val r1: Float
         val g1: Float
@@ -391,43 +404,152 @@ object EventAmbientGlowExtractor {
 
     fun desaturateForMonochrome(color: Color): Color {
         val luma = (0.299f * color.red + 0.587f * color.green + 0.114f * color.blue)
-            .coerceIn(0.58f, 0.88f)
-        return Color(luma, luma, (luma + 0.03f).coerceAtMost(1f), color.alpha)
+            .coerceIn(0.50f, 0.78f)
+        return Color(luma, luma, (luma + 0.02f).coerceAtMost(1f), color.alpha)
     }
-}
 
-private fun DrawScope.drawEllipticalGlow(
-    color: Color,
-    peakAlpha: Float,
-    center: Offset,
-    radiusX: Float,
-    radiusY: Float
-) {
-    val clampedAlpha = peakAlpha.coerceIn(0f, 0.92f)
-    if (clampedAlpha <= 0.005f || radiusX <= 1f || radiusY <= 1f) return
-    val baseRadius = max(radiusX, radiusY)
-    val sx = radiusX / baseRadius
-    val sy = radiusY / baseRadius
-    withTransform({
-        translate(center.x, center.y)
-        scale(sx, sy, Offset.Zero)
-    }) {
-        drawCircle(
-            brush = Brush.radialGradient(
-                0.00f to color.copy(alpha = clampedAlpha),
-                0.34f to color.copy(alpha = clampedAlpha * 0.72f),
-                0.64f to color.copy(alpha = clampedAlpha * 0.34f),
-                0.86f to color.copy(alpha = clampedAlpha * 0.10f),
-                1.00f to Color.Transparent,
-                center = Offset.Zero,
-                radius = baseRadius
-            ),
-            radius = baseRadius,
-            center = Offset.Zero
+    private fun blendColors(a: Color, b: Color, fraction: Float): Color {
+        val t = fraction.coerceIn(0f, 1f)
+        return Color(
+            red = a.red + (b.red - a.red) * t,
+            green = a.green + (b.green - a.green) * t,
+            blue = a.blue + (b.blue - a.blue) * t,
+            alpha = 1f
         )
     }
 }
 
+/**
+ * Camada de Ambient Glow integrada diretamente ao background da tela:
+ * espalha a contribuição luminosa das imagens de forma ampla e difusa pelo plano de fundo (#050505),
+ * sem depender de bordas ou contornos dos cartões e sem emitir brilho quando não há imagens ativas.
+ */
+@Composable
+fun NexusAmbientBackgroundLayer(
+    sources: List<AmbientLightSource>,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalNexusPalette.current
+    val context = LocalContext.current
+    val visualPrefs by NexusVisualPreferencesStore.state.collectAsStateWithLifecycle()
+    val reducedMotion = remember(context) { isReducedMotionEnabled(context) }
+
+    val activeSources = remember(sources) {
+        sources.filter { it.coverUri.isNotBlank() && it.intensityBoost > 0.02f }.take(4)
+    }
+
+    if (!visualPrefs.ambientGlowEnabled || !palette.isDark || activeSources.isEmpty()) {
+        return
+    }
+
+    val resolvedMap = remember { mutableStateMapOf<String, AmbientGlowPalette>() }
+
+    LaunchedEffect(activeSources) {
+        activeSources.forEach { src ->
+            if (!resolvedMap.containsKey(src.coverUri)) {
+                resolvedMap[src.coverUri] = EventAmbientGlowExtractor.resolvePalette(
+                    context = context,
+                    coverUri = src.coverUri,
+                    fallbackTitle = src.fallbackTitle
+                )
+            }
+        }
+    }
+
+    val breathProgress = if (!reducedMotion) {
+        val transition = rememberInfiniteTransition(label = "NexusBgAmbientBreath")
+        val animated by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 9000, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "NexusBgAmbientPhase"
+        )
+        animated
+    } else {
+        0.5f
+    }
+
+    val globalScale = visualPrefs.ambientGlowScale
+    val monoForMonoCovers = visualPrefs.ambientGlowMonochromeForMonoCovers
+    val breathAlpha = 0.90f + breathProgress * 0.14f
+
+    Canvas(modifier = modifier.fillMaxSize()) {
+        val w = size.width
+        val h = size.height
+        if (w <= 0f || h <= 0f) return@Canvas
+
+        val maxDim = max(w, h)
+        val count = activeSources.size
+        val driftX = (breathProgress - 0.5f) * w * 0.03f
+        val driftY = (0.5f - breathProgress) * h * 0.03f
+
+        activeSources.forEachIndexed { index, src ->
+            val rawPal = resolvedMap[src.coverUri] ?: return@forEachIndexed
+            val pal = if (src.isMonochrome && monoForMonoCovers) {
+                AmbientGlowPalette(
+                    primary = EventAmbientGlowExtractor.desaturateForMonochrome(rawPal.primary),
+                    secondary = EventAmbientGlowExtractor.desaturateForMonochrome(rawPal.secondary),
+                    tertiary = EventAmbientGlowExtractor.desaturateForMonochrome(rawPal.tertiary),
+                    ambientPresence = rawPal.ambientPresence
+                )
+            } else {
+                rawPal
+            }
+
+            val influence = (globalScale * src.intensityBoost * pal.ambientPresence).coerceIn(0.15f, 2.80f)
+            val spread = (0.52f + 0.10f * influence).coerceIn(0.48f, 0.78f) * maxDim
+            val baseAlpha = (0.10f * influence * breathAlpha / max(1f, count * 0.58f)).coerceIn(0.02f, 0.22f)
+
+            val anchor = when (count) {
+                1 -> Offset(w * 0.50f, h * 0.36f)
+                2 -> if (index == 0) Offset(w * 0.30f, h * 0.34f) else Offset(w * 0.72f, h * 0.52f)
+                else -> when (index) {
+                    0 -> Offset(w * 0.24f, h * 0.32f)
+                    1 -> Offset(w * 0.74f, h * 0.34f)
+                    2 -> Offset(w * 0.28f, h * 0.72f)
+                    else -> Offset(w * 0.74f, h * 0.72f)
+                }
+            }
+
+            val cPrimary = Offset(anchor.x - w * 0.08f + driftX, anchor.y + driftY)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    0.00f to pal.primary.copy(alpha = baseAlpha),
+                    0.35f to pal.primary.copy(alpha = baseAlpha * 0.62f),
+                    0.70f to pal.primary.copy(alpha = baseAlpha * 0.22f),
+                    1.00f to Color.Transparent,
+                    center = cPrimary,
+                    radius = spread
+                ),
+                radius = spread,
+                center = cPrimary
+            )
+
+            val cSecondary = Offset(anchor.x + w * 0.10f - driftX, anchor.y + h * 0.06f - driftY)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    0.00f to pal.secondary.copy(alpha = baseAlpha * 0.88f),
+                    0.35f to pal.secondary.copy(alpha = baseAlpha * 0.54f),
+                    0.70f to pal.secondary.copy(alpha = baseAlpha * 0.18f),
+                    1.00f to Color.Transparent,
+                    center = cSecondary,
+                    radius = spread * 0.94f
+                ),
+                radius = spread * 0.94f,
+                center = cSecondary
+            )
+        }
+    }
+}
+
+/**
+ * Difusão atmosférica ampla associada a um cartão com fotografia:
+ * restaura os campos radiais largos e suaves centrados no interior da imagem (sem faixas de borda
+ * nem contornos luminosos), espalhando luz suavemente pelo background ao redor.
+ */
 @Composable
 fun EventAmbientGlowContainer(
     coverUri: String?,
@@ -442,7 +564,7 @@ fun EventAmbientGlowContainer(
     val visualPrefs by NexusVisualPreferencesStore.state.collectAsStateWithLifecycle()
     val reducedMotion = remember(context) { isReducedMotionEnabled(context) }
 
-    if (!visualPrefs.ambientGlowEnabled || !palette.isDark || eventGlowBoost <= 0.02f) {
+    if (!visualPrefs.ambientGlowEnabled || !palette.isDark || coverUri.isNullOrBlank() || eventGlowBoost <= 0.02f) {
         Box(modifier = modifier, content = content)
         return
     }
@@ -461,7 +583,7 @@ fun EventAmbientGlowContainer(
                 primary = EventAmbientGlowExtractor.desaturateForMonochrome(glowPalette.primary),
                 secondary = EventAmbientGlowExtractor.desaturateForMonochrome(glowPalette.secondary),
                 tertiary = EventAmbientGlowExtractor.desaturateForMonochrome(glowPalette.tertiary),
-                sceneBoost = glowPalette.sceneBoost
+                ambientPresence = glowPalette.ambientPresence
             )
         } else {
             glowPalette
@@ -484,12 +606,12 @@ fun EventAmbientGlowContainer(
         0.5f
     }
 
-    val combinedIntensity = (
+    val influence = (
         visualPrefs.ambientGlowScale *
             eventGlowBoost *
-            effectivePalette.sceneBoost
-        ).coerceIn(0.15f, 3.40f)
-    val breathAlpha = 0.88f + breathProgress * 0.16f
+            effectivePalette.ambientPresence
+        ).coerceIn(0.15f, 2.80f)
+    val breathAlpha = 0.86f + breathProgress * 0.18f
 
     Box(modifier = modifier) {
         Canvas(
@@ -499,71 +621,67 @@ fun EventAmbientGlowContainer(
             val h = size.height
             if (w <= 0f || h <= 0f) return@Canvas
 
-            val padPx = 5.dp.toPx()
-            val cardLeft = padPx
-            val cardRight = (w - padPx).coerceAtLeast(cardLeft + 1f)
-            val cardTop = padPx
-            val cardBottom = (h - padPx).coerceAtLeast(cardTop + 1f)
-            val cardW = cardRight - cardLeft
-            val cardH = cardBottom - cardTop
+            val shiftX = (breathProgress - 0.5f) * w * 0.04f
+            val shiftY = (0.5f - breathProgress) * h * 0.03f
 
-            val shiftX = (breathProgress - 0.5f) * cardW * 0.025f
-            val shiftY = (0.5f - breathProgress) * cardH * 0.025f
+            // O controle de intensidade expande suavemente o alcance da difusão pelo ambiente
+            // e calibra a luminosidade sem criar contorno concentrado na borda do card
+            val reachScale = (0.92f + 0.16f * influence).coerceIn(0.84f, 1.34f)
+            val baseSpan = max(w, h * 1.15f)
 
-            val spreadMul = (0.86f + 0.20f * combinedIntensity).coerceIn(0.82f, 1.42f)
-            val haloReach = 22.dp.toPx() * spreadMul
+            val pAlpha = (0.24f * influence * breathAlpha).coerceIn(0.04f, 0.42f)
+            val sAlpha = (0.20f * influence * breathAlpha).coerceIn(0.03f, 0.36f)
+            val tAlpha = (0.15f * influence * breathAlpha).coerceIn(0.02f, 0.28f)
 
-            val edgeAlpha = (0.44f * combinedIntensity * breathAlpha).coerceIn(0.06f, 0.88f)
-            val topAlpha = (edgeAlpha * 0.90f).coerceIn(0.05f, 0.84f)
-            val bottomAlpha = (edgeAlpha * 0.72f).coerceIn(0.04f, 0.72f)
-
-            // 1. Faixa Ambilight esquerda (ex: árvore de Natal dourada à esquerda da foto)
-            drawEllipticalGlow(
-                color = effectivePalette.primary,
-                peakAlpha = edgeAlpha,
-                center = Offset(cardLeft + 3.dp.toPx(), cardTop + cardH * 0.42f + shiftY),
-                radiusX = haloReach,
-                radiusY = cardH * 0.54f + haloReach * 0.45f
+            val r1 = baseSpan * 0.68f * reachScale
+            val c1 = Offset(w * 0.26f + shiftX, h * 0.30f + shiftY)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    0.00f to effectivePalette.primary.copy(alpha = pAlpha),
+                    0.30f to effectivePalette.primary.copy(alpha = pAlpha * 0.62f),
+                    0.60f to effectivePalette.primary.copy(alpha = pAlpha * 0.26f),
+                    0.85f to effectivePalette.primary.copy(alpha = pAlpha * 0.07f),
+                    1.00f to Color.Transparent,
+                    center = c1,
+                    radius = r1
+                ),
+                radius = r1,
+                center = c1
             )
 
-            // 2. Faixa Ambilight superior-esquerda
-            drawEllipticalGlow(
-                color = effectivePalette.primary,
-                peakAlpha = topAlpha,
-                center = Offset(cardLeft + cardW * 0.27f + shiftX, cardTop + 4.dp.toPx()),
-                radiusX = cardW * 0.36f + haloReach * 0.40f,
-                radiusY = haloReach * 0.95f
+            val r2 = baseSpan * 0.64f * reachScale
+            val c2 = Offset(w * 0.76f - shiftX, h * 0.42f - shiftY)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    0.00f to effectivePalette.secondary.copy(alpha = sAlpha),
+                    0.30f to effectivePalette.secondary.copy(alpha = sAlpha * 0.58f),
+                    0.60f to effectivePalette.secondary.copy(alpha = sAlpha * 0.24f),
+                    0.85f to effectivePalette.secondary.copy(alpha = sAlpha * 0.06f),
+                    1.00f to Color.Transparent,
+                    center = c2,
+                    radius = r2
+                ),
+                radius = r2,
+                center = c2
             )
 
-            // 3. Faixa Ambilight direita (ex: luzes azuis/ciano à direita da foto)
-            drawEllipticalGlow(
-                color = effectivePalette.secondary,
-                peakAlpha = (edgeAlpha * 0.97f).coerceAtMost(0.88f),
-                center = Offset(cardRight - 3.dp.toPx(), cardTop + cardH * 0.44f - shiftY),
-                radiusX = haloReach,
-                radiusY = cardH * 0.54f + haloReach * 0.45f
-            )
-
-            // 4. Faixa Ambilight superior-direita
-            drawEllipticalGlow(
-                color = effectivePalette.secondary,
-                peakAlpha = (topAlpha * 0.96f).coerceAtMost(0.84f),
-                center = Offset(cardRight - cardW * 0.27f - shiftX, cardTop + 4.dp.toPx()),
-                radiusX = cardW * 0.36f + haloReach * 0.40f,
-                radiusY = haloReach * 0.95f
-            )
-
-            // 5. Underglow inferior integrando o cartão ao fundo OLED
-            drawEllipticalGlow(
-                color = effectivePalette.tertiary,
-                peakAlpha = bottomAlpha,
-                center = Offset(w * 0.50f - shiftX * 0.5f, cardBottom - 3.dp.toPx()),
-                radiusX = cardW * 0.48f + haloReach * 0.35f,
-                radiusY = haloReach * 0.90f
+            val r3 = baseSpan * 0.62f * reachScale
+            val c3 = Offset(w * 0.52f, h * 0.74f + shiftY * 0.6f)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    0.00f to effectivePalette.tertiary.copy(alpha = tAlpha),
+                    0.42f to effectivePalette.tertiary.copy(alpha = tAlpha * 0.42f),
+                    0.78f to effectivePalette.tertiary.copy(alpha = tAlpha * 0.10f),
+                    1.00f to Color.Transparent,
+                    center = c3,
+                    radius = r3
+                ),
+                radius = r3,
+                center = c3
             )
         }
 
-        Box(modifier = Modifier.padding(horizontal = 5.dp, vertical = 5.dp)) {
+        Box(modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)) {
             content()
         }
     }

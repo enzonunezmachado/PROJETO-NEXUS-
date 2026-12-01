@@ -91,9 +91,11 @@ import com.nexus.app.domain.rules.BackTabKind
 import com.nexus.app.domain.rules.RecurrenceEngine
 import com.nexus.app.domain.rules.ReminderRules
 import com.nexus.app.domain.rules.resolveBackAction
+import com.nexus.app.ui.components.AmbientLightSource
 import com.nexus.app.ui.components.ConfirmDangerDialog
 import com.nexus.app.ui.components.ConfirmDiscardChangesDialog
 import com.nexus.app.ui.components.EventPosterCard
+import com.nexus.app.ui.components.NexusAmbientBackgroundLayer
 import com.nexus.app.ui.components.NexusCard
 import com.nexus.app.ui.components.NexusDatePickerDialog
 import com.nexus.app.ui.components.NexusDialog
@@ -161,11 +163,27 @@ fun EventsScreen(
 
     var showGlowDialog by remember { mutableStateOf(false) }
     val glowPrefs by NexusVisualPreferencesStore.state.collectAsStateWithLifecycle()
+    val ambientSources = remember(filtered, glowPrefs.coverFramings) {
+        filtered.mapNotNull { item ->
+            val uri = item.event.coverUri?.trim().orEmpty()
+            if (uri.isEmpty()) {
+                null
+            } else {
+                AmbientLightSource(
+                    id = item.event.id,
+                    coverUri = uri,
+                    fallbackTitle = "${item.event.name} ${item.event.locationName} ${item.event.city}",
+                    isMonochrome = item.event.coverTintMonochrome,
+                    intensityBoost = glowPrefs.coverFramings[item.event.id]?.glowBoost ?: 1f
+                )
+            }
+        }
+    }
 
     if (showGlowDialog) {
         NexusDialog(
             title = "Iluminação ambiente",
-            subtitle = "Brilho atrás dos cartões com capa",
+            subtitle = "Difusão luminosa das imagens integrada ao background escuro",
             onDismiss = { showGlowDialog = false },
             dismissLabel = null,
             confirmLabel = "Concluir",
@@ -192,32 +210,45 @@ fun EventsScreen(
                     compact = true
                 )
                 Text(
-                    text = "Ajuste fino: ${(glowPrefs.ambientGlowScale * 100).roundToInt()}%",
+                    text = "Influência no ambiente: ${(glowPrefs.ambientGlowScale * 100).roundToInt()}%",
                     style = MaterialTheme.typography.labelMedium,
                     color = palette.textSecondary
                 )
                 Slider(
                     value = glowPrefs.ambientGlowScale,
                     onValueChange = NexusVisualPreferencesStore::setAmbientGlowScale,
-                    valueRange = 0.4f..2.2f
+                    valueRange = 0.4f..2.2f,
+                    colors = SliderDefaults.colors(
+                        thumbColor = palette.highlight,
+                        activeTrackColor = palette.highlight,
+                        inactiveTrackColor = palette.border
+                    )
                 )
             }
         }
     }
 
-    Column(modifier = modifier.fillMaxSize()) {
-        NexusPageHeader(title = "Eventos") {
-            IconButton(
-                onClick = { showGlowDialog = true },
-                modifier = Modifier.size(48.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.LightMode,
-                    contentDescription = "Ajustar iluminação ambiente",
-                    tint = palette.textPrimary
-                )
+    Box(modifier = modifier.fillMaxSize()) {
+        NexusAmbientBackgroundLayer(
+            sources = ambientSources,
+            modifier = Modifier.fillMaxSize()
+        )
+
+        Column(modifier = Modifier.fillMaxSize()) {
+            NexusPageHeader(title = "Eventos") {
+                if (palette.isDark) {
+                    IconButton(
+                        onClick = { showGlowDialog = true },
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.LightMode,
+                            contentDescription = "Ajustar iluminação ambiente",
+                            tint = if (glowPrefs.ambientGlowEnabled) palette.textPrimary else palette.textSecondary
+                        )
+                    }
+                }
             }
-        }
 
         BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
             val columnCount = when {
@@ -356,6 +387,7 @@ fun EventsScreen(
                     }
                 }
             }
+        }
         }
         }
     }

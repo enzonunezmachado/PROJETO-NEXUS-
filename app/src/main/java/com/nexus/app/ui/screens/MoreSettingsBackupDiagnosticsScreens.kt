@@ -100,6 +100,7 @@ import com.nexus.app.ui.components.ConfirmDangerDialog
 import com.nexus.app.ui.components.NexusCard
 import com.nexus.app.ui.components.NexusEmptyState
 import com.nexus.app.ui.components.NexusGlassSegmentedControl
+import com.nexus.app.ui.components.NexusSwitch
 import com.nexus.app.ui.components.SectionHeader
 import com.nexus.app.ui.components.TaskRowCard
 import com.nexus.app.ui.components.parseHexColorOrDefault
@@ -634,7 +635,7 @@ fun SettingsScreen(
                                 color = palette.textSecondary
                             )
                         }
-                        Switch(
+                        NexusSwitch(
                             checked = visualPrefs.ambientGlowEnabled,
                             onCheckedChange = NexusVisualPreferencesStore::setAmbientGlowEnabled
                         )
@@ -653,17 +654,24 @@ fun SettingsScreen(
                             selected = visualPrefs.ambientGlowIntensity,
                             labelOf = { it.label },
                             onSelect = NexusVisualPreferencesStore::setAmbientGlowIntensity,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
+                            compact = true
                         )
+                        Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "Ajuste fino: ${(visualPrefs.ambientGlowScale * 100).toInt()}%",
+                            text = "Influência no ambiente: ${(visualPrefs.ambientGlowScale * 100).toInt()}%",
                             style = MaterialTheme.typography.labelMedium,
                             color = palette.textSecondary
                         )
                         Slider(
                             value = visualPrefs.ambientGlowScale,
                             onValueChange = NexusVisualPreferencesStore::setAmbientGlowScale,
-                            valueRange = 0.4f..2.2f
+                            valueRange = 0.4f..2.2f,
+                            colors = SliderDefaults.colors(
+                                thumbColor = palette.highlight,
+                                activeTrackColor = palette.highlight,
+                                inactiveTrackColor = palette.border
+                            )
                         )
                         HorizontalDivider(color = palette.border, modifier = Modifier.padding(vertical = 10.dp))
                         Row(
@@ -683,7 +691,7 @@ fun SettingsScreen(
                                     color = palette.textSecondary
                                 )
                             }
-                            Switch(
+                            NexusSwitch(
                                 checked = visualPrefs.ambientGlowMonochromeForMonoCovers,
                                 onCheckedChange = NexusVisualPreferencesStore::setAmbientGlowMonochromeForMonoCovers
                             )

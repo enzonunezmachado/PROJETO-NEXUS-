@@ -717,30 +717,44 @@ private fun EventCoverPickerSheet(
                         }
                     }
 
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(132.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .border(1.dp, palette.border, RoundedCornerShape(16.dp))
+                    EventAmbientGlowContainer(
+                        coverUri = currentCoverUri,
+                        fallbackTitle = initialQuery,
+                        isMonochromeCover = monochrome,
+                        eventGlowBoost = glowBoost,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        AsyncImage(
-                            model = ImageRequest.Builder(context)
-                                .data(previewModel)
-                                .crossfade(true)
-                                .build(),
-                            contentDescription = "Prévia do enquadramento",
-                            contentScale = ContentScale.Crop,
-                            alignment = BiasAlignment(0f, focusY),
-                            colorFilter = previewMonoFilter,
+                        Box(
                             modifier = Modifier
-                                .fillMaxSize()
-                                .graphicsLayer {
-                                    scaleX = zoomScale
-                                    scaleY = zoomScale
-                                }
-                        )
+                                .fillMaxWidth()
+                                .height(132.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .border(1.dp, palette.border, RoundedCornerShape(16.dp))
+                        ) {
+                            AsyncImage(
+                                model = ImageRequest.Builder(context)
+                                    .data(previewModel)
+                                    .crossfade(true)
+                                    .build(),
+                                contentDescription = "Prévia do enquadramento",
+                                contentScale = ContentScale.Crop,
+                                alignment = BiasAlignment(0f, focusY),
+                                colorFilter = previewMonoFilter,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer {
+                                        scaleX = zoomScale
+                                        scaleY = zoomScale
+                                    }
+                            )
+                        }
                     }
+
+                    val sliderColors = SliderDefaults.colors(
+                        thumbColor = palette.highlight,
+                        activeTrackColor = palette.highlight,
+                        inactiveTrackColor = palette.border
+                    )
 
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
@@ -752,9 +766,10 @@ private fun EventCoverPickerSheet(
                         value = focusY,
                         onValueChange = {
                             focusY = it
-                            NexusVisualPreferencesStore.setCoverFraming(eventId, focusY, zoomScale)
+                            NexusVisualPreferencesStore.setCoverFraming(eventId, focusY, zoomScale, glowBoost)
                         },
-                        valueRange = -1f..1f
+                        valueRange = -1f..1f,
+                        colors = sliderColors
                     )
 
                     Text(
@@ -766,13 +781,14 @@ private fun EventCoverPickerSheet(
                         value = zoomScale,
                         onValueChange = {
                             zoomScale = it
-                            NexusVisualPreferencesStore.setCoverFraming(eventId, focusY, zoomScale)
+                            NexusVisualPreferencesStore.setCoverFraming(eventId, focusY, zoomScale, glowBoost)
                         },
-                        valueRange = 1f..1.6f
+                        valueRange = 1f..1.6f,
+                        colors = sliderColors
                     )
 
                     Text(
-                        text = "Brilho ambiente desta capa (${(glowBoost * 100).roundToInt()}%)",
+                        text = "Influência luminosa no ambiente (${(glowBoost * 100).roundToInt()}%)",
                         style = MaterialTheme.typography.labelSmall,
                         color = palette.textSecondary
                     )
@@ -782,7 +798,8 @@ private fun EventCoverPickerSheet(
                             glowBoost = it
                             NexusVisualPreferencesStore.setCoverFraming(eventId, focusY, zoomScale, glowBoost)
                         },
-                        valueRange = 0f..2.2f
+                        valueRange = 0f..2.2f,
+                        colors = sliderColors
                     )
                 }
             }
