@@ -761,6 +761,10 @@ class NexusViewModel(
 
     // --- Compromissos ---
 
+    val allScheduleChecklists: StateFlow<List<ScheduleChecklistItemEntity>> =
+        repository.observeAllScheduleChecklists()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     fun observeAppointmentChecklist(appointmentId: String): Flow<List<ScheduleChecklistItemEntity>> =
         repository.observeAppointmentChecklist(appointmentId)
 

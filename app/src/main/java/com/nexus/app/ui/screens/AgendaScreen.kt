@@ -33,27 +33,24 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ConfirmationNumber
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -75,6 +72,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nexus.app.core.DateTimeUtils
 import com.nexus.app.data.db.entity.CategoryEntity
+import com.nexus.app.data.db.entity.ScheduleChecklistItemEntity
 import com.nexus.app.domain.rules.AgendaEngine
 import com.nexus.app.domain.rules.AgendaOccurrence
 import com.nexus.app.domain.rules.AgendaOccurrenceKind
@@ -83,7 +81,10 @@ import com.nexus.app.ui.AgendaFilterState
 import com.nexus.app.ui.AgendaViewMode
 import com.nexus.app.ui.components.NexusCard
 import com.nexus.app.ui.components.NexusEmptyState
+import com.nexus.app.ui.components.NexusGlassPill
+import com.nexus.app.ui.components.NexusGlassSurface
 import com.nexus.app.ui.components.NexusPageHeader
+import com.nexus.app.ui.components.nexusTactileClickable
 import com.nexus.app.ui.components.parseHexColorOrDefault
 import com.nexus.app.ui.theme.ColoredBorderRole
 import com.nexus.app.ui.theme.LocalNexusPalette
@@ -118,11 +119,39 @@ fun AgendaScreen(
     onOpenVirtualRecurringTask: (recurrenceId: String, occurrenceDateIso: String) -> Unit = { _, _ -> },
     onOpenVirtualRecurringAppointment: (recurrenceId: String, occurrenceDateIso: String) -> Unit = { _, _ -> },
     onOpenVirtualRecurringEvent: (recurrenceId: String, occurrenceDateIso: String) -> Unit = { _, _ -> },
+    scheduleChecklists: List<ScheduleChecklistItemEntity> = emptyList(),
+    onToggleScheduleChecklistItem: (ScheduleChecklistItemEntity) -> Unit = {},
+    onToggleTaskComplete: (String) -> Unit = {},
+    onMaterializeRecurringForChecklist: (AgendaOccurrence) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val palette = LocalNexusPalette.current
     var isCalendarExpanded by remember { mutableStateOf(true) }
     var showFilterSheet by remember { mutableStateOf(false) }
+
+    val checklistsByAppointmentId = remember(scheduleChecklists) {
+        scheduleChecklists
+            .filter { it.appointmentId != null }
+            .groupBy { it.appointmentId!! }
+            .mapValues { (_, list) -> list.sortedWith(compareBy({ it.sortOrder }, { it.createdAt })) }
+    }
+    val checklistsByEventId = remember(scheduleChecklists) {
+        scheduleChecklists
+            .filter { it.eventId != null }
+            .groupBy { it.eventId!! }
+            .mapValues { (_, list) -> list.sortedWith(compareBy({ it.sortOrder }, { it.createdAt })) }
+    }
+    val checklistForOccurrence: (AgendaOccurrence) -> List<ScheduleChecklistItemEntity> = { occ ->
+        if (occ.isVirtualRecurrence) {
+            emptyList()
+        } else {
+            when (occ.sourceType) {
+                AgendaSourceType.APPOINTMENT -> checklistsByAppointmentId[occ.sourceId].orEmpty()
+                AgendaSourceType.EVENT -> checklistsByEventId[occ.sourceId].orEmpty()
+                else -> emptyList()
+            }
+        }
+    }
 
     val openOccurrence: (AgendaOccurrence) -> Unit = { occ ->
         when (occ.sourceType) {
@@ -246,6 +275,14 @@ fun AgendaScreen(
                                         AgendaOccurrenceRow(
                                             occurrence = pair[0],
                                             showDateInMeta = true,
+                                            checklistItems = checklistForOccurrence(pair[0]),
+                                            onToggleChecklistItem = onToggleScheduleChecklistItem,
+                                            onMaterializeForChecklist = { onMaterializeRecurringForChecklist(pair[0]) },
+                                            onToggleTaskComplete = if (pair[0].sourceType == AgendaSourceType.TASK && !pair[0].isVirtualRecurrence) {
+                                                { onToggleTaskComplete(pair[0].sourceId) }
+                                            } else {
+                                                null
+                                            },
                                             onClick = { openOccurrence(pair[0]) }
                                         )
                                     }
@@ -254,6 +291,14 @@ fun AgendaScreen(
                                             AgendaOccurrenceRow(
                                                 occurrence = pair[1],
                                                 showDateInMeta = true,
+                                                checklistItems = checklistForOccurrence(pair[1]),
+                                                onToggleChecklistItem = onToggleScheduleChecklistItem,
+                                                onMaterializeForChecklist = { onMaterializeRecurringForChecklist(pair[1]) },
+                                                onToggleTaskComplete = if (pair[1].sourceType == AgendaSourceType.TASK && !pair[1].isVirtualRecurrence) {
+                                                    { onToggleTaskComplete(pair[1].sourceId) }
+                                                } else {
+                                                    null
+                                                },
                                                 onClick = { openOccurrence(pair[1]) }
                                             )
                                         }
@@ -384,6 +429,14 @@ fun AgendaScreen(
                                     AgendaOccurrenceRow(
                                         occurrence = occ,
                                         showDateInMeta = false,
+                                        checklistItems = checklistForOccurrence(occ),
+                                        onToggleChecklistItem = onToggleScheduleChecklistItem,
+                                        onMaterializeForChecklist = { onMaterializeRecurringForChecklist(occ) },
+                                        onToggleTaskComplete = if (occ.sourceType == AgendaSourceType.TASK && !occ.isVirtualRecurrence) {
+                                            { onToggleTaskComplete(occ.sourceId) }
+                                        } else {
+                                            null
+                                        },
                                         onClick = { openOccurrence(occ) }
                                     )
                                 }
@@ -467,6 +520,14 @@ fun AgendaScreen(
                                 AgendaOccurrenceRow(
                                     occurrence = occ,
                                     showDateInMeta = false,
+                                    checklistItems = checklistForOccurrence(occ),
+                                    onToggleChecklistItem = onToggleScheduleChecklistItem,
+                                    onMaterializeForChecklist = { onMaterializeRecurringForChecklist(occ) },
+                                    onToggleTaskComplete = if (occ.sourceType == AgendaSourceType.TASK && !occ.isVirtualRecurrence) {
+                                        { onToggleTaskComplete(occ.sourceId) }
+                                    } else {
+                                        null
+                                    },
                                     onClick = { openOccurrence(occ) }
                                 )
                             }
@@ -510,6 +571,14 @@ fun AgendaScreen(
                                     AgendaOccurrenceRow(
                                         occurrence = occ,
                                         showDateInMeta = false,
+                                        checklistItems = checklistForOccurrence(occ),
+                                        onToggleChecklistItem = onToggleScheduleChecklistItem,
+                                        onMaterializeForChecklist = { onMaterializeRecurringForChecklist(occ) },
+                                        onToggleTaskComplete = if (occ.sourceType == AgendaSourceType.TASK && !occ.isVirtualRecurrence) {
+                                            { onToggleTaskComplete(occ.sourceId) }
+                                        } else {
+                                            null
+                                        },
                                         onClick = { openOccurrence(occ) }
                                     )
                                 }
@@ -533,6 +602,14 @@ fun AgendaScreen(
                                 AgendaOccurrenceRow(
                                     occurrence = occ,
                                     showDateInMeta = true,
+                                    checklistItems = checklistForOccurrence(occ),
+                                    onToggleChecklistItem = onToggleScheduleChecklistItem,
+                                    onMaterializeForChecklist = { onMaterializeRecurringForChecklist(occ) },
+                                    onToggleTaskComplete = if (occ.sourceType == AgendaSourceType.TASK && !occ.isVirtualRecurrence) {
+                                        { onToggleTaskComplete(occ.sourceId) }
+                                    } else {
+                                        null
+                                    },
                                     onClick = { openOccurrence(occ) }
                                 )
                             }
@@ -568,64 +645,88 @@ private fun AgendaHeaderRow(
     val palette = LocalNexusPalette.current
     NexusPageHeader(title = "Agenda") {
         if (viewMode == AgendaViewMode.MONTH || viewMode == AgendaViewMode.WEEK) {
-            IconButton(onClick = onToggleExpand) {
+            NexusGlassPill(
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                onClick = onToggleExpand
+            ) {
                 Icon(
                     imageVector = if (isCalendarExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
                     contentDescription = if (isCalendarExpanded) "Recolher calendário" else "Expandir calendário",
-                    tint = palette.textPrimary
-                )
-            }
-        }
-        Surface(
-            shape = RoundedCornerShape(10.dp),
-            color = if (activeFilterCount > 0) palette.surfaceElevated else palette.surface,
-            border = if (activeFilterCount > 0) {
-                palette.coloredBorder(palette.accentNeon, ColoredBorderRole.MEDIUM_ACCENT)
-            } else {
-                BorderStroke(1.dp, palette.border)
-            },
-            modifier = Modifier
-                .clip(RoundedCornerShape(10.dp))
-                .clickable(onClick = onOpenFilters)
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Tune,
-                    contentDescription = "Filtrar Agenda",
-                    tint = if (activeFilterCount > 0) palette.accentNeon else palette.textPrimary,
+                    tint = palette.textPrimary,
                     modifier = Modifier.size(18.dp)
                 )
-                Text(
-                    text = if (activeFilterCount > 0) "Filtros ($activeFilterCount)" else "Filtros",
-                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                    color = if (activeFilterCount > 0) palette.accentNeon else palette.textPrimary
-                )
             }
+            Spacer(modifier = Modifier.width(6.dp))
+        }
+        NexusGlassPill(
+            selected = activeFilterCount > 0,
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+            onClick = onOpenFilters
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Tune,
+                contentDescription = "Filtrar Agenda",
+                tint = if (activeFilterCount > 0) palette.background else palette.textPrimary,
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = if (activeFilterCount > 0) "Filtros ($activeFilterCount)" else "Filtros",
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontWeight = if (activeFilterCount > 0) FontWeight.SemiBold else FontWeight.Medium,
+                    fontFeatureSettings = "tnum"
+                ),
+                color = if (activeFilterCount > 0) palette.background else palette.textPrimary
+            )
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AgendaViewModeSelector(
     selectedMode: AgendaViewMode,
     onViewModeChange: (AgendaViewMode) -> Unit
 ) {
-    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-        AgendaViewMode.entries.forEachIndexed { index, mode ->
-            SegmentedButton(
-                selected = selectedMode == mode,
-                onClick = { onViewModeChange(mode) },
-                shape = SegmentedButtonDefaults.itemShape(
-                    index = index,
-                    count = AgendaViewMode.entries.size
-                ),
-                label = { Text(mode.label, maxLines = 1) }
-            )
+    val palette = LocalNexusPalette.current
+    NexusGlassSurface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = CircleShape,
+        contentPadding = PaddingValues(4.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AgendaViewMode.entries.forEach { mode ->
+                val isSelected = selectedMode == mode
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(CircleShape)
+                        .background(
+                            if (isSelected) {
+                                if (palette.isDark) Color.White else palette.highlight
+                            } else {
+                                Color.Transparent
+                            }
+                        )
+                        .nexusTactileClickable(pressedScale = 0.96f) {
+                            onViewModeChange(mode)
+                        }
+                        .padding(vertical = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = mode.label,
+                        maxLines = 1,
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
+                        ),
+                        color = if (isSelected) palette.background else palette.textSecondary
+                    )
+                }
+            }
         }
     }
 }
@@ -700,29 +801,33 @@ private fun AgendaFilterBottomSheet(
                 )
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    FilterChip(
-                        selected = filter.kindFilter == null,
-                        onClick = { onKindFilterChange(null) },
-                        label = { Text("Tudo") },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = palette.surface,
-                            selectedLabelColor = palette.accentNeon
+                    val allSelected = filter.kindFilter == null
+                    NexusGlassPill(
+                        selected = allSelected,
+                        onClick = { onKindFilterChange(null) }
+                    ) {
+                        Text(
+                            text = "Tudo",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (allSelected) palette.background else palette.textPrimary
                         )
-                    )
+                    }
                     AgendaOccurrenceKind.entries.forEach { kind ->
-                        FilterChip(
-                            selected = filter.kindFilter == kind,
+                        val isSelected = filter.kindFilter == kind
+                        NexusGlassPill(
+                            selected = isSelected,
                             onClick = {
-                                onKindFilterChange(if (filter.kindFilter == kind) null else kind)
-                            },
-                            label = { Text(kind.label) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = palette.surface,
-                                selectedLabelColor = palette.accentNeon
+                                onKindFilterChange(if (isSelected) null else kind)
+                            }
+                        ) {
+                            Text(
+                                text = kind.label,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (isSelected) palette.background else palette.textPrimary
                             )
-                        )
+                        }
                     }
                 }
             }
@@ -753,40 +858,41 @@ private fun AgendaFilterBottomSheet(
                     else -> {
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            FilterChip(
-                                selected = filter.categoryFilterId == null,
-                                onClick = { onCategoryFilterChange(null) },
-                                label = { Text("Todas") },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = palette.surface,
-                                    selectedLabelColor = palette.accentNeon
+                            val allCats = filter.categoryFilterId == null
+                            NexusGlassPill(
+                                selected = allCats,
+                                onClick = { onCategoryFilterChange(null) }
+                            ) {
+                                Text(
+                                    text = "Todas",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (allCats) palette.background else palette.textPrimary
                                 )
-                            )
+                            }
                             contextualCategories.forEach { cat ->
+                                val isSelected = filter.categoryFilterId == cat.id
                                 val dotColor = parseHexColorOrDefault(cat.colorHex, palette.textSecondary)
-                                FilterChip(
-                                    selected = filter.categoryFilterId == cat.id,
+                                NexusGlassPill(
+                                    selected = isSelected,
                                     onClick = {
-                                        onCategoryFilterChange(
-                                            if (filter.categoryFilterId == cat.id) null else cat.id
-                                        )
-                                    },
-                                    leadingIcon = {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(8.dp)
-                                                .clip(CircleShape)
-                                                .background(dotColor)
-                                        )
-                                    },
-                                    label = { Text(cat.name) },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = palette.surface,
-                                        selectedLabelColor = palette.accentNeon
+                                        onCategoryFilterChange(if (isSelected) null else cat.id)
+                                    }
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(8.dp)
+                                            .clip(CircleShape)
+                                            .background(if (isSelected) palette.background else dotColor)
                                     )
-                                )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = cat.name,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (isSelected) palette.background else palette.textPrimary
+                                    )
+                                }
                             }
                         }
                     }
@@ -1175,11 +1281,21 @@ private fun AllDayEventBandCard(
 private fun AgendaOccurrenceRow(
     occurrence: AgendaOccurrence,
     showDateInMeta: Boolean,
+    checklistItems: List<ScheduleChecklistItemEntity> = emptyList(),
+    onToggleChecklistItem: (ScheduleChecklistItemEntity) -> Unit = {},
+    onMaterializeForChecklist: () -> Unit = {},
+    onToggleTaskComplete: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
     val palette = LocalNexusPalette.current
     val statusColor = resolveOccurrenceStatusColor(occurrence)
     val strike = occurrence.isDoneOrSettled && occurrence.kind == AgendaOccurrenceKind.TASK
+    val hasChecklist = (occurrence.kind == AgendaOccurrenceKind.APPOINTMENT ||
+        occurrence.kind == AgendaOccurrenceKind.EVENT) &&
+        (occurrence.checklistTotalCount > 0 || checklistItems.isNotEmpty())
+    val totalChecklistCount = if (checklistItems.isNotEmpty()) checklistItems.size else occurrence.checklistTotalCount
+    val doneChecklistCount = if (checklistItems.isNotEmpty()) checklistItems.count { it.isCompleted } else occurrence.checklistDoneCount
+    var isChecklistExpanded by remember(occurrence.stableKey) { mutableStateOf(false) }
 
     NexusCard(
         modifier = Modifier.fillMaxWidth(),
@@ -1190,11 +1306,22 @@ private fun AgendaOccurrenceRow(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.Top
         ) {
-            AgendaKindBadge(
-                kind = occurrence.kind,
-                statusColor = statusColor,
-                isDone = occurrence.isDoneOrSettled
-            )
+            Box(
+                modifier = if (onToggleTaskComplete != null && occurrence.kind == AgendaOccurrenceKind.TASK) {
+                    Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .nexusTactileClickable(pressedScale = 0.88f, onClick = onToggleTaskComplete)
+                        .padding(2.dp)
+                } else {
+                    Modifier
+                }
+            ) {
+                AgendaKindBadge(
+                    kind = occurrence.kind,
+                    statusColor = statusColor,
+                    isDone = occurrence.isDoneOrSettled
+                )
+            }
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Row(
@@ -1234,12 +1361,6 @@ private fun AgendaOccurrenceRow(
                         append(" · ")
                     }
                     append(occurrence.subtitle)
-                    if ((occurrence.kind == AgendaOccurrenceKind.APPOINTMENT ||
-                            occurrence.kind == AgendaOccurrenceKind.EVENT) &&
-                        occurrence.checklistTotalCount > 0
-                    ) {
-                        append(" · Checklist: ${occurrence.checklistDoneCount}/${occurrence.checklistTotalCount}")
-                    }
                 }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -1279,6 +1400,110 @@ private fun AgendaOccurrenceRow(
                         style = MaterialTheme.typography.labelMedium,
                         color = palette.warning
                     )
+                }
+
+                // Checklist inline no dia (ex.: ficha de treino A/B/C ou preparo de evento)
+                if (hasChecklist && totalChecklistCount > 0) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    val progress = (doneChecklistCount.toFloat() / totalChecklistCount.toFloat()).coerceIn(0f, 1f)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .nexusTactileClickable(pressedScale = 0.98f) {
+                                if (occurrence.isVirtualRecurrence && checklistItems.isEmpty()) {
+                                    isChecklistExpanded = true
+                                    onMaterializeForChecklist()
+                                } else {
+                                    isChecklistExpanded = !isChecklistExpanded
+                                }
+                            }
+                            .background(palette.surface.copy(alpha = 0.55f))
+                            .border(1.dp, palette.border, RoundedCornerShape(12.dp))
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                text = "Checklist $doneChecklistCount/$totalChecklistCount",
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontFeatureSettings = "tnum"
+                                ),
+                                color = if (doneChecklistCount == totalChecklistCount) palette.positive else palette.textPrimary
+                            )
+                            LinearProgressIndicator(
+                                progress = { progress },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(4.dp)
+                                    .clip(RoundedCornerShape(2.dp)),
+                                color = if (progress >= 1f) palette.positive else palette.highlight,
+                                trackColor = palette.border
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Icon(
+                            imageVector = if (isChecklistExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                            contentDescription = if (isChecklistExpanded) "Recolher checklist" else "Expandir checklist",
+                            tint = palette.textSecondary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+
+                    if (isChecklistExpanded && checklistItems.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(palette.surface.copy(alpha = 0.42f))
+                                .border(1.dp, palette.border.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            checklistItems.forEach { item ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .nexusTactileClickable(pressedScale = 0.98f) {
+                                            onToggleChecklistItem(item)
+                                        }
+                                        .padding(horizontal = 4.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = if (item.isCompleted) {
+                                            Icons.Outlined.CheckCircle
+                                        } else {
+                                            Icons.Outlined.RadioButtonUnchecked
+                                        },
+                                        contentDescription = null,
+                                        tint = if (item.isCompleted) palette.positive else palette.textSecondary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = item.title,
+                                        style = MaterialTheme.typography.bodySmall.copy(
+                                            textDecoration = if (item.isCompleted) {
+                                                TextDecoration.LineThrough
+                                            } else {
+                                                TextDecoration.None
+                                            }
+                                        ),
+                                        color = if (item.isCompleted) palette.textSecondary else palette.textPrimary
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

@@ -102,10 +102,11 @@ import com.nexus.app.ui.screens.EventDetailSheet
 import com.nexus.app.ui.screens.EventEditorSheet
 import com.nexus.app.ui.screens.EventsScreen
 import com.nexus.app.ui.screens.GeminiSmartInputSheet
-import com.nexus.app.ui.screens.TaskDetailSheet
 import com.nexus.app.ui.screens.events.EventFullDetailScreen
 import com.nexus.app.ui.screens.finance.FinanceHubScreen
 import com.nexus.app.ui.screens.finance.FinanceHubSegment
+import com.nexus.app.ui.screens.tasks.TaskFullDetailScreen
+import com.nexus.app.domain.rules.AgendaSourceType
 import com.nexus.app.ui.screens.FinanceScreen
 import com.nexus.app.ui.screens.FinancialGoalEditorDialog
 import com.nexus.app.ui.screens.GlobalSearchScreen
@@ -271,6 +272,7 @@ private fun NexusAppRoot(
     val taskRecurrences by viewModel.taskRecurrences.collectAsStateWithLifecycle()
     val allAgendaItems by viewModel.allAgendaItems.collectAsStateWithLifecycle()
     val agendaOccurrences by viewModel.agendaOccurrences.collectAsStateWithLifecycle()
+    val allScheduleChecklists by viewModel.allScheduleChecklists.collectAsStateWithLifecycle()
     val agendaFilter by viewModel.agendaFilter.collectAsStateWithLifecycle()
     val financeSummary by viewModel.financeSummary.collectAsStateWithLifecycle()
     val financeDashboardData by viewModel.financeDashboardData.collectAsStateWithLifecycle()
@@ -1046,6 +1048,22 @@ private fun NexusAppRoot(
                                         activeDetail = ActiveDetail.EventDetail(materializedEventId)
                                     }
                                 },
+                                scheduleChecklists = allScheduleChecklists,
+                                onToggleScheduleChecklistItem = viewModel::toggleScheduleChecklistItem,
+                                onToggleTaskComplete = viewModel::toggleTaskCompletion,
+                                onMaterializeRecurringForChecklist = { occ ->
+                                    val recId = occ.recurrenceId
+                                    val dateIso = occ.seriesOccurrenceDateIso ?: occ.occurrenceDateIso
+                                    if (recId != null) {
+                                        when (occ.sourceType) {
+                                            AgendaSourceType.APPOINTMENT ->
+                                                viewModel.openOrMaterializeRecurringAppointmentOccurrence(recId, dateIso) {}
+                                            AgendaSourceType.EVENT ->
+                                                viewModel.openOrMaterializeRecurringEventOccurrence(recId, dateIso) {}
+                                            else -> Unit
+                                        }
+                                    }
+                                },
                                 modifier = contentModifier
                             )
                             MainTab.TASKS -> TasksAndProjectsScreen(
@@ -1165,10 +1183,11 @@ private fun NexusAppRoot(
                 if (taskItem == null) {
                     activeDetail = ActiveDetail.None
                 } else {
-                    TaskDetailSheet(
+                    TaskFullDetailScreen(
                         item = taskItem,
-                        onDismiss = { activeDetail = ActiveDetail.None },
+                        onBack = { activeDetail = ActiveDetail.None },
                         onToggleComplete = viewModel::toggleTaskCompletion,
+                        onUpdateStatus = viewModel::updateTaskStatus,
                         onToggleSubtask = viewModel::toggleSubtask,
                         onEdit = { id -> openTaskEditor(id, null) },
                         onDelete = { id, scope -> viewModel.deleteTask(id, scope) }

@@ -72,6 +72,8 @@ import com.nexus.app.ui.components.AlertBannerCard
 import com.nexus.app.ui.components.AlertSeverity
 import com.nexus.app.ui.components.NexusCard
 import com.nexus.app.ui.components.NexusEmptyState
+import com.nexus.app.ui.components.NexusGlassPill
+import com.nexus.app.ui.components.NexusGlassSurface
 import com.nexus.app.ui.components.NexusPageHeader
 import com.nexus.app.ui.components.SectionHeader
 import com.nexus.app.ui.components.TaskRowCard
@@ -132,57 +134,83 @@ fun TasksAndProjectsScreen(
     Column(modifier = modifier.fillMaxSize()) {
         NexusPageHeader(title = "Tarefas e Projetos") {
             if (filter.tabMode == TasksTabMode.PROJECTS) {
-                OutlinedButton(
-                    onClick = onCreateProject,
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, palette.border),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                NexusGlassPill(
+                    selected = true,
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                    onClick = onCreateProject
                 ) {
-                    Text("Novo projeto", color = palette.textPrimary, style = MaterialTheme.typography.labelLarge)
+                    Text(
+                        text = "+ Projeto",
+                        color = palette.background,
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+                    )
                 }
             } else {
-                OutlinedButton(
-                    onClick = { showFilterSheet = true },
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(
-                        1.dp,
-                        if (activeFilterCount > 0) palette.highlight else palette.border
-                    ),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                NexusGlassPill(
+                    selected = activeFilterCount > 0,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    onClick = { showFilterSheet = true }
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.FilterList,
                         contentDescription = "Filtros",
                         modifier = Modifier.size(16.dp),
-                        tint = if (activeFilterCount > 0) palette.highlight else palette.textPrimary
+                        tint = if (activeFilterCount > 0) palette.background else palette.textPrimary
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = if (activeFilterCount > 0) "Filtros ($activeFilterCount)" else "Filtros",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (activeFilterCount > 0) palette.highlight else palette.textPrimary
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontWeight = if (activeFilterCount > 0) FontWeight.SemiBold else FontWeight.Medium
+                        ),
+                        color = if (activeFilterCount > 0) palette.background else palette.textPrimary
                     )
                 }
             }
         }
 
-        ScrollableTabRow(
-            selectedTabIndex = TasksTabMode.entries.indexOf(filter.tabMode),
-            containerColor = palette.background,
-            contentColor = palette.highlight,
-            edgePadding = 16.dp
+        LazyRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 6.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            TasksTabMode.entries.forEach { tab ->
-                val tabLabel = if (tab == TasksTabMode.OVERDUE && overdueCount > 0) {
+            items(TasksTabMode.entries, key = { it.name }) { tab ->
+                val isSelected = filter.tabMode == tab
+                val isOverdueBadge = tab == TasksTabMode.OVERDUE && overdueCount > 0
+                val tabLabel = if (isOverdueBadge) {
                     "${tab.label} ($overdueCount)"
                 } else {
                     tab.label
                 }
-                Tab(
-                    selected = filter.tabMode == tab,
-                    onClick = { onTabChange(tab) },
-                    text = { Text(tabLabel, maxLines = 1) }
-                )
+                NexusGlassPill(
+                    selected = isSelected,
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                    onClick = { onTabChange(tab) }
+                ) {
+                    if (isOverdueBadge && !isSelected) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(palette.danger)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                    }
+                    Text(
+                        text = tabLabel,
+                        maxLines = 1,
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
+                        ),
+                        color = when {
+                            isSelected -> palette.background
+                            isOverdueBadge -> palette.danger
+                            else -> palette.textPrimary
+                        }
+                    )
+                }
             }
         }
 
@@ -211,7 +239,7 @@ fun TasksAndProjectsScreen(
                 val isWide = maxWidth >= 720.dp
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 96.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 116.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                 if (filter.tabMode == TasksTabMode.TODAY && overdueCount > 0) {
@@ -311,17 +339,14 @@ fun TasksAndProjectsScreen(
 
                     if (filter.tabMode == TasksTabMode.TODAY && undatedActiveCount > 0) {
                         item(key = "today_undated_hint") {
-                            Surface(
+                            NexusGlassSurface(
                                 onClick = { onTabChange(TasksTabMode.ALL) },
-                                shape = RoundedCornerShape(10.dp),
-                                color = palette.surfaceElevated,
-                                border = BorderStroke(1.dp, palette.border),
+                                shape = RoundedCornerShape(18.dp),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -332,7 +357,7 @@ fun TasksAndProjectsScreen(
                                     )
                                     Text(
                                         text = "Ver Todas",
-                                        style = MaterialTheme.typography.labelLarge,
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                                         color = palette.highlight
                                     )
                                 }
@@ -430,27 +455,31 @@ private fun TasksFilterBottomSheet(
                 )
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    FilterChip(
-                        selected = filter.statusFilter == null,
-                        onClick = { onStatusFilterChange(null) },
-                        label = { Text("Todos") },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = palette.surfaceElevated,
-                            selectedLabelColor = palette.highlight
+                    val allSelected = filter.statusFilter == null
+                    NexusGlassPill(
+                        selected = allSelected,
+                        onClick = { onStatusFilterChange(null) }
+                    ) {
+                        Text(
+                            text = "Todos",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (allSelected) palette.background else palette.textPrimary
                         )
-                    )
+                    }
                     TaskStatus.entries.forEach { st ->
-                        FilterChip(
-                            selected = filter.statusFilter == st,
-                            onClick = { onStatusFilterChange(if (filter.statusFilter == st) null else st) },
-                            label = { Text(st.label) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = palette.surfaceElevated,
-                                selectedLabelColor = palette.highlight
+                        val isSelected = filter.statusFilter == st
+                        NexusGlassPill(
+                            selected = isSelected,
+                            onClick = { onStatusFilterChange(if (isSelected) null else st) }
+                        ) {
+                            Text(
+                                text = st.label,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (isSelected) palette.background else palette.textPrimary
                             )
-                        )
+                        }
                     }
                 }
             }
@@ -463,27 +492,31 @@ private fun TasksFilterBottomSheet(
                 )
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    FilterChip(
-                        selected = filter.priorityFilter == null,
-                        onClick = { onPriorityFilterChange(null) },
-                        label = { Text("Todas") },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = palette.surfaceElevated,
-                            selectedLabelColor = palette.highlight
+                    val allPr = filter.priorityFilter == null
+                    NexusGlassPill(
+                        selected = allPr,
+                        onClick = { onPriorityFilterChange(null) }
+                    ) {
+                        Text(
+                            text = "Todas",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (allPr) palette.background else palette.textPrimary
                         )
-                    )
+                    }
                     TaskPriority.entries.forEach { pr ->
-                        FilterChip(
-                            selected = filter.priorityFilter == pr,
-                            onClick = { onPriorityFilterChange(if (filter.priorityFilter == pr) null else pr) },
-                            label = { Text(pr.label) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = palette.surfaceElevated,
-                                selectedLabelColor = palette.highlight
+                        val isSelected = filter.priorityFilter == pr
+                        NexusGlassPill(
+                            selected = isSelected,
+                            onClick = { onPriorityFilterChange(if (isSelected) null else pr) }
+                        ) {
+                            Text(
+                                text = pr.label,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (isSelected) palette.background else palette.textPrimary
                             )
-                        )
+                        }
                     }
                 }
             }
@@ -503,31 +536,35 @@ private fun TasksFilterBottomSheet(
                 } else {
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        FilterChip(
-                            selected = filter.projectFilterId == null,
-                            onClick = { onProjectFilterChange(null) },
-                            label = { Text("Todos") },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = palette.surfaceElevated,
-                                selectedLabelColor = palette.highlight
+                        val allProj = filter.projectFilterId == null
+                        NexusGlassPill(
+                            selected = allProj,
+                            onClick = { onProjectFilterChange(null) }
+                        ) {
+                            Text(
+                                text = "Todos",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (allProj) palette.background else palette.textPrimary
                             )
-                        )
+                        }
                         projects.forEach { pw ->
-                            FilterChip(
-                                selected = filter.projectFilterId == pw.project.id,
+                            val isSelected = filter.projectFilterId == pw.project.id
+                            NexusGlassPill(
+                                selected = isSelected,
                                 onClick = {
-                                    onProjectFilterChange(
-                                        if (filter.projectFilterId == pw.project.id) null else pw.project.id
-                                    )
-                                },
-                                label = { Text(pw.project.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = palette.surfaceElevated,
-                                    selectedLabelColor = palette.highlight
+                                    onProjectFilterChange(if (isSelected) null else pw.project.id)
+                                }
+                            ) {
+                                Text(
+                                    text = pw.project.name,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (isSelected) palette.background else palette.textPrimary
                                 )
-                            )
+                            }
                         }
                     }
                 }
@@ -535,14 +572,16 @@ private fun TasksFilterBottomSheet(
 
             Button(
                 onClick = onDismiss,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = palette.highlight,
                     contentColor = palette.background
                 ),
-                shape = RoundedCornerShape(10.dp)
+                shape = RoundedCornerShape(16.dp)
             ) {
-                Text("Aplicar")
+                Text("Aplicar", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold))
             }
             Spacer(modifier = Modifier.height(12.dp))
         }

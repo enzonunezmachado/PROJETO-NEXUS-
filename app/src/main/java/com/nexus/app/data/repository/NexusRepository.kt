@@ -2034,6 +2034,9 @@ class NexusRepository(
 
     // --- Compromissos ---
 
+    fun observeAllScheduleChecklists(): Flow<List<ScheduleChecklistItemEntity>> =
+        scheduleChecklistItemDao.observeAll()
+
     fun observeAppointmentChecklist(appointmentId: String): Flow<List<ScheduleChecklistItemEntity>> {
         val virtualPair = RecurrenceEngine.parseVirtualOccurrenceId(appointmentId)
         if (virtualPair == null) {
