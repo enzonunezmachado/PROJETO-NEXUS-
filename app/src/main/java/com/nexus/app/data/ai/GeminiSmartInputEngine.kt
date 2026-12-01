@@ -391,12 +391,13 @@ object GeminiSmartInputEngine {
 
             when {
                 isSocialEvent -> {
+                    val outsideParensNorm = normalizeText(trimmed.replace(Regex("""\([^)]*\)"""), ""))
                     val checklist = buildList {
                         addAll(parenItems)
-                        Regex("""levar\s+([^,.]+)""").find(norm)?.groupValues?.getOrNull(1)?.let { item ->
+                        Regex("""levar\s+([^,.()]+)""").find(outsideParensNorm)?.groupValues?.getOrNull(1)?.let { item ->
                             add("Levar ${item.trim()}")
                         }
-                    }
+                    }.distinctBy { it.lowercase() }
                     val keywords = when {
                         norm.contains("vo") || norm.contains("almoco") -> "cozy family lunch coffee table"
                         norm.contains("viagem") || norm.contains("praia") -> "minimalist ocean horizon"
@@ -416,12 +417,13 @@ object GeminiSmartInputEngine {
                 }
                 isWorkoutOrAppt -> {
                     val start = timeStr ?: if (norm.contains("corrida") || norm.contains("corridinha")) "07:00" else "18:00"
+                    val outsideParensNorm = normalizeText(trimmed.replace(Regex("""\([^)]*\)"""), ""))
                     val checklist = buildList {
                         addAll(parenItems)
-                        Regex("""levar\s+([^,.]+)""").find(norm)?.groupValues?.getOrNull(1)?.let { item ->
+                        Regex("""levar\s+([^,.()]+)""").find(outsideParensNorm)?.groupValues?.getOrNull(1)?.let { item ->
                             add("Levar ${item.trim()}")
                         }
-                    }
+                    }.distinctBy { it.lowercase() }
                     appointments.add(
                         SmartAppointmentDraft(
                             title = cleanedTitle.ifBlank { trimmed },
@@ -493,17 +495,21 @@ object GeminiSmartInputEngine {
         val result = mutableListOf<String>()
         val current = StringBuilder()
         var depth = 0
-        for (ch in input) {
-            when (ch) {
-                '(' -> {
+        for (i in input.indices) {
+            val ch = input[i]
+            val isDecimalComma = ch == ',' &&
+                i > 0 && i < input.lastIndex &&
+                input[i - 1].isDigit() && input[i + 1].isDigit()
+            when {
+                ch == '(' -> {
                     depth++
                     current.append(ch)
                 }
-                ')' -> {
+                ch == ')' -> {
                     if (depth > 0) depth--
                     current.append(ch)
                 }
-                ',', ';', '\n' -> {
+                (ch == ',' && !isDecimalComma) || ch == ';' || ch == '\n' -> {
                     if (depth == 0) {
                         val part = current.toString().trim()
                         if (part.isNotEmpty()) result.add(part)
