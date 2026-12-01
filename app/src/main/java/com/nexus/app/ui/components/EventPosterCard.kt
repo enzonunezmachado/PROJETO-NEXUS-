@@ -231,9 +231,16 @@ fun EventPosterCard(
                                 )
                             }
                             if (item.linkedTasks.isNotEmpty()) {
-                                val done = item.linkedTasks.count { it.status.isTerminal }
+                                val done = item.linkedTasks.count { it.task.status.isTerminal }
                                 Text(
                                     text = "$done/${item.linkedTasks.size} tarefas",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                    color = palette.textSecondary
+                                )
+                            }
+                            if (item.checklistTotalCount > 0) {
+                                Text(
+                                    text = "${item.checklistDoneCount}/${item.checklistTotalCount} itens",
                                     style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                                     color = palette.textSecondary
                                 )
@@ -344,8 +351,11 @@ fun EventPosterCard(
                             add("Custo: ${DateTimeUtils.formatBrl(item.estimatedTotalCostCents)}")
                         }
                         if (item.linkedTasks.isNotEmpty()) {
-                            val done = item.linkedTasks.count { it.status.isTerminal }
+                            val done = item.linkedTasks.count { it.task.status.isTerminal }
                             add("$done/${item.linkedTasks.size} tarefas")
+                        }
+                        if (item.checklistTotalCount > 0) {
+                            add("${item.checklistDoneCount}/${item.checklistTotalCount} itens")
                         }
                     }
                     if (footerParts.isNotEmpty()) {
