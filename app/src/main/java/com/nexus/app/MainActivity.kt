@@ -1708,6 +1708,7 @@ private fun NexusAppRoot(
                 onCreateTaskManual = { openTaskEditor(null, null) },
                 onCreateAppointmentManual = { openAppointmentEditor(null) },
                 onCreateEventManual = { openEventEditor(null) },
+                onConfirmPlan = viewModel::applySmartInputPlan,
                 onNotifyPlannedFeature = { msg -> viewModel.emitMessage(msg) }
             )
         }

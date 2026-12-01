@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.nexus.app.core.DateTimeUtils
+import com.nexus.app.data.ai.SmartInputPlan
 import com.nexus.app.data.backup.BackupImportMode
 import com.nexus.app.data.backup.BackupPreview
 import com.nexus.app.data.backup.BackupValidationResult
@@ -2059,6 +2060,146 @@ class NexusViewModel(
             lastSummary = null,
             lastError = null
         )
+    }
+
+    fun applySmartInputPlan(plan: SmartInputPlan) {
+        viewModelScope.launch {
+            var savedTasks = 0
+            var savedAppointments = 0
+            var savedEvents = 0
+            var savedTransactions = 0
+
+            plan.tasks.filter { it.selected && it.title.isNotBlank() }.forEach { taskDraft ->
+                val date = taskDraft.dueDateIso?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+                val time = taskDraft.dueTime?.let { parseHhMm(it) }
+                val dueAt = when {
+                    date != null && time != null -> DateTimeUtils.localDateTimeToEpoch(date, time)
+                    date != null -> DateTimeUtils.localDateToStartOfDayEpoch(date)
+                    else -> null
+                }
+                val priority = runCatching { TaskPriority.valueOf(taskDraft.priority.uppercase()) }
+                    .getOrDefault(TaskPriority.NORMAL)
+                val subtasks = taskDraft.subtasks
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                    .map { Triple<String?, String, Boolean>(null, it, false) }
+                    .takeIf { it.isNotEmpty() }
+
+                repository.saveTask(
+                    title = taskDraft.title.trim(),
+                    description = taskDraft.description.trim(),
+                    priority = priority,
+                    dueAt = dueAt,
+                    hasDueTime = time != null,
+                    subtaskDrafts = subtasks
+                ).onSuccess { savedTasks++ }
+            }
+
+            plan.appointments.filter { it.selected && it.title.isNotBlank() }.forEach { appt ->
+                val date = runCatching { LocalDate.parse(appt.dateIso) }.getOrElse { DateTimeUtils.todayLocalDate() }
+                val startTime = parseHhMm(appt.startTime) ?: java.time.LocalTime.of(9, 0)
+                val endTime = parseHhMm(appt.endTime) ?: startTime.plusHours(1)
+                val startAt = DateTimeUtils.localDateTimeToEpoch(date, startTime)
+                val endAt = DateTimeUtils.localDateTimeToEpoch(date, endTime)
+                    .coerceAtLeast(startAt + 30 * 60 * 1000L)
+                val checklist = appt.checklist
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                    .map { Triple<String?, String, Boolean>(null, it, false) }
+                    .takeIf { it.isNotEmpty() }
+                val recDay = appt.recurrenceWeeklyDay?.let {
+                    runCatching { java.time.DayOfWeek.valueOf(it.uppercase()) }.getOrNull()
+                }
+                val recurrenceDraft = recDay?.let { day ->
+                    TaskRecurrenceDraft(
+                        frequency = TaskRecurrenceFrequency.SPECIFIC_WEEKDAYS,
+                        weekdaysMask = com.nexus.app.domain.rules.RecurrenceEngine.weekdayBit(day),
+                        startDateIso = date.toString(),
+                        templateSubtasks = appt.checklist.filter { it.isNotBlank() }.takeIf { it.isNotEmpty() }
+                    )
+                }
+
+                repository.saveAppointment(
+                    title = appt.title.trim(),
+                    description = appt.description.trim(),
+                    startAt = startAt,
+                    endAt = endAt,
+                    location = appt.location.trim(),
+                    recurrenceDraft = recurrenceDraft,
+                    checklistDrafts = checklist
+                ).onSuccess { savedAppointments++ }
+            }
+
+            plan.events.filter { it.selected && it.name.isNotBlank() }.forEach { ev ->
+                val date = runCatching { LocalDate.parse(ev.dateIso) }.getOrElse { DateTimeUtils.todayLocalDate() }
+                val startTime = parseHhMm(ev.startTime) ?: java.time.LocalTime.of(12, 0)
+                val endTime = parseHhMm(ev.endTime) ?: startTime.plusHours(2)
+                val startAt = DateTimeUtils.localDateTimeToEpoch(date, startTime)
+                val endAt = DateTimeUtils.localDateTimeToEpoch(date, endTime)
+                    .coerceAtLeast(startAt + 60 * 60 * 1000L)
+                val checklist = ev.checklist
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                    .map { Triple<String?, String, Boolean>(null, it, false) }
+                    .takeIf { it.isNotEmpty() }
+
+                repository.saveEvent(
+                    name = ev.name.trim(),
+                    description = ev.description.trim(),
+                    startAt = startAt,
+                    endAt = endAt,
+                    locationName = ev.locationName.trim(),
+                    city = ev.city.trim(),
+                    checklistDrafts = checklist
+                ).onSuccess { savedId ->
+                    savedEvents++
+                    if (!ev.suggestedCoverUri.isNullOrBlank()) {
+                        repository.updateEventCover(
+                            eventId = savedId,
+                            coverUri = ev.suggestedCoverUri,
+                            coverTintMonochrome = ev.useMonochromeCover
+                        )
+                    }
+                }
+            }
+
+            plan.transactions.filter { it.selected && it.description.isNotBlank() && it.amountCents > 0L }.forEach { tx ->
+                val date = runCatching { LocalDate.parse(tx.dateIso) }.getOrElse { DateTimeUtils.todayLocalDate() }
+                val occurredAt = DateTimeUtils.localDateTimeToEpoch(date, java.time.LocalTime.of(12, 0))
+                val txType = if (tx.type.equals("INCOME", ignoreCase = true)) {
+                    TransactionType.INCOME
+                } else {
+                    TransactionType.EXPENSE
+                }
+                repository.saveTransaction(
+                    type = txType,
+                    description = tx.description.trim(),
+                    amountCents = tx.amountCents,
+                    status = FinancialStatus.PAID,
+                    occurredAt = occurredAt,
+                    settledAt = occurredAt
+                ).onSuccess { savedTransactions++ }
+            }
+
+            val parts = buildList {
+                if (savedAppointments > 0) add("$savedAppointments compromisso(s)")
+                if (savedEvents > 0) add("$savedEvents evento(s)")
+                if (savedTasks > 0) add("$savedTasks tarefa(s)")
+                if (savedTransactions > 0) add("$savedTransactions lançamento(s)")
+            }
+            if (parts.isNotEmpty()) {
+                emitMessage("Salvos pela IA: ${parts.joinToString(", ")}")
+            } else {
+                emitMessage("Nenhum item foi salvo.")
+            }
+        }
+    }
+
+    private fun parseHhMm(raw: String): java.time.LocalTime? {
+        val parts = raw.trim().split(":")
+        val h = parts.getOrNull(0)?.toIntOrNull() ?: return null
+        val m = parts.getOrNull(1)?.toIntOrNull() ?: return null
+        return runCatching { java.time.LocalTime.of(h.coerceIn(0, 23), m.coerceIn(0, 59)) }.getOrNull()
     }
 
     fun emitMessage(message: String) {
