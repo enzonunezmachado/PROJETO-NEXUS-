@@ -56,6 +56,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -91,6 +92,7 @@ import com.nexus.app.data.db.entity.ScheduleChecklistItemEntity
 import com.nexus.app.domain.model.EventWithDetails
 import com.nexus.app.domain.model.RecurringEditScope
 import com.nexus.app.ui.components.ConfirmDangerDialog
+import com.nexus.app.ui.components.EventAmbientGlowContainer
 import com.nexus.app.ui.components.NexusGlassPill
 import com.nexus.app.ui.components.NexusGlassSegmentedControl
 import com.nexus.app.ui.components.NexusGlassSurface
@@ -103,6 +105,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlin.math.roundToInt
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -595,6 +598,7 @@ private fun EventCoverPickerSheet(
     val savedFraming = visualPrefs.coverFramings[eventId] ?: CoverFraming()
     var focusY by remember(eventId) { mutableFloatStateOf(savedFraming.focusY) }
     var zoomScale by remember(eventId) { mutableFloatStateOf(savedFraming.scale) }
+    var glowBoost by remember(eventId) { mutableFloatStateOf(savedFraming.glowBoost) }
     var isSearching by remember { mutableStateOf(false) }
     var searchError by remember { mutableStateOf<String?>(null) }
     var searchResults by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -604,7 +608,7 @@ private fun EventCoverPickerSheet(
     ) { pickedUri ->
         if (pickedUri != null) {
             scope.launch {
-                NexusVisualPreferencesStore.setCoverFraming(eventId, focusY, zoomScale)
+                NexusVisualPreferencesStore.setCoverFraming(eventId, focusY, zoomScale, glowBoost)
                 val copiedPath = copyImageToPrivateCovers(context, pickedUri, eventId)
                 if (copiedPath != null) {
                     onApplyCover(copiedPath, monochrome)
@@ -704,6 +708,7 @@ private fun EventCoverPickerSheet(
                             onClick = {
                                 focusY = 0f
                                 zoomScale = 1f
+                                glowBoost = 1f
                                 NexusVisualPreferencesStore.resetCoverFraming(eventId)
                             },
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
@@ -764,6 +769,20 @@ private fun EventCoverPickerSheet(
                             NexusVisualPreferencesStore.setCoverFraming(eventId, focusY, zoomScale)
                         },
                         valueRange = 1f..1.6f
+                    )
+
+                    Text(
+                        text = "Brilho ambiente desta capa (${(glowBoost * 100).roundToInt()}%)",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = palette.textSecondary
+                    )
+                    Slider(
+                        value = glowBoost,
+                        onValueChange = {
+                            glowBoost = it
+                            NexusVisualPreferencesStore.setCoverFraming(eventId, focusY, zoomScale, glowBoost)
+                        },
+                        valueRange = 0f..2.2f
                     )
                 }
             }

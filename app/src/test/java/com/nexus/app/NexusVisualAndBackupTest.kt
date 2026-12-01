@@ -38,11 +38,38 @@ class NexusVisualAndBackupTest {
 
     @Test
     fun visualPreferenceEnums_exposeExpectedLabelsAndMultipliers() {
-        assertEquals(3, AmbientGlowIntensity.entries.size)
+        assertEquals(4, AmbientGlowIntensity.entries.size)
         assertTrue(AmbientGlowIntensity.SUBTLE.alphaMultiplier < AmbientGlowIntensity.BALANCED.alphaMultiplier)
         assertTrue(AmbientGlowIntensity.BALANCED.alphaMultiplier < AmbientGlowIntensity.VIVID.alphaMultiplier)
+        assertTrue(AmbientGlowIntensity.VIVID.alphaMultiplier < AmbientGlowIntensity.INTENSE.alphaMultiplier)
+        assertEquals(AmbientGlowIntensity.INTENSE, AmbientGlowIntensity.closestTo(2.1f))
+        assertEquals(AmbientGlowIntensity.valueOf("VIVID"), AmbientGlowIntensity.VIVID)
 
         assertEquals(2, DashboardToneMode.entries.size)
+    }
+
+    @Test
+    fun ambientGlowExtractor_darkSceneWithYellowLeftAndBlueRight_projectsEachSide() {
+        val w = 32
+        val h = 32
+        val dark = 0xFF14110F.toInt()
+        val pixels = IntArray(w * h) { dark }
+        for (y in 6 until 26) for (x in 2 until 9) pixels[y * w + x] = 0xFFFFC21A.toInt()
+        for (y in 4 until 22) for (x in 24 until 30) pixels[y * w + x] = 0xFF18C8FF.toInt()
+
+        val p = EventAmbientGlowExtractor.extractFromArgbPixels(pixels, w, h, "Workshop")
+
+        assertTrue("primary deve ser amarelo/quente", p.primary.red > p.primary.blue + 0.3f)
+        assertTrue("secondary deve ser azul/ciano", p.secondary.blue > p.secondary.red + 0.3f)
+        assertTrue("brilho emissivo", maxOf(p.primary.red, p.primary.green) >= 0.85f)
+        assertTrue("cena escura recebe compensação", p.sceneBoost > 1.1f)
+    }
+
+    @Test
+    fun ambientGlowExtractor_fullyGrayDarkImage_usesLiftedNeutralNotMud() {
+        val pixels = IntArray(16 * 16) { 0xFF404040.toInt() }
+        val p = EventAmbientGlowExtractor.extractFromArgbPixels(pixels, 16, 16, "Reunião")
+        assertTrue(p.primary.red >= 0.65f)
     }
 
     @Test

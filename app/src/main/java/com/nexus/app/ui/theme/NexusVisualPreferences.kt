@@ -9,10 +9,18 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import org.json.JSONObject
 
+import kotlin.math.abs
+
 enum class AmbientGlowIntensity(val label: String, val alphaMultiplier: Float) {
     SUBTLE("Sutil", 0.65f),
     BALANCED("Médio", 1.0f),
-    VIVID("Forte", 1.35f)
+    VIVID("Forte", 1.40f),
+    INTENSE("Intenso", 1.85f);
+
+    companion object {
+        fun closestTo(scale: Float): AmbientGlowIntensity =
+            entries.minByOrNull { abs(it.alphaMultiplier - scale) } ?: BALANCED
+    }
 }
 
 enum class DashboardToneMode(val label: String) {
@@ -22,12 +30,14 @@ enum class DashboardToneMode(val label: String) {
 
 data class CoverFraming(
     val focusY: Float = 0f,
-    val scale: Float = 1f
+    val scale: Float = 1f,
+    val glowBoost: Float = 1f
 )
 
 data class NexusVisualPrefsState(
     val ambientGlowEnabled: Boolean = true,
     val ambientGlowIntensity: AmbientGlowIntensity = AmbientGlowIntensity.BALANCED,
+    val ambientGlowScale: Float = AmbientGlowIntensity.BALANCED.alphaMultiplier,
     val ambientGlowMonochromeForMonoCovers: Boolean = false,
     val dashboardToneMode: DashboardToneMode = DashboardToneMode.MONOCHROME,
     val coverFramings: Map<String, CoverFraming> = emptyMap()
@@ -37,6 +47,7 @@ object NexusVisualPreferencesStore {
     private const val PREFS_NAME = "nexus_visual_prefs"
     private const val KEY_GLOW_ENABLED = "ambient_glow_enabled"
     private const val KEY_GLOW_INTENSITY = "ambient_glow_intensity"
+    private const val KEY_GLOW_SCALE = "ambient_glow_scale"
     private const val KEY_GLOW_MONO_COVERS = "ambient_glow_mono_for_mono_covers"
     private const val KEY_DASHBOARD_TONE = "dashboard_tone_mode"
     private const val KEY_COVER_FRAMINGS = "cover_framings_json"
@@ -58,6 +69,11 @@ object NexusVisualPreferencesStore {
                     ?: AmbientGlowIntensity.BALANCED.name
             )
         }.getOrDefault(AmbientGlowIntensity.BALANCED)
+        val glowScale = if (sp.contains(KEY_GLOW_SCALE)) {
+            sp.getFloat(KEY_GLOW_SCALE, glowIntensity.alphaMultiplier).coerceIn(0.40f, 2.20f)
+        } else {
+            glowIntensity.alphaMultiplier
+        }
         val monoCovers = sp.getBoolean(KEY_GLOW_MONO_COVERS, false)
         val toneMode = runCatching {
             DashboardToneMode.valueOf(
@@ -70,6 +86,7 @@ object NexusVisualPreferencesStore {
         _state.value = NexusVisualPrefsState(
             ambientGlowEnabled = glowEnabled,
             ambientGlowIntensity = glowIntensity,
+            ambientGlowScale = glowScale,
             ambientGlowMonochromeForMonoCovers = monoCovers,
             dashboardToneMode = toneMode,
             coverFramings = framings
@@ -82,8 +99,31 @@ object NexusVisualPreferencesStore {
     }
 
     fun setAmbientGlowIntensity(intensity: AmbientGlowIntensity) {
-        _state.update { it.copy(ambientGlowIntensity = intensity) }
-        prefs?.edit()?.putString(KEY_GLOW_INTENSITY, intensity.name)?.apply()
+        _state.update {
+            it.copy(
+                ambientGlowIntensity = intensity,
+                ambientGlowScale = intensity.alphaMultiplier
+            )
+        }
+        prefs?.edit()
+            ?.putString(KEY_GLOW_INTENSITY, intensity.name)
+            ?.putFloat(KEY_GLOW_SCALE, intensity.alphaMultiplier)
+            ?.apply()
+    }
+
+    fun setAmbientGlowScale(scale: Float) {
+        val clamped = scale.coerceIn(0.40f, 2.20f)
+        val nearest = AmbientGlowIntensity.closestTo(clamped)
+        _state.update {
+            it.copy(
+                ambientGlowScale = clamped,
+                ambientGlowIntensity = nearest
+            )
+        }
+        prefs?.edit()
+            ?.putFloat(KEY_GLOW_SCALE, clamped)
+            ?.putString(KEY_GLOW_INTENSITY, nearest.name)
+            ?.apply()
     }
 
     fun setAmbientGlowMonochromeForMonoCovers(monochrome: Boolean) {
@@ -96,10 +136,16 @@ object NexusVisualPreferencesStore {
         prefs?.edit()?.putString(KEY_DASHBOARD_TONE, mode.name)?.apply()
     }
 
-    fun setCoverFraming(eventId: String, focusY: Float, scale: Float) {
+    fun setCoverFraming(
+        eventId: String,
+        focusY: Float,
+        scale: Float,
+        glowBoost: Float = _state.value.coverFramings[eventId]?.glowBoost ?: 1f
+    ) {
         val clamped = CoverFraming(
             focusY = focusY.coerceIn(-1f, 1f),
-            scale = scale.coerceIn(1f, 1.6f)
+            scale = scale.coerceIn(1f, 1.6f),
+            glowBoost = glowBoost.coerceIn(0f, 2.2f)
         )
         _state.update { current ->
             val updated = current.coverFramings.toMutableMap().apply {
@@ -129,6 +175,7 @@ object NexusVisualPreferencesStore {
                 JSONObject().apply {
                     put("focusY", framing.focusY.toDouble())
                     put("scale", framing.scale.toDouble())
+                    put("glowBoost", framing.glowBoost.toDouble())
                 }
             )
         }
@@ -146,7 +193,8 @@ object NexusVisualPreferencesStore {
                 val obj = root.optJSONObject(id) ?: continue
                 result[id] = CoverFraming(
                     focusY = obj.optDouble("focusY", 0.0).toFloat().coerceIn(-1f, 1f),
-                    scale = obj.optDouble("scale", 1.0).toFloat().coerceIn(1f, 1.6f)
+                    scale = obj.optDouble("scale", 1.0).toFloat().coerceIn(1f, 1.6f),
+                    glowBoost = obj.optDouble("glowBoost", 1.0).toFloat().coerceIn(0f, 2.2f)
                 )
             }
             result

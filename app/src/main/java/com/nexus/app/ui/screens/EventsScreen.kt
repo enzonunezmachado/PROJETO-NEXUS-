@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.outlined.ConfirmationNumber
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Directions
 import androidx.compose.material.icons.outlined.Event
+import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Repeat
@@ -47,6 +49,8 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetValue
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -65,6 +69,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nexus.app.core.DateTimeUtils
 import com.nexus.app.data.db.entity.CategoryEntity
 import com.nexus.app.data.db.entity.CreditCardEntity
@@ -91,15 +96,21 @@ import com.nexus.app.ui.components.ConfirmDiscardChangesDialog
 import com.nexus.app.ui.components.EventPosterCard
 import com.nexus.app.ui.components.NexusCard
 import com.nexus.app.ui.components.NexusDatePickerDialog
+import com.nexus.app.ui.components.NexusDialog
 import com.nexus.app.ui.components.NexusEmptyState
 import com.nexus.app.ui.components.NexusGlassPill
+import com.nexus.app.ui.components.NexusGlassSegmentedControl
 import com.nexus.app.ui.components.NexusPageHeader
+import com.nexus.app.ui.components.NexusSwitch
 import com.nexus.app.ui.components.NexusTimePickerDialog
 import com.nexus.app.ui.components.ReminderLeadTimeSelector
+import com.nexus.app.ui.theme.AmbientGlowIntensity
 import com.nexus.app.ui.theme.LocalNexusPalette
+import com.nexus.app.ui.theme.NexusVisualPreferencesStore
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.YearMonth
+import kotlin.math.roundToInt
 
 @Composable
 fun EventsScreen(
@@ -148,8 +159,65 @@ fun EventsScreen(
         }
     }
 
+    var showGlowDialog by remember { mutableStateOf(false) }
+    val glowPrefs by NexusVisualPreferencesStore.state.collectAsStateWithLifecycle()
+
+    if (showGlowDialog) {
+        NexusDialog(
+            title = "Iluminação ambiente",
+            subtitle = "Brilho atrás dos cartões com capa",
+            onDismiss = { showGlowDialog = false },
+            dismissLabel = null,
+            confirmLabel = "Concluir",
+            onConfirm = { showGlowDialog = false }
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Ativar brilho", style = MaterialTheme.typography.titleSmall, color = palette.textPrimary)
+                NexusSwitch(
+                    checked = glowPrefs.ambientGlowEnabled,
+                    onCheckedChange = NexusVisualPreferencesStore::setAmbientGlowEnabled
+                )
+            }
+            if (glowPrefs.ambientGlowEnabled) {
+                NexusGlassSegmentedControl(
+                    options = AmbientGlowIntensity.entries.toList(),
+                    selected = glowPrefs.ambientGlowIntensity,
+                    labelOf = { it.label },
+                    onSelect = NexusVisualPreferencesStore::setAmbientGlowIntensity,
+                    modifier = Modifier.fillMaxWidth(),
+                    compact = true
+                )
+                Text(
+                    text = "Ajuste fino: ${(glowPrefs.ambientGlowScale * 100).roundToInt()}%",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = palette.textSecondary
+                )
+                Slider(
+                    value = glowPrefs.ambientGlowScale,
+                    onValueChange = NexusVisualPreferencesStore::setAmbientGlowScale,
+                    valueRange = 0.4f..2.2f
+                )
+            }
+        }
+    }
+
     Column(modifier = modifier.fillMaxSize()) {
-        NexusPageHeader(title = "Eventos")
+        NexusPageHeader(title = "Eventos") {
+            IconButton(
+                onClick = { showGlowDialog = true },
+                modifier = Modifier.size(48.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.LightMode,
+                    contentDescription = "Ajustar iluminação ambiente",
+                    tint = palette.textPrimary
+                )
+            }
+        }
 
         BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
             val columnCount = when {

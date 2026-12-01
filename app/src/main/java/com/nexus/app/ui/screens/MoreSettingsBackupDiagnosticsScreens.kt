@@ -59,6 +59,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -652,6 +654,16 @@ fun SettingsScreen(
                             labelOf = { it.label },
                             onSelect = NexusVisualPreferencesStore::setAmbientGlowIntensity,
                             modifier = Modifier.fillMaxWidth()
+                        )
+                        Text(
+                            text = "Ajuste fino: ${(visualPrefs.ambientGlowScale * 100).toInt()}%",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = palette.textSecondary
+                        )
+                        Slider(
+                            value = visualPrefs.ambientGlowScale,
+                            onValueChange = NexusVisualPreferencesStore::setAmbientGlowScale,
+                            valueRange = 0.4f..2.2f
                         )
                         HorizontalDivider(color = palette.border, modifier = Modifier.padding(vertical = 10.dp))
                         Row(

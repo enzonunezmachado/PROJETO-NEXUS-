@@ -98,6 +98,7 @@ fun EventPosterCard(
             coverUri = ev.coverUri,
             fallbackTitle = "${ev.name} ${ev.locationName} ${ev.city}",
             isMonochromeCover = ev.coverTintMonochrome,
+            eventGlowBoost = framing.glowBoost,
             modifier = modifier.fillMaxWidth()
         ) {
             Box(
