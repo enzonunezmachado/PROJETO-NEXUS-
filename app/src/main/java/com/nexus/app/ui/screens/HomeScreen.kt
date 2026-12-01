@@ -31,7 +31,6 @@ import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.CreditCard
 import androidx.compose.material.icons.outlined.DashboardCustomize
 import androidx.compose.material.icons.outlined.Inbox
-import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.WarningAmber
@@ -40,7 +39,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -58,6 +56,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nexus.app.core.DateTimeUtils
 import com.nexus.app.domain.model.AgendaItem
 import com.nexus.app.domain.model.AssetCategory
@@ -91,7 +90,15 @@ import com.nexus.app.ui.components.charts.DonutSlice
 import com.nexus.app.ui.components.charts.TaskRingChart
 import com.nexus.app.ui.components.charts.TaskRingSliceKind
 import com.nexus.app.ui.components.parseHexColorOrDefault
+import com.nexus.app.ui.theme.DashboardToneMode
 import com.nexus.app.ui.theme.LocalNexusPalette
+import com.nexus.app.ui.theme.NexusVisualPreferencesStore
+
+internal fun <T> dedupeByIdExcluding(
+    items: List<T>,
+    excludedIds: Set<String>,
+    idOf: (T) -> String
+): List<T> = items.filterNot { idOf(it) in excludedIds }
 
 @Composable
 fun HomeScreen(
@@ -118,6 +125,8 @@ fun HomeScreen(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalNexusPalette.current
+    val visualPrefs by NexusVisualPreferencesStore.state.collectAsStateWithLifecycle()
+    val useSubtleColor = visualPrefs.dashboardToneMode == DashboardToneMode.SUBTLE_ACCENTS
     val today = DateTimeUtils.todayLocalDate()
     val personalization = snapshot.personalization
     val compact = personalization?.compactDashboardMode ?: false
@@ -125,10 +134,16 @@ fun HomeScreen(
     val enabledBlocks = snapshot.blocks.filter { it.enabled }.sortedBy { it.order }
     val quoteBlockConfig = snapshot.blocks.firstOrNull { it.type == DashboardBlockType.DAILY_QUOTE }
     val greetingBlockConfig = snapshot.blocks.firstOrNull { it.type == DashboardBlockType.GREETING }
+    val taskSummaryBlockConfig = enabledBlocks.firstOrNull { it.type == DashboardBlockType.TASK_SUMMARY }
+    val todayAgendaBlockConfig = enabledBlocks.firstOrNull { it.type == DashboardBlockType.TODAY_AGENDA }
     val showMergedQuote = (quoteBlockConfig?.enabled ?: true) && (personalization?.showDailyQuoteOnDashboard ?: true)
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val isWide = maxWidth >= 720.dp
+        val isWide = maxWidth >= 680.dp
+        val combineTaskRingAndNextAppt = isWide &&
+            (personalization?.showMetricSummaryOnDashboard ?: true) &&
+            (taskSummaryBlockConfig?.showPrimaryDetail == true) &&
+            (todayAgendaBlockConfig?.showPrimaryDetail == true)
 
         // Malha radial Halftone Orbit respirando sutilmente atrás dos cards Glass da Home
         NexusHalftoneSphere(
@@ -207,29 +222,94 @@ fun HomeScreen(
                         if ((personalization?.showMetricSummaryOnDashboard ?: true) && block.showPrimaryDetail) {
                             item(key = "blk_task_ring") {
                                 val dist = snapshot.taskDistribution
-                                NexusCard(modifier = Modifier.fillMaxWidth(), elevated = true) {
-                                    SectionHeader(
-                                        title = "Tarefas do mês",
-                                        actionLabel = "Ver todas",
-                                        onAction = onOpenTasks
-                                    )
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    TaskRingChart(
-                                        completedCount = dist.completedCount,
-                                        inProgressCount = dist.inProgressCount,
-                                        pendingCount = dist.pendingCount,
-                                        overdueCount = dist.overdueCount,
-                                        undatedPendingCount = dist.undatedPendingCount,
-                                        periodLabel = DateTimeUtils.formatMonthYear(today),
-                                        onSliceClick = { kind ->
-                                            when (kind) {
-                                                TaskRingSliceKind.COMPLETED,
-                                                TaskRingSliceKind.IN_PROGRESS,
-                                                TaskRingSliceKind.PENDING -> onOpenTasks()
+                                if (combineTaskRingAndNextAppt) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        verticalAlignment = Alignment.Top
+                                    ) {
+                                        NexusCard(modifier = Modifier.weight(1.1f), elevated = true) {
+                                            SectionHeader(
+                                                title = "Tarefas do mês",
+                                                actionLabel = "Ver todas",
+                                                onAction = onOpenTasks
+                                            )
+                                            Spacer(modifier = Modifier.height(8.dp))
+                                            TaskRingChart(
+                                                completedCount = dist.completedCount,
+                                                inProgressCount = dist.inProgressCount,
+                                                pendingCount = dist.pendingCount,
+                                                overdueCount = dist.overdueCount,
+                                                undatedPendingCount = dist.undatedPendingCount,
+                                                periodLabel = DateTimeUtils.formatMonthYear(today),
+                                                onSliceClick = { kind ->
+                                                    when (kind) {
+                                                        TaskRingSliceKind.COMPLETED,
+                                                        TaskRingSliceKind.IN_PROGRESS,
+                                                        TaskRingSliceKind.PENDING -> onOpenTasks()
+                                                    }
+                                                },
+                                                onOverdueClick = onOpenTasksOverdue
+                                            )
+                                        }
+                                        Column(modifier = Modifier.weight(0.9f)) {
+                                            SectionHeader(
+                                                title = "Próximo compromisso",
+                                                actionLabel = "Agenda",
+                                                onAction = onOpenAgenda
+                                            )
+                                            Spacer(modifier = Modifier.height(6.dp))
+                                            val next = snapshot.nextAppointment
+                                            if (next == null) {
+                                                NexusCard(modifier = Modifier.fillMaxWidth()) {
+                                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                                        Icon(
+                                                            imageVector = Icons.Outlined.CalendarToday,
+                                                            contentDescription = null,
+                                                            tint = if (useSubtleColor) palette.info else palette.textSecondary
+                                                        )
+                                                        Spacer(modifier = Modifier.width(12.dp))
+                                                        Text(
+                                                            text = "Nenhum compromisso futuro agendado.",
+                                                            style = MaterialTheme.typography.bodyMedium,
+                                                            color = palette.textSecondary
+                                                        )
+                                                    }
+                                                }
+                                            } else {
+                                                AppointmentCompactCard(
+                                                    item = next,
+                                                    showConflictAlert = todayAgendaBlockConfig?.showOverdueOrAlerts ?: true,
+                                                    onClick = { onOpenAppointment(next.appointment.id) }
+                                                )
                                             }
-                                        },
-                                        onOverdueClick = onOpenTasksOverdue
-                                    )
+                                        }
+                                    }
+                                } else {
+                                    NexusCard(modifier = Modifier.fillMaxWidth(), elevated = true) {
+                                        SectionHeader(
+                                            title = "Tarefas do mês",
+                                            actionLabel = "Ver todas",
+                                            onAction = onOpenTasks
+                                        )
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        TaskRingChart(
+                                            completedCount = dist.completedCount,
+                                            inProgressCount = dist.inProgressCount,
+                                            pendingCount = dist.pendingCount,
+                                            overdueCount = dist.overdueCount,
+                                            undatedPendingCount = dist.undatedPendingCount,
+                                            periodLabel = DateTimeUtils.formatMonthYear(today),
+                                            onSliceClick = { kind ->
+                                                when (kind) {
+                                                    TaskRingSliceKind.COMPLETED,
+                                                    TaskRingSliceKind.IN_PROGRESS,
+                                                    TaskRingSliceKind.PENDING -> onOpenTasks()
+                                                }
+                                            },
+                                            onOverdueClick = onOpenTasksOverdue
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -259,8 +339,16 @@ fun HomeScreen(
                                 }
                             }
 
-                            if (block.showOverdueOrAlerts && snapshot.overdueTasks.isNotEmpty()) {
-                                val limitedOverdue = snapshot.overdueTasks.take(minOf(block.maxItems, 3))
+                            val limitedOverdue = if (block.showOverdueOrAlerts && snapshot.overdueTasks.isNotEmpty()) {
+                                snapshot.overdueTasks.take(minOf(block.maxItems, 3))
+                            } else {
+                                emptyList()
+                            }
+                            val shownOverdueIds = remember(limitedOverdue) {
+                                limitedOverdue.map { it.task.id }.toSet()
+                            }
+
+                            if (limitedOverdue.isNotEmpty()) {
                                 item(key = "blk_tasks_overdue_hdr") {
                                     SectionHeader(
                                         title = "Tarefas atrasadas",
@@ -284,37 +372,42 @@ fun HomeScreen(
                             }
 
                             if (block.showSecondaryDetail) {
-                                val limitedPrio = snapshot.priorityTasksToday.take(minOf(block.maxItems, 4))
-                                item(key = "blk_tasks_prio_hdr") {
-                                    SectionHeader(
-                                        title = "Prioridades de hoje",
-                                        trailing = if (snapshot.priorityTasksToday.isEmpty()) null else "${snapshot.priorityTasksToday.size}",
-                                        actionLabel = "Ver todas",
-                                        onAction = onOpenTasks
-                                    )
+                                val dedupedPriorityToday = remember(snapshot.priorityTasksToday, shownOverdueIds) {
+                                    dedupeByIdExcluding(snapshot.priorityTasksToday, shownOverdueIds) { it.task.id }
                                 }
-                                if (limitedPrio.isEmpty()) {
-                                    item(key = "blk_tasks_prio_empty") {
-                                        NexusCard(modifier = Modifier.fillMaxWidth()) {
-                                            Text(
-                                                text = "Nenhuma tarefa prioritária ou com prazo para hoje.",
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                color = palette.textSecondary
+                                val limitedPrio = dedupedPriorityToday.take(minOf(block.maxItems, 4))
+                                if (limitedPrio.isNotEmpty() || limitedOverdue.isEmpty()) {
+                                    item(key = "blk_tasks_prio_hdr") {
+                                        SectionHeader(
+                                            title = "Prioridades de hoje",
+                                            trailing = if (dedupedPriorityToday.isEmpty()) null else "${dedupedPriorityToday.size}",
+                                            actionLabel = "Ver todas",
+                                            onAction = onOpenTasks
+                                        )
+                                    }
+                                    if (limitedPrio.isEmpty()) {
+                                        item(key = "blk_tasks_prio_empty") {
+                                            NexusCard(modifier = Modifier.fillMaxWidth()) {
+                                                Text(
+                                                    text = "Nenhuma tarefa prioritária ou com prazo para hoje.",
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    color = palette.textSecondary
+                                                )
+                                            }
+                                        }
+                                    } else {
+                                        adaptiveTwoColumnItems(
+                                            itemsList = limitedPrio,
+                                            isWide = isWide,
+                                            keyPrefix = "prio",
+                                            keyOf = { it.task.id }
+                                        ) { taskItem ->
+                                            TaskRowCard(
+                                                item = taskItem,
+                                                onClick = { onOpenTask(taskItem.task.id) },
+                                                onToggleComplete = { onToggleTaskComplete(taskItem.task.id) }
                                             )
                                         }
-                                    }
-                                } else {
-                                    adaptiveTwoColumnItems(
-                                        itemsList = limitedPrio,
-                                        isWide = isWide,
-                                        keyPrefix = "prio",
-                                        keyOf = { it.task.id }
-                                    ) { taskItem ->
-                                        TaskRowCard(
-                                            item = taskItem,
-                                            onClick = { onOpenTask(taskItem.task.id) },
-                                            onToggleComplete = { onToggleTaskComplete(taskItem.task.id) }
-                                        )
                                     }
                                 }
                             }
@@ -371,49 +464,7 @@ fun HomeScreen(
                     DashboardBlockType.CHARTS_INDICATORS -> Unit
 
                     DashboardBlockType.TODAY_AGENDA -> {
-                        if (block.showPrimaryDetail) {
-                            item(key = "blk_routine") {
-                                val billsDueCount = dailyBriefing.billsDueToday.size + dailyBriefing.overdueBills.size
-                                NexusCard(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    elevated = true,
-                                    onClick = onOpenRoutineAssistant
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                                            Icon(
-                                                imageVector = Icons.Outlined.NotificationsActive,
-                                                contentDescription = null,
-                                                tint = palette.highlight
-                                            )
-                                            Spacer(modifier = Modifier.width(10.dp))
-                                            Column {
-                                                Text(
-                                                    text = "Assistente de Rotina",
-                                                    style = MaterialTheme.typography.titleMedium,
-                                                    color = palette.textPrimary
-                                                )
-                                                Text(
-                                                    text = "${dailyBriefing.todayAppointments.size} compromissos · ${dailyBriefing.todayTasks.size} tarefas · $billsDueCount contas",
-                                                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                                                    color = palette.textSecondary
-                                                )
-                                            }
-                                        }
-                                        TextButton(onClick = onOpenRoutineAssistant) {
-                                            Text(
-                                                text = if (dailyBriefing.isReviewedToday) "Revisado" else "Abrir",
-                                                color = if (dailyBriefing.isReviewedToday) palette.positive else palette.info
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
+                        if (block.showPrimaryDetail && !combineTaskRingAndNextAppt) {
                             item(key = "blk_next_appt") {
                                 SectionHeader(
                                     title = "Próximo compromisso",
@@ -428,7 +479,7 @@ fun HomeScreen(
                                             Icon(
                                                 imageVector = Icons.Outlined.CalendarToday,
                                                 contentDescription = null,
-                                                tint = palette.textSecondary
+                                                tint = if (useSubtleColor) palette.info else palette.textSecondary
                                             )
                                             Spacer(modifier = Modifier.width(12.dp))
                                             Text(
@@ -569,7 +620,7 @@ fun HomeScreen(
                                                 .fillMaxWidth()
                                                 .height(6.dp)
                                                 .clip(RoundedCornerShape(4.dp)),
-                                            color = palette.accentNeon,
+                                            color = if (useSubtleColor) palette.accentNeon else palette.highlight,
                                             trackColor = palette.chartTrack
                                         )
                                         Spacer(modifier = Modifier.height(4.dp))
@@ -591,17 +642,24 @@ fun HomeScreen(
                 Spacer(modifier = Modifier.height(4.dp))
                 Box(
                     modifier = Modifier.fillMaxWidth(),
-                    contentAlignment = if (isWide) Alignment.CenterStart else Alignment.Center
+                    contentAlignment = Alignment.Center
                 ) {
-                    OutlinedButton(
-                        onClick = onOpenCustomizeDashboard,
-                        border = BorderStroke(1.dp, palette.border),
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = if (isWide) Modifier.widthIn(min = 240.dp) else Modifier.fillMaxWidth()
+                    NexusGlassPill(
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+                        onClick = onOpenCustomizeDashboard
                     ) {
-                        Icon(Icons.Outlined.DashboardCustomize, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(
+                            imageVector = Icons.Outlined.DashboardCustomize,
+                            contentDescription = null,
+                            tint = if (useSubtleColor) palette.info else palette.textPrimary,
+                            modifier = Modifier.size(17.dp)
+                        )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Personalizar painel", color = palette.textPrimary)
+                        Text(
+                            text = "Personalizar painel",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = palette.textPrimary
+                        )
                     }
                 }
             }

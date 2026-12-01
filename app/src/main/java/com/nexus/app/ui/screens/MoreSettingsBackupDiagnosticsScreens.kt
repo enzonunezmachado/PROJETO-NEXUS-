@@ -77,6 +77,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nexus.app.BuildConfig
 import com.nexus.app.core.DateTimeUtils
 import com.nexus.app.data.backup.BackupImportMode
@@ -96,10 +97,14 @@ import com.nexus.app.ui.FactoryResetUiState
 import com.nexus.app.ui.components.ConfirmDangerDialog
 import com.nexus.app.ui.components.NexusCard
 import com.nexus.app.ui.components.NexusEmptyState
+import com.nexus.app.ui.components.NexusGlassSegmentedControl
 import com.nexus.app.ui.components.SectionHeader
 import com.nexus.app.ui.components.TaskRowCard
 import com.nexus.app.ui.components.parseHexColorOrDefault
+import com.nexus.app.ui.theme.AmbientGlowIntensity
+import com.nexus.app.ui.theme.DashboardToneMode
 import com.nexus.app.ui.theme.LocalNexusPalette
+import com.nexus.app.ui.theme.NexusVisualPreferencesStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -602,6 +607,90 @@ fun SettingsScreen(
                             Text("Restaurar padrão", color = palette.textPrimary)
                         }
                     }
+                }
+            }
+
+            item { SectionHeader(title = "Experiência visual e Eventos") }
+            item {
+                val visualPrefs by NexusVisualPreferencesStore.state.collectAsStateWithLifecycle()
+                NexusCard(modifier = Modifier.fillMaxWidth(), elevated = true) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Iluminação ambiente (Ambient Glow)",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = palette.textPrimary
+                            )
+                            Text(
+                                text = "Projeta luz suave atrás dos cartões de eventos a partir das cores da capa.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = palette.textSecondary
+                            )
+                        }
+                        Switch(
+                            checked = visualPrefs.ambientGlowEnabled,
+                            onCheckedChange = NexusVisualPreferencesStore::setAmbientGlowEnabled
+                        )
+                    }
+
+                    if (visualPrefs.ambientGlowEnabled) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = "Intensidade da iluminação",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = palette.textPrimary
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        NexusGlassSegmentedControl(
+                            options = AmbientGlowIntensity.entries.toList(),
+                            selected = visualPrefs.ambientGlowIntensity,
+                            labelOf = { it.label },
+                            onSelect = NexusVisualPreferencesStore::setAmbientGlowIntensity,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        HorizontalDivider(color = palette.border, modifier = Modifier.padding(vertical = 10.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Glow monocromático em capas P&B",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = palette.textPrimary
+                                )
+                                Text(
+                                    text = "Quando desligado, mantém o brilho ambiente com os tons reais da fotografia.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = palette.textSecondary
+                                )
+                            }
+                            Switch(
+                                checked = visualPrefs.ambientGlowMonochromeForMonoCovers,
+                                onCheckedChange = NexusVisualPreferencesStore::setAmbientGlowMonochromeForMonoCovers
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(color = palette.border, modifier = Modifier.padding(vertical = 10.dp))
+                    Text(
+                        text = "Aparência do painel inicial",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = palette.textPrimary
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    NexusGlassSegmentedControl(
+                        options = DashboardToneMode.entries.toList(),
+                        selected = visualPrefs.dashboardToneMode,
+                        labelOf = { it.label },
+                        onSelect = NexusVisualPreferencesStore::setDashboardToneMode,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
 

@@ -54,6 +54,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nexus.app.data.db.entity.PersonalizationSettingsEntity
 import com.nexus.app.data.db.entity.QuoteEntity
 import com.nexus.app.domain.model.DailyQuoteSelection
@@ -63,8 +64,12 @@ import com.nexus.app.domain.model.QuoteLibraryStatus
 import com.nexus.app.ui.components.ConfirmDangerDialog
 import com.nexus.app.ui.components.NexusCard
 import com.nexus.app.ui.components.NexusEmptyState
+import com.nexus.app.ui.components.NexusGlassPill
+import com.nexus.app.ui.components.NexusGlassSegmentedControl
 import com.nexus.app.ui.components.SectionHeader
+import com.nexus.app.ui.theme.DashboardToneMode
 import com.nexus.app.ui.theme.LocalNexusPalette
+import com.nexus.app.ui.theme.NexusVisualPreferencesStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -84,6 +89,7 @@ fun DashboardCustomizationScreen(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalNexusPalette.current
+    val visualPrefs by NexusVisualPreferencesStore.state.collectAsStateWithLifecycle()
     val sortedBlocks = remember(blocks) { blocks.sortedBy { it.order } }
     var expandedBlock by remember { mutableStateOf<DashboardBlockType?>(null) }
     var showResetDialog by remember { mutableStateOf(false) }
@@ -160,15 +166,44 @@ fun DashboardCustomizationScreen(
                         )
                     }
                     Spacer(modifier = Modifier.height(10.dp))
-                    OutlinedButton(
+                    HorizontalDivider(color = palette.border, modifier = Modifier.padding(vertical = 4.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "Aparência do painel",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = palette.textPrimary
+                    )
+                    Text(
+                        text = "Escolha entre estética puramente monocromática ou toques discretos de cor.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.textSecondary
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    NexusGlassSegmentedControl(
+                        options = DashboardToneMode.entries.toList(),
+                        selected = visualPrefs.dashboardToneMode,
+                        labelOf = { it.label },
+                        onSelect = NexusVisualPreferencesStore::setDashboardToneMode,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(modifier = Modifier.height(14.dp))
+                    NexusGlassPill(
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                         onClick = onOpenQuoteLibrary,
-                        border = BorderStroke(1.dp, palette.border),
-                        shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Icon(Icons.Outlined.FormatQuote, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(
+                            Icons.Outlined.FormatQuote,
+                            contentDescription = null,
+                            tint = palette.textPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Gerenciar biblioteca de frases", color = palette.textPrimary)
+                        Text(
+                            "Gerenciar biblioteca de frases",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = palette.textPrimary
+                        )
                     }
                 }
             }

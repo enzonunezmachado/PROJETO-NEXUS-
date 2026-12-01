@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -50,6 +51,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
@@ -342,11 +344,72 @@ fun NexusGeminiSparkleIcon(
 
 data class FloatingDockTabItem<T>(
     val id: T,
-    val label: String
+    val label: String,
+    val icon: ImageVector,
+    val selectedIcon: ImageVector = icon
 )
 
 /**
- * Barra de navegação flutuante em vidro fosco monocromático + botão orbital destacado à direita.
+ * Controle segmentado em cápsula Glass monocromática com animação tátil.
+ */
+@Composable
+fun <T> NexusGlassSegmentedControl(
+    options: List<T>,
+    selected: T,
+    labelOf: (T) -> String,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false
+) {
+    val palette = LocalNexusPalette.current
+    val trackColor = if (palette.isDark) Color(0xFF141416).copy(alpha = 0.84f) else palette.surfaceElevated.copy(alpha = 0.88f)
+    val borderColor = if (palette.isDark) Color.White.copy(alpha = 0.16f) else palette.border
+
+    Box(
+        modifier = modifier
+            .clip(CircleShape)
+            .background(trackColor, CircleShape)
+            .border(BorderStroke(1.dp, borderColor), CircleShape)
+            .padding(if (compact) 3.dp else 4.dp)
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            options.forEach { option ->
+                val isSelected = option == selected
+                Box(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .clip(CircleShape)
+                        .nexusTactileClickable(pressedScale = 0.96f) { onSelect(option) }
+                        .background(
+                            color = if (isSelected) palette.highlight else Color.Transparent,
+                            shape = CircleShape
+                        )
+                        .padding(
+                            horizontal = if (compact) 11.dp else 14.dp,
+                            vertical = if (compact) 6.dp else 8.dp
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = labelOf(option),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = (if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge).copy(
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
+                        ),
+                        color = if (isSelected) palette.background else palette.textSecondary
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Barra de navegação flutuante em vidro fosco monocromático (somente ícones) + botão orbital à direita.
  */
 @Composable
 fun <T> NexusFloatingGlassDock(
@@ -393,103 +456,95 @@ fun <T> NexusFloatingGlassDock(
         }
     }
 
-    Row(
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(horizontal = 14.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically
+        contentAlignment = Alignment.Center
     ) {
         Row(
             modifier = Modifier
-                .weight(1f)
-                .height(60.dp)
-                .clip(RoundedCornerShape(30.dp))
-                .background(dockBrush, RoundedCornerShape(30.dp))
-                .border(BorderStroke(1.dp, dockBorder), RoundedCornerShape(30.dp))
-                .padding(horizontal = 5.dp, vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+                .fillMaxWidth()
+                .widthIn(max = 520.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            tabs.forEach { tab ->
-                val isSelected = tab.id == selectedTab
-                val itemShape = RoundedCornerShape(25.dp)
-                val itemModifier = Modifier
+            Row(
+                modifier = Modifier
                     .weight(1f)
-                    .height(50.dp)
-                    .clip(itemShape)
-                    .nexusTactileClickable(pressedScale = 0.94f) { onSelectTab(tab.id) }
-                    .then(
-                        if (isSelected) {
-                            Modifier
-                                .background(
-                                    if (palette.isDark) Color.White.copy(alpha = 0.15f)
-                                    else palette.highlight.copy(alpha = 0.12f),
-                                    itemShape
-                                )
-                                .border(
-                                    BorderStroke(
-                                        1.dp,
-                                        if (palette.isDark) Color.White.copy(alpha = 0.24f)
-                                        else palette.highlight.copy(alpha = 0.25f)
-                                    ),
-                                    itemShape
-                                )
-                        } else {
-                            Modifier
-                        }
-                    )
+                    .height(58.dp)
+                    .clip(RoundedCornerShape(29.dp))
+                    .background(dockBrush, RoundedCornerShape(29.dp))
+                    .border(BorderStroke(1.dp, dockBorder), RoundedCornerShape(29.dp))
+                    .padding(horizontal = 6.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                tabs.forEach { tab ->
+                    val isSelected = tab.id == selectedTab
+                    val itemShape = RoundedCornerShape(24.dp)
+                    val itemModifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .clip(itemShape)
+                        .nexusTactileClickable(pressedScale = 0.93f) { onSelectTab(tab.id) }
+                        .then(
+                            if (isSelected) {
+                                Modifier
+                                    .background(
+                                        if (palette.isDark) Color.White.copy(alpha = 0.16f)
+                                        else palette.highlight.copy(alpha = 0.14f),
+                                        itemShape
+                                    )
+                                    .border(
+                                        BorderStroke(
+                                            1.dp,
+                                            if (palette.isDark) Color.White.copy(alpha = 0.26f)
+                                            else palette.highlight.copy(alpha = 0.28f)
+                                        ),
+                                        itemShape
+                                    )
+                            } else {
+                                Modifier
+                            }
+                        )
 
-                Column(
-                    modifier = itemModifier,
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
                     Box(
-                        modifier = Modifier
-                            .size(4.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (isSelected) palette.highlight
-                                else palette.textSecondary.copy(alpha = 0.4f)
-                            )
-                    )
-                    Text(
-                        text = tab.label,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 10.5.sp,
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
-                        ),
-                        color = if (isSelected) palette.highlight else palette.textSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 3.dp)
-                    )
+                        modifier = itemModifier,
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (isSelected) tab.selectedIcon else tab.icon,
+                            contentDescription = tab.label,
+                            tint = if (isSelected) palette.highlight else palette.textSecondary.copy(alpha = 0.78f),
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
                 }
             }
-        }
 
-        // Botão orbital tátil destacado à direita
-        Surface(
-            modifier = Modifier
-                .size(58.dp)
-                .nexusTactileClickable(pressedScale = 0.92f, onClick = onQuickAction),
-            shape = CircleShape,
-            color = palette.highlight,
-            contentColor = palette.background,
-            shadowElevation = 10.dp
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                if (useGeminiOrb) {
-                    NexusGeminiSparkleIcon(size = 22.dp, tint = palette.background)
-                } else {
-                    Icon(
-                        imageVector = Icons.Outlined.Add,
-                        contentDescription = "Cadastro rápido",
-                        tint = palette.background,
-                        modifier = Modifier.size(24.dp)
-                    )
+            // Botão orbital tátil destacado à direita
+            Surface(
+                modifier = Modifier
+                    .size(56.dp)
+                    .nexusTactileClickable(pressedScale = 0.92f, onClick = onQuickAction),
+                shape = CircleShape,
+                color = palette.highlight,
+                contentColor = palette.background,
+                shadowElevation = 10.dp
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    if (useGeminiOrb) {
+                        NexusGeminiSparkleIcon(size = 22.dp, tint = palette.background)
+                    } else {
+                        Icon(
+                            imageVector = Icons.Outlined.Add,
+                            contentDescription = "Cadastro rápido",
+                            tint = palette.background,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
                 }
             }
         }

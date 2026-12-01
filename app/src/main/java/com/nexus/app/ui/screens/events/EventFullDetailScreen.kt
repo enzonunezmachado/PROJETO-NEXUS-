@@ -55,6 +55,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -62,23 +63,27 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.nexus.app.core.DateTimeUtils
@@ -87,10 +92,13 @@ import com.nexus.app.domain.model.EventWithDetails
 import com.nexus.app.domain.model.RecurringEditScope
 import com.nexus.app.ui.components.ConfirmDangerDialog
 import com.nexus.app.ui.components.NexusGlassPill
+import com.nexus.app.ui.components.NexusGlassSegmentedControl
 import com.nexus.app.ui.components.NexusGlassSurface
 import com.nexus.app.ui.components.NexusHalftoneSphere
 import com.nexus.app.ui.components.nexusTactileClickable
+import com.nexus.app.ui.theme.CoverFraming
 import com.nexus.app.ui.theme.LocalNexusPalette
+import com.nexus.app.ui.theme.NexusVisualPreferencesStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -116,7 +124,9 @@ fun EventFullDetailScreen(
 ) {
     val palette = LocalNexusPalette.current
     val context = LocalContext.current
+    val visualPrefs by NexusVisualPreferencesStore.state.collectAsStateWithLifecycle()
     val ev = item.event
+    val framing = visualPrefs.coverFramings[ev.id] ?: CoverFraming()
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showCoverPicker by remember { mutableStateOf(false) }
 
@@ -161,11 +171,12 @@ fun EventFullDetailScreen(
                     .verticalScroll(rememberScrollState())
                     .padding(bottom = 112.dp)
             ) {
-                // Hero edge-to-edge (Foto P&B ou Halftone Orbit)
+                // Hero edge-to-edge (Foto P&B ou Colorida com enquadramento, ou Halftone Orbit)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(if (hasCover) 300.dp else 230.dp)
+                        .clip(RoundedCornerShape(0.dp))
                 ) {
                     if (hasCover && coverModel != null) {
                         AsyncImage(
@@ -175,8 +186,14 @@ fun EventFullDetailScreen(
                                 .build(),
                             contentDescription = ev.name,
                             contentScale = ContentScale.Crop,
+                            alignment = BiasAlignment(0f, framing.focusY),
                             colorFilter = monochromeFilter,
-                            modifier = Modifier.fillMaxSize()
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    scaleX = framing.scale
+                                    scaleY = framing.scale
+                                }
                         )
                         Box(
                             modifier = Modifier
@@ -574,6 +591,10 @@ private fun EventCoverPickerSheet(
 
     var searchQuery by remember { mutableStateOf(initialQuery) }
     var monochrome by remember { mutableStateOf(currentMonochrome) }
+    val visualPrefs by NexusVisualPreferencesStore.state.collectAsStateWithLifecycle()
+    val savedFraming = visualPrefs.coverFramings[eventId] ?: CoverFraming()
+    var focusY by remember(eventId) { mutableFloatStateOf(savedFraming.focusY) }
+    var zoomScale by remember(eventId) { mutableFloatStateOf(savedFraming.scale) }
     var isSearching by remember { mutableStateOf(false) }
     var searchError by remember { mutableStateOf<String?>(null) }
     var searchResults by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -583,6 +604,7 @@ private fun EventCoverPickerSheet(
     ) { pickedUri ->
         if (pickedUri != null) {
             scope.launch {
+                NexusVisualPreferencesStore.setCoverFraming(eventId, focusY, zoomScale)
                 val copiedPath = copyImageToPrivateCovers(context, pickedUri, eventId)
                 if (copiedPath != null) {
                     onApplyCover(copiedPath, monochrome)
@@ -602,6 +624,7 @@ private fun EventCoverPickerSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -631,33 +654,118 @@ private fun EventCoverPickerSheet(
                 Text("Escolher foto da Galeria", fontWeight = FontWeight.SemiBold)
             }
 
-            // Filtro editorial P&B
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
+            // Estilo visual da capa: Colorida vs Editorial P&B
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "Estilo da fotografia",
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                    color = palette.textPrimary
+                )
+                NexusGlassSegmentedControl(
+                    options = listOf(false to "Colorida", true to "Editorial P&B"),
+                    selected = monochrome to if (monochrome) "Editorial P&B" else "Colorida",
+                    labelOf = { it.second },
+                    onSelect = { (mono, _) ->
+                        monochrome = mono
+                        if (!currentCoverUri.isNullOrBlank()) {
+                            onApplyCover(currentCoverUri, mono)
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            // Ajuste manual de posição e zoom quando já existe capa
+            if (!currentCoverUri.isNullOrBlank()) {
+                val previewModel: Any = remember(currentCoverUri) {
+                    if (currentCoverUri.startsWith("/")) File(currentCoverUri) else currentCoverUri
+                }
+                val previewMonoFilter = remember(monochrome) {
+                    if (monochrome) ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) else null
+                }
+
+                NexusGlassSurface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    elevated = true,
+                    contentPadding = PaddingValues(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Enquadramento manual",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            color = palette.textPrimary
+                        )
+                        TextButton(
+                            onClick = {
+                                focusY = 0f
+                                zoomScale = 1f
+                                NexusVisualPreferencesStore.resetCoverFraming(eventId)
+                            },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                        ) {
+                            Text("Resetar", style = MaterialTheme.typography.labelMedium, color = palette.textSecondary)
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(132.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .border(1.dp, palette.border, RoundedCornerShape(16.dp))
+                    ) {
+                        AsyncImage(
+                            model = ImageRequest.Builder(context)
+                                .data(previewModel)
+                                .crossfade(true)
+                                .build(),
+                            contentDescription = "Prévia do enquadramento",
+                            contentScale = ContentScale.Crop,
+                            alignment = BiasAlignment(0f, focusY),
+                            colorFilter = previewMonoFilter,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    scaleX = zoomScale
+                                    scaleY = zoomScale
+                                }
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Filtro editorial Preto & Branco",
-                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                        color = palette.textPrimary
-                    )
-                    Text(
-                        text = "Mantém a foto integrada à identidade do NEXUS",
+                        text = "Posição vertical",
                         style = MaterialTheme.typography.labelSmall,
                         color = palette.textSecondary
                     )
+                    Slider(
+                        value = focusY,
+                        onValueChange = {
+                            focusY = it
+                            NexusVisualPreferencesStore.setCoverFraming(eventId, focusY, zoomScale)
+                        },
+                        valueRange = -1f..1f
+                    )
+
+                    Text(
+                        text = "Zoom (${String.format("%.1fx", zoomScale)})",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = palette.textSecondary
+                    )
+                    Slider(
+                        value = zoomScale,
+                        onValueChange = {
+                            zoomScale = it
+                            NexusVisualPreferencesStore.setCoverFraming(eventId, focusY, zoomScale)
+                        },
+                        valueRange = 1f..1.6f
+                    )
                 }
-                Switch(
-                    checked = monochrome,
-                    onCheckedChange = {
-                        monochrome = it
-                        if (!currentCoverUri.isNullOrBlank()) {
-                            onApplyCover(currentCoverUri, it)
-                        }
-                    }
-                )
             }
 
             // Busca gratuita no Wikimedia Commons (sem chave de API)

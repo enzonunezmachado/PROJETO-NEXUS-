@@ -152,12 +152,16 @@ fun EventsScreen(
         NexusPageHeader(title = "Eventos")
 
         BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            val isWide = maxWidth >= 720.dp
+            val columnCount = when {
+                maxWidth >= 1040.dp -> 3
+                maxWidth >= 680.dp -> 2
+                else -> 1
+            }
 
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 112.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 item {
                     Row(
@@ -252,7 +256,7 @@ fun EventsScreen(
                         onAction = onCreateEvent
                     )
                 }
-            } else if (!isWide) {
+            } else if (columnCount == 1) {
                 items(filtered, key = { it.event.id }) { ew ->
                     EventPosterCard(
                         item = ew,
@@ -261,28 +265,25 @@ fun EventsScreen(
                 }
             } else {
                 items(
-                    items = filtered.chunked(2),
+                    items = filtered.chunked(columnCount),
                     key = { row -> "ev_row_${row.first().event.id}" }
-                ) { pair ->
+                ) { rowItems ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        Box(modifier = Modifier.weight(1f)) {
-                            EventPosterCard(
-                                item = pair[0],
-                                onClick = { onOpenEvent(pair[0].event.id) }
-                            )
-                        }
-                        if (pair.size > 1) {
-                            Box(modifier = Modifier.weight(1f)) {
-                                EventPosterCard(
-                                    item = pair[1],
-                                    onClick = { onOpenEvent(pair[1].event.id) }
-                                )
+                        for (col in 0 until columnCount) {
+                            val item = rowItems.getOrNull(col)
+                            if (item != null) {
+                                Box(modifier = Modifier.weight(1f)) {
+                                    EventPosterCard(
+                                        item = item,
+                                        onClick = { onOpenEvent(item.event.id) }
+                                    )
+                                }
+                            } else {
+                                Spacer(modifier = Modifier.weight(1f))
                             }
-                        } else {
-                            Spacer(modifier = Modifier.weight(1f))
                         }
                     }
                 }

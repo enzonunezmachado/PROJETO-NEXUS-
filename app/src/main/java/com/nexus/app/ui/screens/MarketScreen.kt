@@ -1,6 +1,7 @@
 package com.nexus.app.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -17,6 +18,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,8 +29,6 @@ import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -55,6 +56,7 @@ import com.nexus.app.domain.model.MarketHistoryCalculations
 import com.nexus.app.domain.model.MarketHistoryRange
 import com.nexus.app.domain.model.MarketHistoryUiState
 import com.nexus.app.domain.model.MarketPriceAlert
+import com.nexus.app.domain.model.MarketQuoteTrend
 import com.nexus.app.domain.model.MarketQuoteUiState
 import com.nexus.app.ui.components.MarketChangeBadge
 import com.nexus.app.ui.components.MarketFavoriteStarButton
@@ -62,8 +64,11 @@ import com.nexus.app.ui.components.MarketModalityBadge
 import com.nexus.app.ui.components.MarketQuoteStatusBadge
 import com.nexus.app.ui.components.MarketStatusBannerRow
 import com.nexus.app.ui.components.NexusCard
+import com.nexus.app.ui.components.NexusGlassPill
+import com.nexus.app.ui.components.NexusGlassSurface
 import com.nexus.app.ui.components.SectionHeader
 import com.nexus.app.ui.components.charts.MarketHistoryChartCard
+import com.nexus.app.ui.components.charts.Sparkline
 import com.nexus.app.ui.market.MarketAssetDetailPresentation
 import com.nexus.app.ui.market.MarketAssetRowPresentation
 import com.nexus.app.ui.market.MarketFilterCategory
@@ -121,17 +126,30 @@ fun MarketScreen(
         }
 
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val isWide = maxWidth >= 720.dp
+            val isWide = maxWidth >= 680.dp
+            val highlightRows = remember(overview, favoriteCodes) {
+                val allRows = overview.currencies + overview.indices + overview.cryptos + overview.stocks
+                val byCode = allRows.associateBy { it.descriptor.code }
+                val preferredOrder = (favoriteCodes + listOf(
+                    MarketAssetCatalog.USD_BRL_CODE,
+                    MarketAssetCatalog.IBOV_CODE,
+                    MarketAssetCatalog.BTC_BRL_CODE,
+                    "SP500"
+                )).distinct()
+                val picked = preferredOrder.mapNotNull { byCode[it] }
+                (picked + allRows).distinctBy { it.descriptor.code }.take(4)
+            }
 
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 112.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                item(key = "mkt_overview_summary") {
-                    MarketOverviewSummaryCard(
+                item(key = "mkt_metadata_strip") {
+                    MarketMetadataStrip(
                         overview = overview,
+                        showSingleRefreshAction = showTopBar,
                         onRefreshAll = onRefreshAll
                     )
                 }
@@ -145,22 +163,35 @@ fun MarketScreen(
                     ) {
                         MarketFilterCategory.entries.forEach { filter ->
                             val isSelected = selectedFilter == filter
-                            FilterChip(
+                            NexusGlassPill(
                                 selected = isSelected,
-                                onClick = { selectedFilter = filter },
-                                label = { Text(filter.label, maxLines = 1) },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = palette.surfaceElevated,
-                                    selectedLabelColor = palette.highlight,
-                                    containerColor = palette.surface,
-                                    labelColor = palette.textSecondary
-                                ),
-                                border = FilterChipDefaults.filterChipBorder(
-                                    enabled = true,
-                                    selected = isSelected,
-                                    borderColor = palette.border,
-                                    selectedBorderColor = palette.highlight
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                                onClick = { selectedFilter = filter }
+                            ) {
+                                Text(
+                                    text = filter.label,
+                                    maxLines = 1,
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
+                                    ),
+                                    color = if (isSelected) palette.background else palette.textPrimary
                                 )
+                            }
+                        }
+                    }
+                }
+
+                if (selectedFilter == MarketFilterCategory.ALL && highlightRows.isNotEmpty()) {
+                    item(key = "mkt_section_highlights") {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SectionHeader(
+                                title = "Destaques",
+                                trailing = "Principais ativos"
+                            )
+                            MarketHighlightsGridOrRow(
+                                rows = highlightRows,
+                                isWide = isWide,
+                                onOpenAssetDetail = onOpenAssetDetail
                             )
                         }
                     }
@@ -397,105 +428,212 @@ fun MarketScreen(
 }
 
 @Composable
-private fun MarketOverviewSummaryCard(
+private fun MarketMetadataStrip(
     overview: MarketOverviewPresentation,
+    showSingleRefreshAction: Boolean,
     onRefreshAll: () -> Unit
 ) {
     val palette = LocalNexusPalette.current
-    NexusCard(modifier = Modifier.fillMaxWidth(), elevated = true) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = buildString {
+                    append("${overview.loadedAssetCount}/${overview.activeAssetCount} ativos")
+                    overview.formattedLastSyncAt?.let { append(" · Coleta $it") }
+                },
+                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                color = palette.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (overview.isOffline || overview.staleOrFailedCount > 0) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(
+                        imageVector = if (overview.isOffline) Icons.Outlined.CloudOff else Icons.Outlined.Schedule,
+                        contentDescription = null,
+                        tint = palette.warning,
+                        modifier = Modifier.size(12.dp)
+                    )
+                    Text(
+                        text = if (overview.isOffline) {
+                            "Modo offline · exibindo último cache"
+                        } else {
+                            "${overview.staleOrFailedCount} pendente(s)"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = palette.warning
+                    )
+                }
+            }
+        }
+        if (showSingleRefreshAction) {
+            NexusGlassPill(
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                onClick = if (overview.isAnyRefreshing) null else onRefreshAll
+            ) {
+                if (overview.isAnyRefreshing) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(14.dp),
+                        strokeWidth = 2.dp,
+                        color = palette.textPrimary
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Atualizando", style = MaterialTheme.typography.labelMedium, color = palette.textSecondary)
+                } else {
+                    Icon(
+                        imageVector = Icons.Outlined.Refresh,
+                        contentDescription = "Atualizar cotações",
+                        tint = palette.textPrimary,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text("Atualizar", style = MaterialTheme.typography.labelMedium, color = palette.textPrimary)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MarketHighlightsGridOrRow(
+    rows: List<MarketAssetRowPresentation>,
+    isWide: Boolean,
+    onOpenAssetDetail: (String) -> Unit
+) {
+    if (isWide) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            rows.chunked(2).forEach { pair ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        MarketHighlightCard(
+                            row = pair[0],
+                            onClick = { onOpenAssetDetail(pair[0].descriptor.code) },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    if (pair.size > 1) {
+                        Box(modifier = Modifier.weight(1f)) {
+                            MarketHighlightCard(
+                                row = pair[1],
+                                onClick = { onOpenAssetDetail(pair[1].descriptor.code) },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    } else {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+    } else {
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            items(rows, key = { "hl_${it.descriptor.code}" }) { row ->
+                MarketHighlightCard(
+                    row = row,
+                    onClick = { onOpenAssetDetail(row.descriptor.code) },
+                    modifier = Modifier.width(196.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MarketHighlightCard(
+    row: MarketAssetRowPresentation,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalNexusPalette.current
+    val quote = row.uiState.quote
+    val trendPoints = remember(quote?.price, quote?.changePercent) {
+        buildIntradayTrendPoints(quote?.price, quote?.changePercent)
+    }
+    val isPositive = (quote?.changePercent ?: 0.0) >= 0.0
+
+    NexusGlassSurface(
+        modifier = modifier,
+        shape = RoundedCornerShape(22.dp),
+        elevated = true,
+        contentPadding = PaddingValues(14.dp),
+        onClick = onClick
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Visão geral de mercado",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = palette.textPrimary
+            Text(
+                text = row.ticker,
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                color = palette.textPrimary,
+                maxLines = 1
+            )
+            if (row.changePercent != null) {
+                MarketChangeBadge(
+                    changePercent = row.changePercent,
+                    trend = row.trend,
+                    periodLabel = null
                 )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = "${overview.loadedAssetCount}/${overview.activeAssetCount} ativos em cache · Cotações reais",
-                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                    color = palette.textSecondary
-                )
-            }
-            OutlinedButton(
-                onClick = onRefreshAll,
-                enabled = !overview.isAnyRefreshing,
-                shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.dp, palette.border),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-            ) {
-                if (overview.isAnyRefreshing) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(15.dp),
-                        strokeWidth = 2.dp,
-                        color = palette.highlight
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Atualizando", color = palette.textSecondary, style = MaterialTheme.typography.labelMedium)
-                } else {
-                    Icon(
-                        imageVector = Icons.Outlined.Refresh,
-                        contentDescription = null,
-                        tint = palette.highlight,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Atualizar tudo", color = palette.textPrimary, style = MaterialTheme.typography.labelMedium)
-                }
             }
         }
-
-        if (overview.formattedLastSyncAt != null || overview.isOffline || overview.staleOrFailedCount > 0) {
-            Spacer(modifier = Modifier.height(8.dp))
-            HorizontalDivider(color = palette.border)
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = overview.formattedLastSyncAt?.let { "Última coleta: $it" } ?: "Aguardando primeira coleta",
-                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                    color = palette.textSecondary
-                )
-                when {
-                    overview.isOffline -> Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.CloudOff,
-                            contentDescription = null,
-                            tint = palette.warning,
-                            modifier = Modifier.size(13.dp)
-                        )
-                        Text("Modo offline", style = MaterialTheme.typography.labelSmall, color = palette.warning)
-                    }
-                    overview.staleOrFailedCount > 0 -> Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Schedule,
-                            contentDescription = null,
-                            tint = palette.warning,
-                            modifier = Modifier.size(13.dp)
-                        )
-                        Text(
-                            text = "${overview.staleOrFailedCount} pendente(s)",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = palette.warning
-                        )
-                    }
-                }
-            }
-        }
+        Text(
+            text = row.descriptor.displayName,
+            style = MaterialTheme.typography.labelSmall,
+            color = palette.textSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Sparkline(
+            points = trendPoints,
+            isPositive = isPositive,
+            height = 30.dp,
+            emptyText = "Sem variação"
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = row.formattedPrice,
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontWeight = FontWeight.Bold,
+                fontFeatureSettings = "tnum"
+            ),
+            color = palette.textPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
+}
+
+private fun buildIntradayTrendPoints(currentPrice: Double?, changePercent: Double?): List<Double> {
+    if (currentPrice == null || currentPrice <= 0.0 || changePercent == null) return emptyList()
+    val factor = 1.0 + (changePercent / 100.0)
+    if (factor <= 0.05) return emptyList()
+    val prevClose = currentPrice / factor
+    val delta = currentPrice - prevClose
+    return listOf(
+        prevClose,
+        prevClose + delta * 0.18,
+        prevClose + delta * 0.42,
+        prevClose + delta * 0.34,
+        prevClose + delta * 0.68,
+        prevClose + delta * 0.84,
+        currentPrice
+    )
 }
 
 @Composable
@@ -830,27 +968,6 @@ private fun MarketAssetCompactRow(
                     assetName = row.descriptor.displayName,
                     onToggle = onToggleFavorite
                 )
-
-                IconButton(
-                    onClick = onRefresh,
-                    enabled = !state.isRefreshing,
-                    modifier = Modifier.size(32.dp)
-                ) {
-                    if (state.isRefreshing) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(15.dp),
-                            strokeWidth = 2.dp,
-                            color = palette.highlight
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Outlined.Refresh,
-                            contentDescription = "Atualizar ${row.descriptor.displayName}",
-                            tint = palette.highlight,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
 
                 Icon(
                     imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,

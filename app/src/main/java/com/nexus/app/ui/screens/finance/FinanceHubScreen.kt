@@ -24,7 +24,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.TrendingUp
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -161,22 +163,37 @@ fun FinanceHubScreen(
                         )
                     }
                 } else {
+                    val isMarketRefreshing = marketQuoteStates.values.any { it.isRefreshing }
                     NexusGlassPill(
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
-                        onClick = onRefreshAllMarketQuotes
+                        onClick = if (isMarketRefreshing) null else onRefreshAllMarketQuotes
                     ) {
-                        Icon(
-                            imageVector = Icons.Outlined.TrendingUp,
-                            contentDescription = null,
-                            tint = palette.textPrimary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = "Atualizar",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = palette.textPrimary
-                        )
+                        if (isMarketRefreshing) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(15.dp),
+                                strokeWidth = 2.dp,
+                                color = palette.textPrimary
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Atualizando",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = palette.textSecondary
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Outlined.Refresh,
+                                contentDescription = "Atualizar mercado",
+                                tint = palette.textPrimary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = "Atualizar",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = palette.textPrimary
+                            )
+                        }
                     }
                 }
             }

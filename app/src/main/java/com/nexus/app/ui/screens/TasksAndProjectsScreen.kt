@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FilterList
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material3.Button
@@ -97,6 +98,7 @@ fun TasksAndProjectsScreen(
     onOpenProject: (String) -> Unit,
     onCreateTask: () -> Unit,
     onCreateProject: () -> Unit,
+    onOpenPlanning: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalNexusPalette.current
@@ -133,38 +135,62 @@ fun TasksAndProjectsScreen(
 
     Column(modifier = modifier.fillMaxSize()) {
         NexusPageHeader(title = "Tarefas e Projetos") {
-            if (filter.tabMode == TasksTabMode.PROJECTS) {
-                NexusGlassPill(
-                    selected = true,
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                    onClick = onCreateProject
-                ) {
-                    Text(
-                        text = "+ Projeto",
-                        color = palette.background,
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
-                    )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (onOpenPlanning != null) {
+                    NexusGlassPill(
+                        contentPadding = PaddingValues(horizontal = 11.dp, vertical = 8.dp),
+                        onClick = onOpenPlanning
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Flag,
+                            contentDescription = "Planejamento e Objetivos",
+                            modifier = Modifier.size(15.dp),
+                            tint = palette.textPrimary
+                        )
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = "Objetivos",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = palette.textPrimary
+                        )
+                    }
                 }
-            } else {
-                NexusGlassPill(
-                    selected = activeFilterCount > 0,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                    onClick = { showFilterSheet = true }
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.FilterList,
-                        contentDescription = "Filtros",
-                        modifier = Modifier.size(16.dp),
-                        tint = if (activeFilterCount > 0) palette.background else palette.textPrimary
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = if (activeFilterCount > 0) "Filtros ($activeFilterCount)" else "Filtros",
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontWeight = if (activeFilterCount > 0) FontWeight.SemiBold else FontWeight.Medium
-                        ),
-                        color = if (activeFilterCount > 0) palette.background else palette.textPrimary
-                    )
+                if (filter.tabMode == TasksTabMode.PROJECTS) {
+                    NexusGlassPill(
+                        selected = true,
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                        onClick = onCreateProject
+                    ) {
+                        Text(
+                            text = "+ Projeto",
+                            color = palette.background,
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+                        )
+                    }
+                } else {
+                    NexusGlassPill(
+                        selected = activeFilterCount > 0,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        onClick = { showFilterSheet = true }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.FilterList,
+                            contentDescription = "Filtros",
+                            modifier = Modifier.size(16.dp),
+                            tint = if (activeFilterCount > 0) palette.background else palette.textPrimary
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = if (activeFilterCount > 0) "Filtros ($activeFilterCount)" else "Filtros",
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = if (activeFilterCount > 0) FontWeight.SemiBold else FontWeight.Medium
+                            ),
+                            color = if (activeFilterCount > 0) palette.background else palette.textPrimary
+                        )
+                    }
                 }
             }
         }

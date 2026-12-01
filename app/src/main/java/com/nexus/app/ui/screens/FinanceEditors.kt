@@ -3,6 +3,7 @@ package com.nexus.app.ui.screens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SheetValue
@@ -42,6 +44,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.nexus.app.core.DateTimeUtils
@@ -70,6 +74,8 @@ import com.nexus.app.ui.components.ConfirmDangerDialog
 import com.nexus.app.ui.components.ConfirmDiscardChangesDialog
 import com.nexus.app.ui.components.NexusCard
 import com.nexus.app.ui.components.NexusDatePickerDialog
+import com.nexus.app.ui.components.NexusGlassSegmentedControl
+import com.nexus.app.ui.components.NexusGlassSurface
 import com.nexus.app.ui.components.ReminderLeadTimeSelector
 import com.nexus.app.ui.theme.LocalNexusPalette
 import java.time.LocalDate
@@ -258,7 +264,7 @@ fun TransactionEditorSheet(
 
     ModalBottomSheet(
         onDismissRequest = requestDismiss,
-        containerColor = palette.surface,
+        containerColor = if (palette.isDark) Color(0xFF0E0E10) else palette.surface,
         sheetState = rememberModalBottomSheetState(
             skipPartiallyExpanded = true,
             confirmValueChange = { target ->
@@ -285,7 +291,7 @@ fun TransactionEditorSheet(
             ) {
                 Text(
                     text = if (tx == null) "Novo lançamento" else "Editar lançamento",
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     color = palette.textPrimary
                 )
                 if (tx != null) {
@@ -295,185 +301,283 @@ fun TransactionEditorSheet(
                 }
             }
 
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                TransactionType.entries.forEachIndexed { idx, t ->
-                    SegmentedButton(
-                        selected = type == t,
-                        onClick = { type = t },
-                        shape = SegmentedButtonDefaults.itemShape(idx, TransactionType.entries.size),
-                        label = { Text(t.label) }
-                    )
-                }
-            }
-
-            OutlinedTextField(
-                value = description,
-                onValueChange = { description = it; validationMessage = null },
-                label = { Text("Descrição *") },
-                singleLine = true,
+            NexusGlassSegmentedControl(
+                options = TransactionType.entries.toList(),
+                selected = type,
+                labelOf = { it.label },
+                onSelect = { type = it },
                 modifier = Modifier.fillMaxWidth()
             )
 
-            OutlinedTextField(
-                value = amountInput,
-                onValueChange = { amountInput = it; validationMessage = null },
-                label = { Text("Valor (R$) *") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
+            NexusGlassSurface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                elevated = true,
+                contentPadding = PaddingValues(14.dp)
+            ) {
+                Text(
+                    text = "IDENTIFICAÇÃO & VALOR",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = palette.textSecondary
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = description,
+                    onValueChange = { description = it; validationMessage = null },
+                    label = { Text("Descrição *") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = palette.highlight.copy(alpha = 0.6f),
+                        unfocusedBorderColor = palette.border
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = amountInput,
+                    onValueChange = { amountInput = it; validationMessage = null },
+                    label = { Text("Valor (R$) *") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = palette.highlight.copy(alpha = 0.6f),
+                        unfocusedBorderColor = palette.border
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
 
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(modifier = Modifier.weight(1f)) {
-                    val catName = categories.firstOrNull { it.id == categoryId }?.name ?: "Sem categoria"
-                    OutlinedButton(onClick = { showCatMenu = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(catName, color = palette.textPrimary, maxLines = 1)
-                    }
-                    DropdownMenu(expanded = showCatMenu, onDismissRequest = { showCatMenu = false }) {
-                        DropdownMenuItem(text = { Text("Sem categoria") }, onClick = {
-                            categoryId = null; showCatMenu = false
-                        })
-                        categories.forEach { c ->
-                            DropdownMenuItem(text = { Text(c.name) }, onClick = {
-                                categoryId = c.id; showCatMenu = false
+            NexusGlassSurface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                contentPadding = PaddingValues(14.dp)
+            ) {
+                Text(
+                    text = "CLASSIFICAÇÃO & DATA",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = palette.textSecondary
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        val catName = categories.firstOrNull { it.id == categoryId }?.name ?: "Sem categoria"
+                        OutlinedButton(
+                            onClick = { showCatMenu = true },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(catName, color = palette.textPrimary, maxLines = 1)
+                        }
+                        DropdownMenu(expanded = showCatMenu, onDismissRequest = { showCatMenu = false }) {
+                            DropdownMenuItem(text = { Text("Sem categoria") }, onClick = {
+                                categoryId = null; showCatMenu = false
                             })
+                            categories.forEach { c ->
+                                DropdownMenuItem(text = { Text(c.name) }, onClick = {
+                                    categoryId = c.id; showCatMenu = false
+                                })
+                            }
+                        }
+                    }
+
+                    Box(modifier = Modifier.weight(1f)) {
+                        OutlinedButton(
+                            onClick = { showStatusMenu = true },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(status.label, color = palette.textPrimary, maxLines = 1)
+                        }
+                        DropdownMenu(expanded = showStatusMenu, onDismissRequest = { showStatusMenu = false }) {
+                            FinancialStatus.entries.forEach { st ->
+                                DropdownMenuItem(text = { Text(st.label) }, onClick = {
+                                    status = st; showStatusMenu = false
+                                })
+                            }
                         }
                     }
                 }
 
-                Box(modifier = Modifier.weight(1f)) {
-                    OutlinedButton(onClick = { showStatusMenu = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(status.label, color = palette.textPrimary, maxLines = 1)
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        OutlinedButton(
+                            onClick = { showPayMenu = true },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = paymentMethod?.label ?: "Pagamento *",
+                                color = if (paymentMethod == null) palette.textSecondary else palette.textPrimary,
+                                maxLines = 1
+                            )
+                        }
+                        DropdownMenu(expanded = showPayMenu, onDismissRequest = { showPayMenu = false }) {
+                            PaymentMethod.entries.forEach { pm ->
+                                DropdownMenuItem(text = { Text(pm.label) }, onClick = {
+                                    paymentMethod = pm
+                                    validationMessage = null
+                                    showPayMenu = false
+                                })
+                            }
+                        }
                     }
-                    DropdownMenu(expanded = showStatusMenu, onDismissRequest = { showStatusMenu = false }) {
-                        FinancialStatus.entries.forEach { st ->
-                            DropdownMenuItem(text = { Text(st.label) }, onClick = {
-                                status = st; showStatusMenu = false
+
+                    OutlinedButton(
+                        onClick = { showDatePicker = true },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Data: ${DateTimeUtils.formatDate(dueDate)}", color = palette.textPrimary, maxLines = 1)
+                    }
+                }
+
+                if (type == TransactionType.EXPENSE && paymentMethod == PaymentMethod.CREDIT_CARD) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Box {
+                        val cardName = creditCards.firstOrNull { it.id == creditCardId }?.name ?: "Selecionar cartão"
+                        OutlinedButton(
+                            onClick = { showCardMenu = true },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(cardName, color = palette.textPrimary)
+                        }
+                        DropdownMenu(expanded = showCardMenu, onDismissRequest = { showCardMenu = false }) {
+                            DropdownMenuItem(text = { Text("Nenhum") }, onClick = {
+                                creditCardId = null; showCardMenu = false
                             })
+                            creditCards.forEach { card ->
+                                DropdownMenuItem(text = { Text(card.name) }, onClick = {
+                                    creditCardId = card.id; showCardMenu = false
+                                })
+                            }
                         }
                     }
                 }
             }
 
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(modifier = Modifier.weight(1f)) {
-                    OutlinedButton(onClick = { showPayMenu = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(
-                            text = paymentMethod?.label ?: "Pagamento *",
-                            color = if (paymentMethod == null) palette.textSecondary else palette.textPrimary,
-                            maxLines = 1
-                        )
-                    }
-                    DropdownMenu(expanded = showPayMenu, onDismissRequest = { showPayMenu = false }) {
-                        PaymentMethod.entries.forEach { pm ->
-                            DropdownMenuItem(text = { Text(pm.label) }, onClick = {
-                                paymentMethod = pm
-                                validationMessage = null
-                                showPayMenu = false
+            NexusGlassSurface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                contentPadding = PaddingValues(14.dp)
+            ) {
+                Text(
+                    text = "VÍNCULOS & OBSERVAÇÕES",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = palette.textSecondary
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        val projName = projects.firstOrNull { it.project.id == projectId }?.project?.name ?: "Sem projeto"
+                        OutlinedButton(
+                            onClick = { showProjMenu = true },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(projName, color = palette.textPrimary, maxLines = 1)
+                        }
+                        DropdownMenu(expanded = showProjMenu, onDismissRequest = { showProjMenu = false }) {
+                            DropdownMenuItem(text = { Text("Sem projeto") }, onClick = {
+                                projectId = null; showProjMenu = false
                             })
+                            projects.forEach { p ->
+                                DropdownMenuItem(text = { Text(p.project.name) }, onClick = {
+                                    projectId = p.project.id; showProjMenu = false
+                                })
+                            }
+                        }
+                    }
+
+                    Box(modifier = Modifier.weight(1f)) {
+                        val evName = events.firstOrNull { it.event.id == eventId }?.event?.name ?: "Sem evento"
+                        OutlinedButton(
+                            onClick = { showEventMenu = true },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(evName, color = palette.textPrimary, maxLines = 1)
+                        }
+                        DropdownMenu(expanded = showEventMenu, onDismissRequest = { showEventMenu = false }) {
+                            DropdownMenuItem(text = { Text("Sem evento") }, onClick = {
+                                eventId = null; eventCostType = null; showEventMenu = false
+                            })
+                            events.forEach { ev ->
+                                DropdownMenuItem(text = { Text(ev.event.name) }, onClick = {
+                                    eventId = ev.event.id
+                                    showEventMenu = false
+                                })
+                            }
                         }
                     }
                 }
 
-                OutlinedButton(onClick = { showDatePicker = true }, modifier = Modifier.weight(1f)) {
-                    Text("Data: ${DateTimeUtils.formatDate(dueDate)}", color = palette.textPrimary, maxLines = 1)
-                }
-            }
-
-            if (type == TransactionType.EXPENSE && paymentMethod == PaymentMethod.CREDIT_CARD) {
-                Box {
-                    val cardName = creditCards.firstOrNull { it.id == creditCardId }?.name ?: "Selecionar cartão"
-                    OutlinedButton(onClick = { showCardMenu = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(cardName, color = palette.textPrimary)
-                    }
-                    DropdownMenu(expanded = showCardMenu, onDismissRequest = { showCardMenu = false }) {
-                        DropdownMenuItem(text = { Text("Nenhum") }, onClick = {
-                            creditCardId = null; showCardMenu = false
-                        })
-                        creditCards.forEach { card ->
-                            DropdownMenuItem(text = { Text(card.name) }, onClick = {
-                                creditCardId = card.id; showCardMenu = false
-                            })
+                if (tasks.isNotEmpty() || taskId != null) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        val linkedTaskName = tasks.firstOrNull { it.task.id == taskId }?.task?.title ?: "Sem tarefa vinculada"
+                        OutlinedButton(
+                            onClick = { showTaskMenu = true },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Tarefa: $linkedTaskName", color = palette.textPrimary, maxLines = 1)
                         }
-                    }
-                }
-            }
-
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(modifier = Modifier.weight(1f)) {
-                    val projName = projects.firstOrNull { it.project.id == projectId }?.project?.name ?: "Sem projeto"
-                    OutlinedButton(onClick = { showProjMenu = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(projName, color = palette.textPrimary, maxLines = 1)
-                    }
-                    DropdownMenu(expanded = showProjMenu, onDismissRequest = { showProjMenu = false }) {
-                        DropdownMenuItem(text = { Text("Sem projeto") }, onClick = {
-                            projectId = null; showProjMenu = false
-                        })
-                        projects.forEach { p ->
-                            DropdownMenuItem(text = { Text(p.project.name) }, onClick = {
-                                projectId = p.project.id; showProjMenu = false
+                        DropdownMenu(expanded = showTaskMenu, onDismissRequest = { showTaskMenu = false }) {
+                            DropdownMenuItem(text = { Text("Sem tarefa vinculada") }, onClick = {
+                                taskId = null; showTaskMenu = false
                             })
+                            tasks.forEach { tw ->
+                                DropdownMenuItem(text = { Text(tw.task.title) }, onClick = {
+                                    taskId = tw.task.id; showTaskMenu = false
+                                })
+                            }
                         }
                     }
                 }
 
-                Box(modifier = Modifier.weight(1f)) {
-                    val evName = events.firstOrNull { it.event.id == eventId }?.event?.name ?: "Sem evento"
-                    OutlinedButton(onClick = { showEventMenu = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(evName, color = palette.textPrimary, maxLines = 1)
-                    }
-                    DropdownMenu(expanded = showEventMenu, onDismissRequest = { showEventMenu = false }) {
-                        DropdownMenuItem(text = { Text("Sem evento") }, onClick = {
-                            eventId = null; eventCostType = null; showEventMenu = false
-                        })
-                        events.forEach { ev ->
-                            DropdownMenuItem(text = { Text(ev.event.name) }, onClick = {
-                                eventId = ev.event.id
-                                showEventMenu = false
+                if (eventId != null && type == TransactionType.EXPENSE) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Box {
+                        OutlinedButton(
+                            onClick = { showEventCostMenu = true },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "Tipo de custo no evento: ${eventCostType?.label ?: "Opcional (não definido)"}",
+                                color = palette.textPrimary
+                            )
+                        }
+                        DropdownMenu(expanded = showEventCostMenu, onDismissRequest = { showEventCostMenu = false }) {
+                            DropdownMenuItem(text = { Text("Não especificado") }, onClick = {
+                                eventCostType = null; showEventCostMenu = false
                             })
+                            EventCostType.entries.forEach { ct ->
+                                DropdownMenuItem(text = { Text(ct.label) }, onClick = {
+                                    eventCostType = ct; showEventCostMenu = false
+                                })
+                            }
                         }
                     }
                 }
-            }
 
-            if (tasks.isNotEmpty() || taskId != null) {
-                Box(modifier = Modifier.fillMaxWidth()) {
-                    val linkedTaskName = tasks.firstOrNull { it.task.id == taskId }?.task?.title ?: "Sem tarefa vinculada"
-                    OutlinedButton(onClick = { showTaskMenu = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Tarefa: $linkedTaskName", color = palette.textPrimary, maxLines = 1)
-                    }
-                    DropdownMenu(expanded = showTaskMenu, onDismissRequest = { showTaskMenu = false }) {
-                        DropdownMenuItem(text = { Text("Sem tarefa vinculada") }, onClick = {
-                            taskId = null; showTaskMenu = false
-                        })
-                        tasks.forEach { tw ->
-                            DropdownMenuItem(text = { Text(tw.task.title) }, onClick = {
-                                taskId = tw.task.id; showTaskMenu = false
-                            })
-                        }
-                    }
-                }
-            }
-
-            if (eventId != null && type == TransactionType.EXPENSE) {
-                Box {
-                    OutlinedButton(onClick = { showEventCostMenu = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(
-                            text = "Tipo de custo no evento: ${eventCostType?.label ?: "Opcional (não definido)"}",
-                            color = palette.textPrimary
-                        )
-                    }
-                    DropdownMenu(expanded = showEventCostMenu, onDismissRequest = { showEventCostMenu = false }) {
-                        DropdownMenuItem(text = { Text("Não especificado") }, onClick = {
-                            eventCostType = null; showEventCostMenu = false
-                        })
-                        EventCostType.entries.forEach { ct ->
-                            DropdownMenuItem(text = { Text(ct.label) }, onClick = {
-                                eventCostType = ct; showEventCostMenu = false
-                            })
-                        }
-                    }
-                }
+                Spacer(modifier = Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = notes,
+                    onValueChange = { notes = it },
+                    label = { Text("Observações") },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = palette.highlight.copy(alpha = 0.6f),
+                        unfocusedBorderColor = palette.border
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 2
+                )
             }
 
             if (status != FinancialStatus.SETTLED && status != FinancialStatus.CANCELLED) {
@@ -487,14 +591,6 @@ fun TransactionEditorSheet(
                     )
                 }
             }
-
-            OutlinedTextField(
-                value = notes,
-                onValueChange = { notes = it },
-                label = { Text("Observações") },
-                modifier = Modifier.fillMaxWidth(),
-                minLines = 2
-            )
 
             validationMessage?.let {
                 Text(text = it, color = palette.danger, style = MaterialTheme.typography.bodyMedium)
@@ -537,11 +633,16 @@ fun TransactionEditorSheet(
                         if (reminderModified) (reminderMinutesBefore ?: defaultReminderMinutes) else null
                     )
                 },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp),
+                shape = RoundedCornerShape(18.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = palette.highlight, contentColor = palette.background)
             ) {
-                Text("Salvar lançamento")
+                Text(
+                    text = "Salvar lançamento",
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
+                )
             }
             Spacer(modifier = Modifier.height(20.dp))
         }

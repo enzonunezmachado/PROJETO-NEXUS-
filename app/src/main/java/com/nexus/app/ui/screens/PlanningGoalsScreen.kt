@@ -1,6 +1,8 @@
 package com.nexus.app.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -11,16 +13,21 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -29,6 +36,7 @@ import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.LinkOff
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.TrendingUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -43,13 +51,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -59,8 +67,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nexus.app.core.DateTimeUtils
 import com.nexus.app.data.db.entity.CategoryEntity
@@ -83,6 +93,9 @@ import com.nexus.app.ui.components.ConfirmDiscardChangesDialog
 import com.nexus.app.ui.components.NexusCard
 import com.nexus.app.ui.components.NexusDatePickerDialog
 import com.nexus.app.ui.components.NexusEmptyState
+import com.nexus.app.ui.components.NexusGlassPill
+import com.nexus.app.ui.components.NexusGlassSurface
+import com.nexus.app.ui.components.NexusHalftoneSphere
 import com.nexus.app.ui.components.SectionHeader
 import com.nexus.app.ui.components.TaskRowCard
 import com.nexus.app.ui.theme.LocalNexusPalette
@@ -134,97 +147,160 @@ fun PlanningGoalsScreen(
         selectedGoalId?.let { id -> allGoals.firstOrNull { it.goal.id == id } }
     }
 
-    Column(modifier = modifier.fillMaxSize()) {
-        TopSubScreenBar(title = "Planejamento e Objetivos", onBack = onBack)
+    Box(modifier = modifier.fillMaxSize()) {
+        NexusHalftoneSphere(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .offset(x = 46.dp, y = (-14).dp)
+                .size(210.dp),
+            spacingDp = 10.5.dp,
+            maxDotRadiusDp = 3.6.dp,
+            minDotRadiusDp = 0.6.dp,
+            animateBreathing = true
+        )
 
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val isWide = maxWidth >= 720.dp
+        Column(modifier = Modifier.fillMaxSize()) {
+            TopSubScreenBar(title = "Planejamento e Objetivos", onBack = onBack)
 
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 96.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        OutlinedTextField(
-                            value = filter.searchQuery,
-                            onValueChange = onSearchQueryChange,
-                            placeholder = { Text("Buscar objetivos...") },
-                            trailingIcon = {
-                                if (filter.searchQuery.isNotEmpty()) {
-                                    IconButton(onClick = { onSearchQueryChange("") }) {
-                                        Icon(Icons.Outlined.Close, contentDescription = "Limpar busca")
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val isWide = maxWidth >= 680.dp
+
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 112.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    item {
+                        NexusGlassSurface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(22.dp),
+                            elevated = true,
+                            contentPadding = PaddingValues(12.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                OutlinedTextField(
+                                    value = filter.searchQuery,
+                                    onValueChange = onSearchQueryChange,
+                                    leadingIcon = {
+                                        Icon(
+                                            Icons.Outlined.Search,
+                                            contentDescription = null,
+                                            tint = palette.textSecondary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    },
+                                    placeholder = { Text("Buscar objetivos...") },
+                                    trailingIcon = {
+                                        if (filter.searchQuery.isNotEmpty()) {
+                                            IconButton(onClick = { onSearchQueryChange("") }) {
+                                                Icon(Icons.Outlined.Close, contentDescription = "Limpar busca")
+                                            }
+                                        }
+                                    },
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(16.dp),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedBorderColor = palette.highlight.copy(alpha = 0.6f),
+                                        unfocusedBorderColor = palette.border
+                                    ),
+                                    modifier = Modifier.weight(1f)
+                                )
+                                NexusGlassPill(
+                                    selected = true,
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
+                                    onClick = {
+                                        editingGoal = null
+                                        showGoalEditor = true
+                                    }
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.Add,
+                                        contentDescription = "Novo objetivo",
+                                        tint = palette.background,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = "Novo",
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                        color = palette.background
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(10.dp))
+
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(GoalStatusFilter.entries) { stFilter ->
+                                    val isSel = filter.statusFilter == stFilter
+                                    NexusGlassPill(
+                                        selected = isSel,
+                                        contentPadding = PaddingValues(horizontal = 13.dp, vertical = 7.dp),
+                                        onClick = { onStatusFilterChange(stFilter) }
+                                    ) {
+                                        Text(
+                                            text = stFilter.label,
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium
+                                            ),
+                                            color = if (isSel) palette.background else palette.textPrimary
+                                        )
                                     }
                                 }
-                            },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(12.dp)
-                        )
-                        Button(
-                            onClick = {
-                                editingGoal = null
-                                showGoalEditor = true
-                            },
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = palette.highlight,
-                                contentColor = palette.background
-                            )
-                        ) {
-                            Icon(Icons.Outlined.Add, contentDescription = "Novo objetivo", modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Novo")
+                            }
+
+                            if (categories.isNotEmpty()) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    item {
+                                        val allCats = filter.categoryFilterId == null
+                                        NexusGlassPill(
+                                            selected = allCats,
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                            onClick = { onCategoryFilterChange(null) }
+                                        ) {
+                                            Text(
+                                                text = "Todas categorias",
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontWeight = if (allCats) FontWeight.SemiBold else FontWeight.Medium
+                                                ),
+                                                color = if (allCats) palette.background else palette.textSecondary
+                                            )
+                                        }
+                                    }
+                                    items(categories, key = { "cat_filter_${it.id}" }) { cat ->
+                                        val isSel = filter.categoryFilterId == cat.id
+                                        NexusGlassPill(
+                                            selected = isSel,
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                            onClick = {
+                                                onCategoryFilterChange(if (isSel) null else cat.id)
+                                            }
+                                        ) {
+                                            Text(
+                                                text = cat.name,
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium
+                                                ),
+                                                color = if (isSel) palette.background else palette.textPrimary
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
-                }
 
-                item {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(GoalStatusFilter.entries) { stFilter ->
-                            FilterChip(
-                                selected = filter.statusFilter == stFilter,
-                                onClick = { onStatusFilterChange(stFilter) },
-                                label = { Text(stFilter.label) }
-                            )
-                        }
-                    }
-                }
-
-                if (categories.isNotEmpty()) {
                     item {
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            item {
-                                FilterChip(
-                                    selected = filter.categoryFilterId == null,
-                                    onClick = { onCategoryFilterChange(null) },
-                                    label = { Text("Todas categorias") }
-                                )
-                            }
-                            items(categories, key = { "cat_filter_${it.id}" }) { cat ->
-                                FilterChip(
-                                    selected = filter.categoryFilterId == cat.id,
-                                    onClick = {
-                                        onCategoryFilterChange(if (filter.categoryFilterId == cat.id) null else cat.id)
-                                    },
-                                    label = { Text(cat.name) }
-                                )
-                            }
-                        }
+                        SectionHeader(
+                            title = "Objetivos (${filter.statusFilter.label})",
+                            trailing = "${goals.size}"
+                        )
                     }
-                }
-
-                item {
-                    SectionHeader(
-                        title = "Objetivos (${filter.statusFilter.label})",
-                        trailing = "${goals.size}"
-                    )
-                }
 
                 if (goals.isEmpty()) {
                     item {
@@ -280,30 +356,15 @@ fun PlanningGoalsScreen(
                 }
             }
         }
-    }
-
-    if (showGoalEditor) {
-        PersonalGoalEditorDialog(
-            existing = editingGoal,
-            categories = categories,
-            onDismiss = {
-                showGoalEditor = false
-                editingGoal = null
-            },
-            onSave = { id, title, desc, catId, targetAt, status, mode, manualPct, notes ->
-                onSaveGoal(id, title, desc, catId, targetAt, status, mode, manualPct, notes)
-                showGoalEditor = false
-                editingGoal = null
-            }
-        )
+        }
     }
 
     selectedGoalDetails?.let { details ->
-        GoalDetailSheet(
+        GoalFullDetailScreen(
             details = details,
             allTasks = allTasks,
             allProjects = allProjects,
-            onDismiss = { selectedGoalId = null },
+            onBack = { selectedGoalId = null },
             onEditGoal = {
                 editingGoal = details.goal
                 showGoalEditor = true
@@ -326,6 +387,22 @@ fun PlanningGoalsScreen(
             onOpenTask = onOpenTask,
             onToggleTaskComplete = onToggleTaskComplete,
             onOpenProject = onOpenProject
+        )
+    }
+
+    if (showGoalEditor) {
+        PersonalGoalEditorDialog(
+            existing = editingGoal,
+            categories = categories,
+            onDismiss = {
+                showGoalEditor = false
+                editingGoal = null
+            },
+            onSave = { id, title, desc, catId, targetAt, status, mode, manualPct, notes ->
+                onSaveGoal(id, title, desc, catId, targetAt, status, mode, manualPct, notes)
+                showGoalEditor = false
+                editingGoal = null
+            }
         )
     }
 }
@@ -683,13 +760,12 @@ private fun PersonalGoalEditorDialog(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun GoalDetailSheet(
+private fun GoalFullDetailScreen(
     details: PersonalGoalWithDetails,
     allTasks: List<TaskWithDetails>,
     allProjects: List<ProjectWithProgress>,
-    onDismiss: () -> Unit,
+    onBack: () -> Unit,
     onEditGoal: () -> Unit,
     onUpdateStatus: (GoalStatus) -> Unit,
     onAddProgressLog: (Int, String) -> Unit,
@@ -715,104 +791,195 @@ private fun GoalDetailSheet(
     var showProjectPicker by remember { mutableStateOf(false) }
     var showProgressLogDialog by remember { mutableStateOf(false) }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = palette.surface,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    BackHandler(onBack = onBack)
+
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = palette.background,
+        contentColor = palette.textPrimary
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+        Box(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .navigationBarsPadding()
+                    .padding(bottom = 32.dp)
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = goal.title,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = palette.textPrimary
-                    )
-                    Text(
-                        text = buildString {
-                            append(if (details.isOverdue) "Atrasado" else goal.status.label)
-                            details.category?.let { append(" · ${it.name}") }
-                            goal.targetDateAt?.let { append(" · Prazo ${DateTimeUtils.formatDate(it)}") }
-                        },
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (details.isOverdue) palette.danger else palette.textSecondary
-                    )
-                }
-                IconButton(onClick = onEditGoal) {
-                    Icon(Icons.Outlined.Edit, contentDescription = "Editar objetivo", tint = palette.textPrimary)
-                }
-                IconButton(onClick = { showDeleteConfirm = true }) {
-                    Icon(Icons.Outlined.DeleteOutline, contentDescription = "Excluir objetivo", tint = palette.danger)
-                }
-            }
-
-            if (goal.description.isNotBlank()) {
-                Text(
-                    text = goal.description,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = palette.textSecondary
-                )
-            }
-
-            NexusCard(modifier = Modifier.fillMaxWidth(), elevated = true) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Progresso (${goal.progressMode.label})",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = palette.textPrimary
-                    )
-                    Text(
-                        text = "${details.progressPercent}%",
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
-                        color = if (details.progressPercent >= 100) palette.positive else palette.highlight
-                    )
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                LinearProgressIndicator(
-                    progress = { (details.progressPercent / 100f).coerceIn(0f, 1f) },
+                // Hero edge-to-edge com Halftone Orbit
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(8.dp)
-                        .clip(RoundedCornerShape(4.dp)),
-                    color = if (details.progressPercent >= 100) palette.positive else palette.highlight,
-                    trackColor = palette.border
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(GoalStatus.entries) { st ->
-                        FilterChip(
-                            selected = goal.status == st,
-                            onClick = { onUpdateStatus(st) },
-                            label = { Text(st.label) }
+                        .height(210.dp)
+                ) {
+                    NexusHalftoneSphere(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .offset(x = 42.dp, y = (-14).dp)
+                            .size(205.dp),
+                        spacingDp = 10.5.dp,
+                        maxDotRadiusDp = 3.6.dp,
+                        minDotRadiusDp = 0.6.dp,
+                        animateBreathing = true
+                    )
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .statusBarsPadding()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        NexusGlassPill(
+                            contentPadding = PaddingValues(horizontal = 13.dp, vertical = 8.dp),
+                            onClick = onBack
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                                contentDescription = "Voltar",
+                                tint = palette.textPrimary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Objetivos", style = MaterialTheme.typography.labelLarge, color = palette.textPrimary)
+                        }
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            NexusGlassPill(
+                                contentPadding = PaddingValues(horizontal = 13.dp, vertical = 8.dp),
+                                onClick = onEditGoal
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Edit,
+                                    contentDescription = "Editar objetivo",
+                                    tint = palette.textPrimary,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text("Editar", style = MaterialTheme.typography.labelLarge, color = palette.textPrimary)
+                            }
+                            NexusGlassPill(
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                onClick = { showDeleteConfirm = true }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.DeleteOutline,
+                                    contentDescription = "Excluir objetivo",
+                                    tint = palette.danger,
+                                    modifier = Modifier.size(17.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        val kicker = buildString {
+                            append(if (details.isOverdue) "ATRASADO" else goal.status.label.uppercase())
+                            details.category?.let { append(" · ${it.name.uppercase()}") }
+                            goal.targetDateAt?.let { append(" · PRAZO ${DateTimeUtils.formatDate(it)}") }
+                        }
+                        Text(
+                            text = kicker,
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = if (details.isOverdue) palette.danger else palette.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = goal.title,
+                            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                            color = palette.textPrimary
                         )
                     }
                 }
-                Spacer(modifier = Modifier.height(6.dp))
-                OutlinedButton(
-                    onClick = { showProgressLogDialog = true },
-                    border = BorderStroke(1.dp, palette.border),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.fillMaxWidth()
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Icon(Icons.Outlined.TrendingUp, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Registrar evolução", color = palette.textPrimary)
-                }
-            }
+                    if (goal.description.isNotBlank()) {
+                        Text(
+                            text = goal.description,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = palette.textSecondary,
+                            modifier = Modifier.padding(horizontal = 4.dp)
+                        )
+                    }
+
+                    NexusGlassSurface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(22.dp),
+                        elevated = true,
+                        contentPadding = PaddingValues(16.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Progresso (${goal.progressMode.label})",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = palette.textPrimary
+                            )
+                            Text(
+                                text = "${details.progressPercent}%",
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontFeatureSettings = "tnum"
+                                ),
+                                color = if (details.progressPercent >= 100) palette.positive else palette.highlight
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        LinearProgressIndicator(
+                            progress = { (details.progressPercent / 100f).coerceIn(0f, 1f) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(8.dp)
+                                .clip(RoundedCornerShape(4.dp)),
+                            color = if (details.progressPercent >= 100) palette.positive else palette.highlight,
+                            trackColor = palette.border
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(GoalStatus.entries) { st ->
+                                val isSel = goal.status == st
+                                NexusGlassPill(
+                                    selected = isSel,
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
+                                    onClick = { onUpdateStatus(st) }
+                                ) {
+                                    Text(
+                                        text = st.label,
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium
+                                        ),
+                                        color = if (isSel) palette.background else palette.textPrimary
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        NexusGlassPill(
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                            onClick = { showProgressLogDialog = true },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Outlined.TrendingUp, contentDescription = null, tint = palette.textPrimary, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Registrar evolução", style = MaterialTheme.typography.labelLarge, color = palette.textPrimary)
+                        }
+                    }
 
             // Marcos
             Row(
@@ -1021,6 +1188,8 @@ private fun GoalDetailSheet(
             }
 
             Spacer(modifier = Modifier.height(24.dp))
+                }
+            }
         }
     }
 

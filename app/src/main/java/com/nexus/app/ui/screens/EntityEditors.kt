@@ -9,10 +9,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -31,6 +33,7 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
@@ -106,6 +109,8 @@ import com.nexus.app.ui.components.ConfirmDangerDialog
 import com.nexus.app.ui.components.ConfirmDiscardChangesDialog
 import com.nexus.app.ui.components.NexusCard
 import com.nexus.app.ui.components.NexusDatePickerDialog
+import com.nexus.app.ui.components.NexusGlassSurface
+import com.nexus.app.ui.components.NexusHalftoneSphere
 import com.nexus.app.ui.components.NexusTimePickerDialog
 import com.nexus.app.ui.components.ReminderLeadTimeSelector
 import com.nexus.app.ui.theme.ColoredBorderRole
@@ -124,63 +129,85 @@ fun QuickAddChooserSheet(
     onSelectNewAppointment: () -> Unit,
     onSelectNewProject: () -> Unit,
     onSelectNewEvent: () -> Unit,
-    onSelectNewTransaction: () -> Unit
+    onSelectNewTransaction: () -> Unit,
+    onSelectNewGoal: (() -> Unit)? = null
 ) {
     val palette = LocalNexusPalette.current
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = palette.surface,
+        containerColor = if (palette.isDark) androidx.compose.ui.graphics.Color(0xFF0C0C0E) else palette.surface,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Text(
-                text = "Cadastro rápido",
-                style = MaterialTheme.typography.titleLarge,
-                color = palette.textPrimary
-            )
-            Text(
-                text = "Escolha o que deseja registrar no banco local:",
-                style = MaterialTheme.typography.bodyMedium,
-                color = palette.textSecondary
+        Box(modifier = Modifier.fillMaxWidth()) {
+            NexusHalftoneSphere(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = 34.dp, y = (-18).dp)
+                    .size(160.dp),
+                spacingDp = 10.dp,
+                maxDotRadiusDp = 3.2.dp,
+                minDotRadiusDp = 0.55.dp,
+                animateBreathing = false
             )
 
-            QuickAddOptionCard(
-                icon = Icons.Outlined.TaskAlt,
-                title = "Nova tarefa",
-                subtitle = "Título obrigatório; quando, projeto, evento e subtarefas opcionais.",
-                onClick = onSelectNewTask
-            )
-            QuickAddOptionCard(
-                icon = Icons.Outlined.CalendarMonth,
-                title = "Novo compromisso",
-                subtitle = "Horário, local, link externo e detecção automática de conflito.",
-                onClick = onSelectNewAppointment
-            )
-            QuickAddOptionCard(
-                icon = Icons.Outlined.AccountBalanceWallet,
-                title = "Novo lançamento financeiro",
-                subtitle = "Receita ou despesa vinculável a cartão, projeto ou evento.",
-                onClick = onSelectNewTransaction
-            )
-            QuickAddOptionCard(
-                icon = Icons.Outlined.ConfirmationNumber,
-                title = "Novo evento",
-                subtitle = "Data, local, ingresso integrado ao financeiro e tarefas vinculadas.",
-                onClick = onSelectNewEvent
-            )
-            QuickAddOptionCard(
-                icon = Icons.Outlined.FolderOpen,
-                title = "Novo projeto",
-                subtitle = "Agrupe tarefas com progresso calculado automaticamente.",
-                onClick = onSelectNewProject
-            )
-            Spacer(modifier = Modifier.height(16.dp))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "Cadastro rápido",
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    color = palette.textPrimary
+                )
+                Text(
+                    text = "Escolha o que deseja registrar no banco local:",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.textSecondary
+                )
+
+                QuickAddOptionCard(
+                    icon = Icons.Outlined.TaskAlt,
+                    title = "Nova tarefa",
+                    subtitle = "Título obrigatório; quando, projeto, evento e subtarefas opcionais.",
+                    onClick = onSelectNewTask
+                )
+                QuickAddOptionCard(
+                    icon = Icons.Outlined.CalendarMonth,
+                    title = "Novo compromisso",
+                    subtitle = "Horário, local, link externo e detecção automática de conflito.",
+                    onClick = onSelectNewAppointment
+                )
+                QuickAddOptionCard(
+                    icon = Icons.Outlined.AccountBalanceWallet,
+                    title = "Novo lançamento financeiro",
+                    subtitle = "Receita ou despesa vinculável a cartão, projeto ou evento.",
+                    onClick = onSelectNewTransaction
+                )
+                QuickAddOptionCard(
+                    icon = Icons.Outlined.ConfirmationNumber,
+                    title = "Novo evento",
+                    subtitle = "Data, local, ingresso integrado ao financeiro e tarefas vinculadas.",
+                    onClick = onSelectNewEvent
+                )
+                QuickAddOptionCard(
+                    icon = Icons.Outlined.FolderOpen,
+                    title = "Novo projeto",
+                    subtitle = "Agrupe tarefas com progresso calculado automaticamente.",
+                    onClick = onSelectNewProject
+                )
+                if (onSelectNewGoal != null) {
+                    QuickAddOptionCard(
+                        icon = Icons.Outlined.Flag,
+                        title = "Planejamento e Objetivos",
+                        subtitle = "Crie objetivos pessoais, marcos e conecte tarefas ou projetos.",
+                        onClick = onSelectNewGoal
+                    )
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+            }
         }
     }
 }
@@ -193,9 +220,11 @@ private fun QuickAddOptionCard(
     onClick: () -> Unit
 ) {
     val palette = LocalNexusPalette.current
-    NexusCard(
+    NexusGlassSurface(
         modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
         elevated = true,
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         onClick = onClick
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

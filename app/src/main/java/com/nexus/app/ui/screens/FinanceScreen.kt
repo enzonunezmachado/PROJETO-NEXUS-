@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -45,8 +46,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -55,10 +54,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -111,6 +108,9 @@ import com.nexus.app.ui.components.MarketStatusBannerRow
 import com.nexus.app.ui.components.MonthYearSelectorBar
 import com.nexus.app.ui.components.NexusCard
 import com.nexus.app.ui.components.NexusEmptyState
+import com.nexus.app.ui.components.NexusGlassPill
+import com.nexus.app.ui.components.NexusGlassSegmentedControl
+import com.nexus.app.ui.components.NexusGlassSurface
 import com.nexus.app.ui.components.SectionHeader
 import com.nexus.app.ui.components.charts.BarGroupChart
 import com.nexus.app.ui.components.charts.BarGroupEntry
@@ -240,18 +240,29 @@ fun FinanceScreen(
             }
         }
 
-        ScrollableTabRow(
-            selectedTabIndex = FinanceTabMode.entries.indexOf(filter.tabMode),
-            containerColor = palette.background,
-            contentColor = palette.highlight,
-            edgePadding = 16.dp
+        LazyRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 4.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            FinanceTabMode.entries.forEach { tab ->
-                Tab(
-                    selected = filter.tabMode == tab,
-                    onClick = { onTabChange(tab) },
-                    text = { Text(tab.label, maxLines = 1) }
-                )
+            items(FinanceTabMode.entries, key = { it.name }) { tab ->
+                val isSelected = filter.tabMode == tab
+                NexusGlassPill(
+                    selected = isSelected,
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                    onClick = { onTabChange(tab) }
+                ) {
+                    Text(
+                        text = tab.label,
+                        maxLines = 1,
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
+                        ),
+                        color = if (isSelected) palette.background else palette.textPrimary
+                    )
+                }
             }
         }
 
@@ -441,11 +452,11 @@ private fun OverviewTabContent(
     }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val isWide = maxWidth >= 720.dp
+        val isWide = maxWidth >= 680.dp
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 112.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item(key = "fin_month_selector") {
@@ -485,7 +496,69 @@ private fun OverviewTabContent(
                         onEditDeclaredBalance = onEditDeclaredBalance
                     )
                 }
+            }
 
+            item(key = "fin_quick_actions") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    NexusGlassSurface(
+                        onClick = { onCreateTransaction(TransactionType.INCOME) },
+                        shape = RoundedCornerShape(18.dp),
+                        elevated = true,
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Add,
+                                contentDescription = null,
+                                tint = palette.positive,
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Receita",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                color = palette.positive
+                            )
+                        }
+                    }
+                    NexusGlassSurface(
+                        onClick = { onCreateTransaction(TransactionType.EXPENSE) },
+                        shape = RoundedCornerShape(18.dp),
+                        elevated = true,
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Add,
+                                contentDescription = null,
+                                tint = palette.textPrimary,
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Despesa",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                color = palette.textPrimary
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (!isWide) {
                 item(key = "fin_month_totals") {
                     OverviewMonthTotalsRow(summary = summary)
                 }
@@ -611,27 +684,6 @@ private fun OverviewTabContent(
                         budgetProgress = dashboardData.budgetProgress,
                         onCreateBudget = onCreateBudget
                     )
-                }
-            }
-
-            item(key = "fin_quick_actions") {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(
-                        onClick = { onCreateTransaction(TransactionType.INCOME) },
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, palette.border)
-                    ) {
-                        Text("+ Receita", color = palette.positive)
-                    }
-                    OutlinedButton(
-                        onClick = { onCreateTransaction(TransactionType.EXPENSE) },
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, palette.border)
-                    ) {
-                        Text("+ Despesa", color = palette.textPrimary)
-                    }
                 }
             }
         }
@@ -1035,32 +1087,13 @@ private fun <T> SegmentedTogglePill(
     labelOf: (T) -> String,
     onSelect: (T) -> Unit
 ) {
-    val palette = LocalNexusPalette.current
-    Surface(
-        shape = RoundedCornerShape(8.dp),
-        color = palette.surfaceElevated,
-        border = BorderStroke(1.dp, palette.border)
-    ) {
-        Row(modifier = Modifier.padding(2.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            options.forEach { opt ->
-                val isSel = opt == selected
-                Surface(
-                    onClick = { onSelect(opt) },
-                    shape = RoundedCornerShape(6.dp),
-                    color = if (isSel) palette.highlight else Color.Transparent
-                ) {
-                    Text(
-                        text = labelOf(opt),
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Normal
-                        ),
-                        color = if (isSel) palette.background else palette.textSecondary,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
-                }
-            }
-        }
-    }
+    NexusGlassSegmentedControl(
+        options = options,
+        selected = selected,
+        labelOf = labelOf,
+        onSelect = onSelect,
+        compact = true
+    )
 }
 
 @Composable
@@ -1205,7 +1238,7 @@ private fun TransactionsTabContent(
     }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val isWide = maxWidth >= 720.dp
+        val isWide = maxWidth >= 680.dp
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -1329,78 +1362,48 @@ private fun FinanceFilterBottomSheet(
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Tipo", style = MaterialTheme.typography.labelLarge, color = palette.textSecondary)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(
-                        selected = filter.typeFilter == null,
-                        onClick = { onTypeFilterChange(null) },
-                        label = { Text("Todos") },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = palette.surfaceElevated,
-                            selectedLabelColor = palette.highlight
-                        )
-                    )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val allTypes = filter.typeFilter == null
+                    NexusGlassPill(selected = allTypes, onClick = { onTypeFilterChange(null) }) {
+                        Text("Todos", style = MaterialTheme.typography.labelMedium, color = if (allTypes) palette.background else palette.textPrimary)
+                    }
                     TransactionType.entries.forEach { t ->
-                        FilterChip(
-                            selected = filter.typeFilter == t,
-                            onClick = { onTypeFilterChange(if (filter.typeFilter == t) null else t) },
-                            label = { Text(t.label) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = palette.surfaceElevated,
-                                selectedLabelColor = palette.highlight
-                            )
-                        )
+                        val isSel = filter.typeFilter == t
+                        NexusGlassPill(selected = isSel, onClick = { onTypeFilterChange(if (isSel) null else t) }) {
+                            Text(t.label, style = MaterialTheme.typography.labelMedium, color = if (isSel) palette.background else palette.textPrimary)
+                        }
                     }
                 }
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Situação", style = MaterialTheme.typography.labelLarge, color = palette.textSecondary)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(
-                        selected = filter.statusFilter == null,
-                        onClick = { onStatusFilterChange(null) },
-                        label = { Text("Todas") },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = palette.surfaceElevated,
-                            selectedLabelColor = palette.highlight
-                        )
-                    )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val allStatus = filter.statusFilter == null
+                    NexusGlassPill(selected = allStatus, onClick = { onStatusFilterChange(null) }) {
+                        Text("Todas", style = MaterialTheme.typography.labelMedium, color = if (allStatus) palette.background else palette.textPrimary)
+                    }
                     FinancialStatus.entries.forEach { st ->
-                        FilterChip(
-                            selected = filter.statusFilter == st,
-                            onClick = { onStatusFilterChange(if (filter.statusFilter == st) null else st) },
-                            label = { Text(st.label) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = palette.surfaceElevated,
-                                selectedLabelColor = palette.highlight
-                            )
-                        )
+                        val isSel = filter.statusFilter == st
+                        NexusGlassPill(selected = isSel, onClick = { onStatusFilterChange(if (isSel) null else st) }) {
+                            Text(st.label, style = MaterialTheme.typography.labelMedium, color = if (isSel) palette.background else palette.textPrimary)
+                        }
                     }
                 }
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Forma de pagamento", style = MaterialTheme.typography.labelLarge, color = palette.textSecondary)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(
-                        selected = filter.paymentMethodFilter == null,
-                        onClick = { onPaymentMethodFilterChange(null) },
-                        label = { Text("Todas") },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = palette.surfaceElevated,
-                            selectedLabelColor = palette.highlight
-                        )
-                    )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val allPm = filter.paymentMethodFilter == null
+                    NexusGlassPill(selected = allPm, onClick = { onPaymentMethodFilterChange(null) }) {
+                        Text("Todas", style = MaterialTheme.typography.labelMedium, color = if (allPm) palette.background else palette.textPrimary)
+                    }
                     PaymentMethod.entries.forEach { pm ->
-                        FilterChip(
-                            selected = filter.paymentMethodFilter == pm,
-                            onClick = { onPaymentMethodFilterChange(if (filter.paymentMethodFilter == pm) null else pm) },
-                            label = { Text(pm.label) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = palette.surfaceElevated,
-                                selectedLabelColor = palette.highlight
-                            )
-                        )
+                        val isSel = filter.paymentMethodFilter == pm
+                        NexusGlassPill(selected = isSel, onClick = { onPaymentMethodFilterChange(if (isSel) null else pm) }) {
+                            Text(pm.label, style = MaterialTheme.typography.labelMedium, color = if (isSel) palette.background else palette.textPrimary)
+                        }
                     }
                 }
             }
@@ -1408,28 +1411,16 @@ private fun FinanceFilterBottomSheet(
             if (categories.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Categoria", style = MaterialTheme.typography.labelLarge, color = palette.textSecondary)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilterChip(
-                            selected = filter.selectedCategoryFilterId == null,
-                            onClick = { onCategoryFilterChange(null) },
-                            label = { Text("Todas") },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = palette.surfaceElevated,
-                                selectedLabelColor = palette.highlight
-                            )
-                        )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val allCat = filter.selectedCategoryFilterId == null
+                        NexusGlassPill(selected = allCat, onClick = { onCategoryFilterChange(null) }) {
+                            Text("Todas", style = MaterialTheme.typography.labelMedium, color = if (allCat) palette.background else palette.textPrimary)
+                        }
                         categories.forEach { cat ->
-                            FilterChip(
-                                selected = filter.selectedCategoryFilterId == cat.id,
-                                onClick = {
-                                    onCategoryFilterChange(if (filter.selectedCategoryFilterId == cat.id) null else cat.id)
-                                },
-                                label = { Text(cat.name) },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = palette.surfaceElevated,
-                                    selectedLabelColor = palette.highlight
-                                )
-                            )
+                            val isSel = filter.selectedCategoryFilterId == cat.id
+                            NexusGlassPill(selected = isSel, onClick = { onCategoryFilterChange(if (isSel) null else cat.id) }) {
+                                Text(cat.name, style = MaterialTheme.typography.labelMedium, color = if (isSel) palette.background else palette.textPrimary)
+                            }
                         }
                     }
                 }
@@ -1437,14 +1428,14 @@ private fun FinanceFilterBottomSheet(
 
             Button(
                 onClick = onDismiss,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().height(48.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = palette.highlight,
                     contentColor = palette.background
                 ),
-                shape = RoundedCornerShape(10.dp)
+                shape = RoundedCornerShape(16.dp)
             ) {
-                Text("Aplicar")
+                Text("Aplicar", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold))
             }
             Spacer(modifier = Modifier.height(12.dp))
         }
@@ -1538,7 +1529,7 @@ private fun CardsTabContent(
     val palette = LocalNexusPalette.current
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val isWide = maxWidth >= 720.dp
+        val isWide = maxWidth >= 680.dp
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -1709,7 +1700,7 @@ private fun RecurringAndInstallmentsTabContent(
     val palette = LocalNexusPalette.current
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val isWide = maxWidth >= 720.dp
+        val isWide = maxWidth >= 680.dp
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -1898,7 +1889,7 @@ private fun PlanningAndLoansTabContent(
     }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val isWide = maxWidth >= 720.dp
+        val isWide = maxWidth >= 680.dp
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),

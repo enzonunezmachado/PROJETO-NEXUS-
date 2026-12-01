@@ -7,10 +7,16 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,18 +25,27 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.ConfirmationNumber
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.ConfirmationNumber
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.MoreHoriz
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.ShowChart
 import androidx.compose.material.icons.outlined.TaskAlt
@@ -58,7 +73,11 @@ import androidx.compose.runtime.setValue
 import com.nexus.app.ui.components.ConfirmDiscardChangesDialog
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -105,6 +124,7 @@ import com.nexus.app.ui.screens.GeminiSmartInputSheet
 import com.nexus.app.ui.screens.events.EventFullDetailScreen
 import com.nexus.app.ui.screens.finance.FinanceHubScreen
 import com.nexus.app.ui.screens.finance.FinanceHubSegment
+import com.nexus.app.ui.screens.finance.TransactionFullDetailScreen
 import com.nexus.app.ui.screens.tasks.TaskFullDetailScreen
 import com.nexus.app.domain.rules.AgendaSourceType
 import com.nexus.app.ui.screens.FinanceScreen
@@ -131,6 +151,8 @@ import com.nexus.app.ui.screens.TransactionEditorSheet
 import com.nexus.app.ui.screens.WidgetsHubScreen
 import com.nexus.app.ui.theme.LocalNexusPalette
 import com.nexus.app.ui.theme.NexusTheme
+import com.nexus.app.ui.theme.NexusVisualPreferencesStore
+import com.nexus.app.ui.theme.isReducedMotionEnabled
 import com.nexus.app.widgets.NexusWidgetNavigation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -189,6 +211,7 @@ sealed interface ActiveDetail {
     data object None : ActiveDetail
     data class TaskDetail(val taskId: String) : ActiveDetail
     data class EventDetail(val eventId: String) : ActiveDetail
+    data class TransactionDetail(val transactionId: String) : ActiveDetail
 }
 
 sealed interface ActiveEditor {
@@ -223,6 +246,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        NexusVisualPreferencesStore.init(applicationContext)
         incomingIntentFlow.value = intent
 
         val appContainer = (application as NexusApplication).container
@@ -447,6 +471,10 @@ private fun NexusAppRoot(
             }
         }
 
+        val openTransactionDetail: (String) -> Unit = { txId ->
+            activeDetail = ActiveDetail.TransactionDetail(txId)
+        }
+
         val openTaskEditor: (String?, String?) -> Unit = { taskId, initialEventId ->
             if (taskId == null) {
                 activeEditor = ActiveEditor.TaskEditor(null, initialEventId)
@@ -646,9 +674,10 @@ private fun NexusAppRoot(
                         }
                     }
                     NexusWidgetNavigation.TARGET_TRANSACTION -> {
-                        currentTab = MainTab.EVENTS
+                        currentTab = MainTab.FINANCE
+                        financeHubSegment = FinanceHubSegment.PERSONAL
                         if (!widgetRecordId.isNullOrBlank()) {
-                            activeEditor = ActiveEditor.TransactionEditor(widgetRecordId)
+                            openTransactionDetail(widgetRecordId)
                         }
                     }
                     NexusWidgetNavigation.TARGET_EVENT -> {
@@ -691,6 +720,42 @@ private fun NexusAppRoot(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
+                            val context = LocalContext.current
+                            val reducedMotion = remember(context) { isReducedMotionEnabled(context) }
+                            val hasRoutineAttention = remember(dailyBriefing, dashboard) {
+                                dailyBriefing.overdueBills.isNotEmpty() ||
+                                    dailyBriefing.billsDueToday.isNotEmpty() ||
+                                    dashboard.overdueTasks.isNotEmpty() ||
+                                    (!dailyBriefing.isReviewedToday &&
+                                        (dailyBriefing.todayAppointments.isNotEmpty() ||
+                                            dailyBriefing.todayTasks.isNotEmpty()))
+                            }
+                            val bellRotation = if (hasRoutineAttention && !reducedMotion) {
+                                val bellTransition = rememberInfiniteTransition(label = "RoutineBell")
+                                val angle by bellTransition.animateFloat(
+                                    initialValue = 0f,
+                                    targetValue = 0f,
+                                    animationSpec = infiniteRepeatable(
+                                        animation = keyframes {
+                                            durationMillis = 3600
+                                            0f at 0
+                                            -12f at 140
+                                            12f at 280
+                                            -9f at 420
+                                            9f at 560
+                                            -4f at 700
+                                            0f at 840
+                                            0f at 3600
+                                        },
+                                        repeatMode = RepeatMode.Restart
+                                    ),
+                                    label = "BellSwing"
+                                )
+                                angle
+                            } else {
+                                0f
+                            }
+
                             NexusGlassPill(
                                 contentPadding = PaddingValues(horizontal = 11.dp, vertical = 8.dp),
                                 onClick = { showGeminiSmartSheet = true }
@@ -702,6 +767,38 @@ private fun NexusAppRoot(
                                     style = androidx.compose.material3.MaterialTheme.typography.labelMedium,
                                     color = palette.textPrimary
                                 )
+                            }
+                            NexusGlassPill(
+                                contentPadding = PaddingValues(9.dp),
+                                onClick = { navigateToSubRoute(SubRoute.RoutineAssistant(0)) }
+                            ) {
+                                Box {
+                                    Icon(
+                                        imageVector = if (hasRoutineAttention) {
+                                            Icons.Outlined.NotificationsActive
+                                        } else {
+                                            Icons.Outlined.Notifications
+                                        },
+                                        contentDescription = "Assistente de Rotina",
+                                        tint = if (hasRoutineAttention) palette.highlight else palette.textPrimary,
+                                        modifier = Modifier
+                                            .size(18.dp)
+                                            .graphicsLayer {
+                                                rotationZ = bellRotation
+                                                transformOrigin = TransformOrigin(0.5f, 0.15f)
+                                            }
+                                    )
+                                    if (hasRoutineAttention) {
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.TopEnd)
+                                                .offset(x = 2.dp, y = (-1).dp)
+                                                .size(6.dp)
+                                                .clip(CircleShape)
+                                                .background(palette.warning)
+                                        )
+                                    }
+                                }
                             }
                             NexusGlassPill(
                                 contentPadding = PaddingValues(9.dp),
@@ -854,8 +951,8 @@ private fun NexusAppRoot(
                     onToggleTaskComplete = viewModel::toggleTaskCompletion,
                     onPostponeTaskToTomorrow = viewModel::postponeTaskToTomorrow,
                     onOpenAppointment = openAppointmentEditor,
-                    onOpenEvent = openEventEditor,
-                    onOpenTransaction = { activeEditor = ActiveEditor.TransactionEditor(it) },
+                    onOpenEvent = openEventDetail,
+                    onOpenTransaction = openTransactionDetail,
                     onSettleTransaction = viewModel::settleTransaction,
                     onPostponeTransactionToTomorrow = viewModel::postponeTransactionToTomorrow,
                     onOpenFinanceCards = openFinanceCards,
@@ -876,8 +973,8 @@ private fun NexusAppRoot(
                     onOpenProject = { activeEditor = ActiveEditor.ProjectEditor(it) },
                     onOpenGoal = { goalId -> navigateToSubRoute(SubRoute.Planning(goalId)) },
                     onOpenAppointment = openAppointmentEditor,
-                    onOpenEvent = openEventEditor,
-                    onOpenTransaction = { activeEditor = ActiveEditor.TransactionEditor(it) },
+                    onOpenEvent = openEventDetail,
+                    onOpenTransaction = openTransactionDetail,
                     onToggleSettleTransaction = viewModel::settleTransaction,
                     onOpenFinanceCards = openFinanceCards,
                     modifier = contentModifier
@@ -1006,7 +1103,7 @@ private fun NexusAppRoot(
                                     financeHubSegment = FinanceHubSegment.PERSONAL
                                     openFinanceCards()
                                 },
-                                onOpenTransaction = { activeEditor = ActiveEditor.TransactionEditor(it) },
+                                onOpenTransaction = openTransactionDetail,
                                 onQuickAdd = { activeEditor = ActiveEditor.QuickAddChooser },
                                 usdBrlQuoteState = usdBrlQuoteState,
                                 marketQuoteStates = marketQuoteStates,
@@ -1029,7 +1126,7 @@ private fun NexusAppRoot(
                                 onOpenAppointment = openAppointmentEditor,
                                 onOpenTask = openTaskDetail,
                                 onOpenEvent = openEventDetail,
-                                onOpenTransaction = { activeEditor = ActiveEditor.TransactionEditor(it) },
+                                onOpenTransaction = openTransactionDetail,
                                 onOpenCards = openFinanceCards,
                                 onOpenProject = { activeEditor = ActiveEditor.ProjectEditor(it) },
                                 onCreateAppointment = { openAppointmentEditor(null) },
@@ -1082,6 +1179,7 @@ private fun NexusAppRoot(
                                 onOpenProject = { activeEditor = ActiveEditor.ProjectEditor(it) },
                                 onCreateTask = { openTaskEditor(null, null) },
                                 onCreateProject = { activeEditor = ActiveEditor.ProjectEditor(null) },
+                                onOpenPlanning = { navigateToSubRoute(SubRoute.Planning(null)) },
                                 modifier = contentModifier
                             )
                             MainTab.FINANCE -> FinanceHubScreen(
@@ -1123,9 +1221,7 @@ private fun NexusAppRoot(
                                 onCreateTransaction = { t ->
                                     activeEditor = ActiveEditor.TransactionEditor(null, initialType = t)
                                 },
-                                onOpenTransaction = { txId ->
-                                    activeEditor = ActiveEditor.TransactionEditor(txId)
-                                },
+                                onOpenTransaction = openTransactionDetail,
                                 onToggleSettleTransaction = viewModel::settleTransaction,
                                 onCreateCard = { activeEditor = ActiveEditor.CreditCardEditor(null) },
                                 onEditCard = { card -> activeEditor = ActiveEditor.CreditCardEditor(card) },
@@ -1167,7 +1263,21 @@ private fun NexusAppRoot(
 
         if (subRoute == SubRoute.None) {
             NexusFloatingGlassDock(
-                tabs = BOTTOM_NAV_TAB_ORDER.map { FloatingDockTabItem(id = it, label = it.label) },
+                tabs = BOTTOM_NAV_TAB_ORDER.map { tab ->
+                    val (icon, selectedIcon) = when (tab) {
+                        MainTab.TASKS -> Icons.Outlined.TaskAlt to Icons.Filled.TaskAlt
+                        MainTab.AGENDA -> Icons.Outlined.CalendarMonth to Icons.Filled.CalendarMonth
+                        MainTab.HOME -> Icons.Outlined.Home to Icons.Filled.Home
+                        MainTab.FINANCE -> Icons.Outlined.AccountBalanceWallet to Icons.Filled.AccountBalanceWallet
+                        MainTab.EVENTS -> Icons.Outlined.ConfirmationNumber to Icons.Filled.ConfirmationNumber
+                    }
+                    FloatingDockTabItem(
+                        id = tab,
+                        label = tab.label,
+                        icon = icon,
+                        selectedIcon = selectedIcon
+                    )
+                },
                 selectedTab = currentTab,
                 onSelectTab = { currentTab = it },
                 onQuickAction = { activeEditor = ActiveEditor.QuickAddChooser },
@@ -1213,6 +1323,26 @@ private fun NexusAppRoot(
                     )
                 }
             }
+            is ActiveDetail.TransactionDetail -> {
+                val txItem = allTransactions.firstOrNull { it.transaction.id == detail.transactionId }
+                if (txItem == null) {
+                    activeDetail = ActiveDetail.None
+                } else {
+                    TransactionFullDetailScreen(
+                        item = txItem,
+                        onBack = { activeDetail = ActiveDetail.None },
+                        onToggleSettle = viewModel::settleTransaction,
+                        onEdit = { id ->
+                            activeDetail = ActiveDetail.None
+                            activeEditor = ActiveEditor.TransactionEditor(id)
+                        },
+                        onDelete = { id ->
+                            activeDetail = ActiveDetail.None
+                            viewModel.deleteTransaction(id)
+                        }
+                    )
+                }
+            }
         }
 
         when (val editor = activeEditor) {
@@ -1225,6 +1355,10 @@ private fun NexusAppRoot(
                 onSelectNewEvent = { openEventEditor(null) },
                 onSelectNewTransaction = {
                     activeEditor = ActiveEditor.TransactionEditor(null, initialType = TransactionType.EXPENSE)
+                },
+                onSelectNewGoal = {
+                    activeEditor = ActiveEditor.None
+                    navigateToSubRoute(SubRoute.Planning(null))
                 }
             )
             is ActiveEditor.TaskEditor -> {
@@ -1304,7 +1438,8 @@ private fun NexusAppRoot(
                         )
                     },
                     onOpenTransaction = { txId ->
-                        activeEditor = ActiveEditor.TransactionEditor(txId)
+                        activeEditor = ActiveEditor.None
+                        openTransactionDetail(txId)
                     },
                     onDelete = { taskId, deleteScope ->
                         viewModel.deleteTask(taskId, scope = deleteScope) { activeEditor = ActiveEditor.None }
@@ -1485,7 +1620,8 @@ private fun NexusAppRoot(
                         )
                     },
                     onOpenTransaction = { txId ->
-                        activeEditor = ActiveEditor.TransactionEditor(transactionId = txId)
+                        activeEditor = ActiveEditor.None
+                        openTransactionDetail(txId)
                     },
                     onError = viewModel::logUiError,
                     onDirtyStateChange = { activeEditorDirty = it }

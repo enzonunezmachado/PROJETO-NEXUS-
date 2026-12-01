@@ -24,26 +24,32 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.nexus.app.core.DateTimeUtils
 import com.nexus.app.domain.model.EventWithDetails
 import com.nexus.app.domain.model.TicketStatus
 import com.nexus.app.domain.rules.RecurrenceEngine
+import com.nexus.app.ui.theme.CoverFraming
 import com.nexus.app.ui.theme.LocalNexusPalette
+import com.nexus.app.ui.theme.NexusVisualPreferencesStore
 import java.io.File
 
 @Composable
@@ -54,9 +60,12 @@ fun EventPosterCard(
 ) {
     val palette = LocalNexusPalette.current
     val context = LocalContext.current
+    val visualPrefs by NexusVisualPreferencesStore.state.collectAsStateWithLifecycle()
     val ev = item.event
     val hasCover = !ev.coverUri.isNullOrBlank()
+    val framing = visualPrefs.coverFramings[ev.id] ?: CoverFraming()
     val isRecurring = ev.recurrenceId != null || RecurrenceEngine.parseVirtualOccurrenceId(ev.id) != null
+    val showTicketBadge = ev.ticketStatus != TicketStatus.FREE || item.estimatedTotalCostCents > 0L
 
     val dateLabel = if (ev.isAllDay) {
         "${DateTimeUtils.formatDate(ev.startAt)} · Dia inteiro"
@@ -85,176 +94,193 @@ fun EventPosterCard(
             if (raw.startsWith("/")) File(raw) else raw
         }
 
-        Box(
-            modifier = modifier
-                .fillMaxWidth()
-                .clip(shape)
-                .nexusTactileClickable(onClick = onClick)
-                .background(if (palette.isDark) Color(0xFF0A0A0C) else palette.surface, shape)
-                .border(
-                    BorderStroke(
-                        1.dp,
-                        if (palette.isDark) Color.White.copy(alpha = 0.18f) else palette.border
-                    ),
-                    shape
-                )
+        EventAmbientGlowContainer(
+            coverUri = ev.coverUri,
+            fallbackTitle = "${ev.name} ${ev.locationName} ${ev.city}",
+            isMonochromeCover = ev.coverTintMonochrome,
+            modifier = modifier.fillMaxWidth()
         ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(174.dp)
-                ) {
-                    AsyncImage(
-                        model = ImageRequest.Builder(context)
-                            .data(modelData)
-                            .crossfade(true)
-                            .build(),
-                        contentDescription = ev.name,
-                        contentScale = ContentScale.Crop,
-                        colorFilter = monochromeFilter,
-                        modifier = Modifier.fillMaxSize()
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(shape)
+                    .nexusTactileClickable(onClick = onClick)
+                    .background(if (palette.isDark) Color(0xFF0A0A0C) else palette.surface, shape)
+                    .border(
+                        BorderStroke(
+                            1.dp,
+                            if (palette.isDark) Color.White.copy(alpha = 0.20f) else palette.border
+                        ),
+                        shape
                     )
-
-                    // Gradiente de cima para baixo preservando legibilidade em qualquer foto
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
                     Box(
                         modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                Brush.verticalGradient(
-                                    0.0f to Color.Black.copy(alpha = 0.16f),
-                                    0.52f to Color(0xFF0A0A0C).copy(alpha = 0.65f),
-                                    1.0f to if (palette.isDark) Color(0xFF0A0A0C) else palette.surface
-                                )
-                            )
-                    )
-
-                    Row(
-                        modifier = Modifier
                             .fillMaxWidth()
-                            .padding(14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                            .height(188.dp)
+                            .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
                     ) {
-                        NexusGlassPill(
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)
+                        AsyncImage(
+                            model = ImageRequest.Builder(context)
+                                .data(modelData)
+                                .crossfade(true)
+                                .build(),
+                            contentDescription = ev.name,
+                            contentScale = ContentScale.Crop,
+                            alignment = BiasAlignment(0f, framing.focusY),
+                            colorFilter = monochromeFilter,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    scaleX = framing.scale
+                                    scaleY = framing.scale
+                                }
+                        )
+
+                        // Gradientes suaves nas bordas e base para integrar imagem, texto e fundo escuro
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Brush.verticalGradient(
+                                        0.0f to Color.Black.copy(alpha = 0.24f),
+                                        0.38f to Color.Transparent,
+                                        0.68f to Color(0xFF0A0A0C).copy(alpha = 0.72f),
+                                        1.0f to if (palette.isDark) Color(0xFF0A0A0C) else palette.surface
+                                    )
+                                )
+                        )
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            NexusGlassPill(
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)
+                            ) {
+                                Text(
+                                    text = dateLabel,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontFeatureSettings = "tnum"
+                                    ),
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+
+                            if (showTicketBadge) {
+                                NexusGlassPill(
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)
+                                ) {
+                                    Text(
+                                        text = ev.ticketStatus.label,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                        color = if (ev.ticketStatus == TicketStatus.FREE) Color.White else ticketAccent,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+
+                        Column(
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp)
                         ) {
                             Text(
-                                text = dateLabel,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontFeatureSettings = "tnum"
-                                ),
-                                color = Color.White,
-                                maxLines = 1,
+                                text = ev.name,
+                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                color = if (palette.isDark) Color.White else palette.textPrimary,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
-                        }
-
-                        NexusGlassPill(
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)
-                        ) {
-                            Text(
-                                text = ev.ticketStatus.label,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                color = if (ev.ticketStatus == TicketStatus.FREE) Color.White else ticketAccent,
-                                maxLines = 1
-                            )
-                        }
-                    }
-
-                    Column(
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp)
-                    ) {
-                        Text(
-                            text = ev.name,
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                            color = if (palette.isDark) Color.White else palette.textPrimary,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        if (placeText.isNotBlank()) {
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = Icons.Outlined.LocationOn,
-                                    contentDescription = null,
-                                    tint = if (palette.isDark) Color.White.copy(alpha = 0.72f) else palette.textSecondary,
-                                    modifier = Modifier.size(13.dp)
-                                )
-                                Spacer(modifier = Modifier.width(3.dp))
-                                Text(
-                                    text = placeText,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = if (palette.isDark) Color.White.copy(alpha = 0.72f) else palette.textSecondary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                            if (placeText.isNotBlank()) {
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.LocationOn,
+                                        contentDescription = null,
+                                        tint = if (palette.isDark) Color.White.copy(alpha = 0.76f) else palette.textSecondary,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(3.dp))
+                                    Text(
+                                        text = placeText,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (palette.isDark) Color.White.copy(alpha = 0.76f) else palette.textSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
                     }
-                }
 
-                // Metadados inferiores compactos (custo, categoria, tarefas vinculadas)
-                val hasFooterMeta = item.category != null || item.estimatedTotalCostCents > 0L || item.linkedTasks.isNotEmpty() || isRecurring
-                if (hasFooterMeta) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 11.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                    // Metadados inferiores compactos (custo, categoria, tarefas vinculadas)
+                    val hasFooterMeta = item.category != null || item.estimatedTotalCostCents > 0L || item.linkedTasks.isNotEmpty() || isRecurring
+                    if (hasFooterMeta) {
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 11.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            item.category?.let { cat ->
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                item.category?.let { cat ->
+                                    Text(
+                                        text = cat.name,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = palette.textSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                if (isRecurring) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Repeat,
+                                        contentDescription = "Recorrente",
+                                        tint = palette.textSecondary,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                                if (item.linkedTasks.isNotEmpty()) {
+                                    val done = item.linkedTasks.count { it.task.status.isTerminal }
+                                    Text(
+                                        text = "$done/${item.linkedTasks.size} tarefas",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                        color = palette.textSecondary
+                                    )
+                                }
+                                if (item.checklistTotalCount > 0) {
+                                    Text(
+                                        text = "${item.checklistDoneCount}/${item.checklistTotalCount} itens",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                        color = palette.textSecondary
+                                    )
+                                }
+                            }
+                            if (item.estimatedTotalCostCents > 0L) {
                                 Text(
-                                    text = cat.name,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = palette.textSecondary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    text = DateTimeUtils.formatBrl(item.estimatedTotalCostCents),
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontFeatureSettings = "tnum"
+                                    ),
+                                    color = palette.highlight
                                 )
                             }
-                            if (isRecurring) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Repeat,
-                                    contentDescription = "Recorrente",
-                                    tint = palette.textSecondary,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                            }
-                            if (item.linkedTasks.isNotEmpty()) {
-                                val done = item.linkedTasks.count { it.task.status.isTerminal }
-                                Text(
-                                    text = "$done/${item.linkedTasks.size} tarefas",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                                    color = palette.textSecondary
-                                )
-                            }
-                            if (item.checklistTotalCount > 0) {
-                                Text(
-                                    text = "${item.checklistDoneCount}/${item.checklistTotalCount} itens",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                                    color = palette.textSecondary
-                                )
-                            }
-                        }
-                        if (item.estimatedTotalCostCents > 0L) {
-                            Text(
-                                text = DateTimeUtils.formatBrl(item.estimatedTotalCostCents),
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontFeatureSettings = "tnum"
-                                ),
-                                color = palette.highlight
-                            )
                         }
                     }
                 }
