@@ -256,12 +256,13 @@ fun TransactionFullDetailScreen(
                         )
                     }
 
+                    val installmentsTotalCount = tx.installmentsTotal ?: 0
                     val hasLinks = item.creditCard != null ||
                         item.project != null ||
                         item.event != null ||
                         item.task != null ||
                         tx.settledAt != null ||
-                        tx.totalInstallments > 1
+                        installmentsTotalCount > 1
 
                     if (hasLinks) {
                         NexusGlassSurface(
@@ -286,8 +287,8 @@ fun TransactionFullDetailScreen(
                                         Text(
                                             text = buildString {
                                                 append("Cartão: ${card.name}")
-                                                if (tx.totalInstallments > 1) {
-                                                    append(" (${tx.installmentNumber ?: 1}/${tx.totalInstallments})")
+                                                if (installmentsTotalCount > 1) {
+                                                    append(" (${tx.installmentNumber ?: 1}/$installmentsTotalCount)")
                                                 }
                                             },
                                             style = MaterialTheme.typography.bodyMedium,

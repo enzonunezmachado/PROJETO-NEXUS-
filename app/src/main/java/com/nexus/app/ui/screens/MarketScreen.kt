@@ -56,7 +56,6 @@ import com.nexus.app.domain.model.MarketHistoryCalculations
 import com.nexus.app.domain.model.MarketHistoryRange
 import com.nexus.app.domain.model.MarketHistoryUiState
 import com.nexus.app.domain.model.MarketPriceAlert
-import com.nexus.app.domain.model.MarketQuoteTrend
 import com.nexus.app.domain.model.MarketQuoteUiState
 import com.nexus.app.ui.components.MarketChangeBadge
 import com.nexus.app.ui.components.MarketFavoriteStarButton

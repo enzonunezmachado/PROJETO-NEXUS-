@@ -344,9 +344,7 @@ fun HomeScreen(
                             } else {
                                 emptyList()
                             }
-                            val shownOverdueIds = remember(limitedOverdue) {
-                                limitedOverdue.map { it.task.id }.toSet()
-                            }
+                            val shownOverdueIds = limitedOverdue.map { it.task.id }.toSet()
 
                             if (limitedOverdue.isNotEmpty()) {
                                 item(key = "blk_tasks_overdue_hdr") {
@@ -372,9 +370,7 @@ fun HomeScreen(
                             }
 
                             if (block.showSecondaryDetail) {
-                                val dedupedPriorityToday = remember(snapshot.priorityTasksToday, shownOverdueIds) {
-                                    dedupeByIdExcluding(snapshot.priorityTasksToday, shownOverdueIds) { it.task.id }
-                                }
+                                val dedupedPriorityToday = dedupeByIdExcluding(snapshot.priorityTasksToday, shownOverdueIds) { it.task.id }
                                 val limitedPrio = dedupedPriorityToday.take(minOf(block.maxItems, 4))
                                 if (limitedPrio.isNotEmpty() || limitedOverdue.isEmpty()) {
                                     item(key = "blk_tasks_prio_hdr") {
