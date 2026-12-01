@@ -364,10 +364,10 @@ class FactoryResetUnitTests {
         assertEquals(1, maxConcurrent.get())
     }
 
-    // 9. Database version and table count parity remain synchronized (28 tables at v8 / backup v9)
+    // 9. Database version and table count parity remain synchronized (28 tables at v9 / backup v9)
     @Test
-    fun `NexusDatabase version 8 exposes 28 tables matching FactoryReset table model`() {
-        assertEquals(8, NexusDatabase.DATABASE_VERSION)
+    fun `NexusDatabase version 9 exposes 28 tables matching FactoryReset table model`() {
+        assertEquals(9, NexusDatabase.DATABASE_VERSION)
         val summary = FactoryResetSummary(
             deletedRowsTotal = 120,
             cancelledRemindersCount = 4,
