@@ -1,17 +1,22 @@
 package com.nexus.app.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -19,6 +24,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarToday
@@ -45,6 +51,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nexus.app.core.DateTimeUtils
 import com.nexus.app.domain.model.AgendaItem
+import com.nexus.app.domain.model.AssetCategory
 import com.nexus.app.domain.model.CategorySpendPoint
 import com.nexus.app.domain.model.DailyBriefingSnapshot
 import com.nexus.app.domain.model.DailyQuoteSelection
@@ -59,6 +68,9 @@ import com.nexus.app.domain.model.DashboardBlockConfig
 import com.nexus.app.domain.model.DashboardBlockType
 import com.nexus.app.domain.model.DashboardSnapshot
 import com.nexus.app.domain.model.FinancialStatus
+import com.nexus.app.domain.model.MarketAssetCatalog
+import com.nexus.app.domain.model.MarketQuoteCalculations
+import com.nexus.app.domain.model.MarketQuoteUiState
 import com.nexus.app.domain.model.MonthlyCashflowPoint
 import com.nexus.app.domain.model.NexusDateFormat
 import com.nexus.app.domain.model.StatementStatus
@@ -67,8 +79,11 @@ import com.nexus.app.ui.components.AlertBannerCard
 import com.nexus.app.ui.components.AlertSeverity
 import com.nexus.app.ui.components.NexusCard
 import com.nexus.app.ui.components.NexusEmptyState
+import com.nexus.app.ui.components.NexusGlassPill
+import com.nexus.app.ui.components.NexusHalftoneSphere
 import com.nexus.app.ui.components.SectionHeader
 import com.nexus.app.ui.components.TaskRowCard
+import com.nexus.app.ui.components.nexusTactileClickable
 import com.nexus.app.ui.components.charts.BarGroupChart
 import com.nexus.app.ui.components.charts.BarGroupEntry
 import com.nexus.app.ui.components.charts.DonutChart
@@ -97,6 +112,9 @@ fun HomeScreen(
     onOpenFinanceCards: () -> Unit,
     onOpenTransaction: (String) -> Unit,
     onQuickAdd: () -> Unit,
+    usdBrlQuoteState: MarketQuoteUiState = MarketQuoteUiState(),
+    marketQuoteStates: Map<String, MarketQuoteUiState> = emptyMap(),
+    onOpenMarket: () -> Unit = onOpenFinance,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalNexusPalette.current
@@ -112,9 +130,21 @@ fun HomeScreen(
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val isWide = maxWidth >= 720.dp
 
+        // Malha radial Halftone Orbit respirando sutilmente atrás dos cards Glass da Home
+        NexusHalftoneSphere(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .offset(x = 46.dp, y = (-16).dp)
+                .size(260.dp),
+            spacingDp = 11.dp,
+            maxDotRadiusDp = 4.dp,
+            minDotRadiusDp = 0.65.dp,
+            animateBreathing = true
+        )
+
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 112.dp),
             verticalArrangement = Arrangement.spacedBy(verticalGap)
         ) {
             if (enabledBlocks.isEmpty()) {
@@ -145,6 +175,14 @@ fun HomeScreen(
                                     showQuoteAuthor = quoteBlockConfig?.showPrimaryDetail ?: true,
                                     onOpenQuoteLibrary = onOpenQuoteLibrary,
                                     onCustomize = onOpenCustomizeDashboard
+                                )
+                            }
+                            item(key = "blk_market_pulse_strip") {
+                                HomeMarketPulseStrip(
+                                    usdBrlQuoteState = usdBrlQuoteState,
+                                    ibovQuoteState = marketQuoteStates[MarketAssetCatalog.IBOV_CODE],
+                                    btcQuoteState = marketQuoteStates[MarketAssetCatalog.BTC_BRL_CODE],
+                                    onClick = onOpenMarket
                                 )
                             }
                         }
@@ -684,17 +722,129 @@ private fun InlineHeaderQuoteText(
             append(" — ${quote.author}")
         }
     }
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodySmall.copy(fontStyle = FontStyle.Italic),
-        color = palette.textSecondary,
-        maxLines = 3,
-        overflow = TextOverflow.Ellipsis,
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = 2.dp)
-    )
+            .height(IntrinsicSize.Min)
+            .clip(RoundedCornerShape(8.dp))
+            .nexusTactileClickable(onClick = onClick)
+            .padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .width(2.dp)
+                .fillMaxHeight()
+                .clip(CircleShape)
+                .background(palette.highlight.copy(alpha = 0.35f))
+        )
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodySmall.copy(fontStyle = FontStyle.Italic),
+            color = palette.textSecondary,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+@Composable
+private fun HomeMarketPulseStrip(
+    usdBrlQuoteState: MarketQuoteUiState,
+    ibovQuoteState: MarketQuoteUiState?,
+    btcQuoteState: MarketQuoteUiState?,
+    onClick: () -> Unit
+) {
+    val palette = LocalNexusPalette.current
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .nexusTactileClickable(onClick = onClick)
+            .background(
+                Brush.horizontalGradient(
+                    listOf(
+                        if (palette.isDark) Color.White.copy(alpha = 0.085f) else palette.surface,
+                        if (palette.isDark) Color(0xFF121215).copy(alpha = 0.72f) else palette.surfaceElevated
+                    )
+                ),
+                shape
+            )
+            .border(
+                BorderStroke(
+                    1.dp,
+                    if (palette.isDark) Color.White.copy(alpha = 0.16f) else palette.border
+                ),
+                shape
+            )
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        MarketPulseCell(
+            label = "USD",
+            value = usdBrlQuoteState.quote?.let { MarketQuoteCalculations.formatBrlRate(it.price) } ?: "R$ --",
+            delta = usdBrlQuoteState.quote?.changePercent
+        )
+        Text("·", color = palette.textSecondary.copy(alpha = 0.45f), style = MaterialTheme.typography.labelSmall)
+        MarketPulseCell(
+            label = "IBOV",
+            value = ibovQuoteState?.quote?.let {
+                MarketQuoteCalculations.formatPrice(it.price, AssetCategory.INDEX)
+            } ?: "-- pts",
+            delta = ibovQuoteState?.quote?.changePercent
+        )
+        Text("·", color = palette.textSecondary.copy(alpha = 0.45f), style = MaterialTheme.typography.labelSmall)
+        MarketPulseCell(
+            label = "BTC",
+            value = btcQuoteState?.quote?.let {
+                MarketQuoteCalculations.formatPrice(it.price, AssetCategory.CRYPTO, "BRL")
+            } ?: "R$ --",
+            delta = btcQuoteState?.quote?.changePercent
+        )
+    }
+}
+
+@Composable
+private fun MarketPulseCell(
+    label: String,
+    value: String,
+    delta: Double?
+) {
+    val palette = LocalNexusPalette.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = palette.textSecondary
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontWeight = FontWeight.SemiBold,
+                fontFeatureSettings = "tnum"
+            ),
+            color = palette.textPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        if (delta != null && delta.isFinite()) {
+            Text(
+                text = MarketQuoteCalculations.formatSignedPercent(delta),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    fontFeatureSettings = "tnum"
+                ),
+                color = if (delta >= 0.0) palette.positive else palette.danger
+            )
+        }
+    }
 }
 
 @Composable

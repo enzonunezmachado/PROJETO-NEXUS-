@@ -12,12 +12,17 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
@@ -53,6 +58,8 @@ import androidx.compose.runtime.setValue
 import com.nexus.app.ui.components.ConfirmDiscardChangesDialog
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -78,6 +85,10 @@ import com.nexus.app.notifications.NexusNotificationScheduler
 import com.nexus.app.ui.FinanceTabMode
 import com.nexus.app.ui.NexusViewModel
 import com.nexus.app.ui.TasksTabMode
+import com.nexus.app.ui.components.FloatingDockTabItem
+import com.nexus.app.ui.components.NexusFloatingGlassDock
+import com.nexus.app.ui.components.NexusGeminiSparkleIcon
+import com.nexus.app.ui.components.NexusGlassPill
 import com.nexus.app.ui.components.NexusWordmark
 import com.nexus.app.ui.screens.AgendaScreen
 import com.nexus.app.ui.screens.AppointmentEditorSheet
@@ -90,7 +101,10 @@ import com.nexus.app.ui.screens.DiagnosticsScreen
 import com.nexus.app.ui.screens.EventDetailSheet
 import com.nexus.app.ui.screens.EventEditorSheet
 import com.nexus.app.ui.screens.EventsScreen
+import com.nexus.app.ui.screens.GeminiSmartInputSheet
 import com.nexus.app.ui.screens.TaskDetailSheet
+import com.nexus.app.ui.screens.finance.FinanceHubScreen
+import com.nexus.app.ui.screens.finance.FinanceHubSegment
 import com.nexus.app.ui.screens.FinanceScreen
 import com.nexus.app.ui.screens.FinancialGoalEditorDialog
 import com.nexus.app.ui.screens.GlobalSearchScreen
@@ -133,6 +147,7 @@ private val BOTTOM_NAV_TAB_ORDER = listOf(
     MainTab.TASKS,
     MainTab.AGENDA,
     MainTab.HOME,
+    MainTab.FINANCE,
     MainTab.EVENTS
 )
 
@@ -147,6 +162,7 @@ sealed interface SubRoute {
     data object Diagnostics : SubRoute
     data class RoutineAssistant(val initialTabIndex: Int = 0) : SubRoute
     data class Planning(val initialGoalId: String? = null) : SubRoute
+    data class MarketAssetDetail(val assetCode: String) : SubRoute
     data object DashboardCustomization : SubRoute
     data object QuoteLibrary : SubRoute
 }
@@ -156,6 +172,7 @@ private fun SubRoute.toBackSubRouteKind(): BackSubRouteKind = when (this) {
     SubRoute.MoreMenu,
     SubRoute.GlobalSearch,
     SubRoute.DashboardCustomization,
+    is SubRoute.MarketAssetDetail,
     is SubRoute.RoutineAssistant -> BackSubRouteKind.TOP_LEVEL_SUBROUTE
     is SubRoute.Planning,
     SubRoute.QuoteLibrary,
@@ -301,6 +318,8 @@ private fun NexusAppRoot(
         val scope = rememberCoroutineScope()
 
         var currentTab by rememberSaveable { mutableStateOf(MainTab.HOME) }
+        var financeHubSegment by rememberSaveable { mutableStateOf(FinanceHubSegment.PERSONAL) }
+        var showGeminiSmartSheet by remember { mutableStateOf(false) }
         var subRoute by remember { mutableStateOf<SubRoute>(SubRoute.None) }
         val subRouteStack = remember { mutableStateListOf<SubRoute>() }
         var activeDetail by remember { mutableStateOf<ActiveDetail>(ActiveDetail.None) }
@@ -385,6 +404,10 @@ private fun NexusAppRoot(
                 BackAction.RETURN_TO_HOME_TAB -> currentTab = MainTab.HOME
                 BackAction.ALLOW_SYSTEM_EXIT -> Unit
             }
+        }
+
+        LaunchedEffect(Unit) {
+            viewModel.refreshAllMarketQuotes(manual = false)
         }
 
         LaunchedEffect(Unit) {
@@ -535,10 +558,20 @@ private fun NexusAppRoot(
             val widgetRecordId = extrasIntent.getStringExtra(NexusWidgetNavigation.EXTRA_WIDGET_RECORD_ID) ?: widgetRecordFromUri
             val widgetDateIso = extrasIntent.getStringExtra(NexusWidgetNavigation.EXTRA_WIDGET_DATE_ISO) ?: widgetDateFromUri
 
-            if (openInbox) {
+            if (!marketAssetCode.isNullOrBlank()) {
+                navigateToSubRoute(SubRoute.None)
+                navigateToSubRoute(SubRoute.MarketAssetDetail(marketAssetCode))
+                onIntentConsumed()
+            } else if (openInbox) {
                 navigateToSubRoute(SubRoute.None)
                 navigateToSubRoute(SubRoute.MoreMenu)
                 navigateToSubRoute(SubRoute.InboxBridge)
+                onIntentConsumed()
+            } else if (!marketAssetCode.isNullOrBlank()) {
+                navigateToSubRoute(SubRoute.None)
+                currentTab = MainTab.FINANCE
+                financeHubSegment = FinanceHubSegment.MARKET
+                navigateToSubRoute(SubRoute.MarketAssetDetail(marketAssetCode))
                 onIntentConsumed()
             } else if (openRoutine || sourceType == ReminderSourceType.ROUTINE_MORNING || sourceType == ReminderSourceType.ROUTINE_NIGHT) {
                 val tabIdx = if (sourceType == ReminderSourceType.ROUTINE_NIGHT) 1 else 0
@@ -588,7 +621,11 @@ private fun NexusAppRoot(
                         activeEditor = ActiveEditor.None
                     }
                     NexusWidgetNavigation.TARGET_FINANCE,
-                    NexusWidgetNavigation.TARGET_FINANCE_CARDS,
+                    NexusWidgetNavigation.TARGET_FINANCE_CARDS -> {
+                        financeHubSegment = FinanceHubSegment.PERSONAL
+                        currentTab = MainTab.FINANCE
+                        activeEditor = ActiveEditor.None
+                    }
                     NexusWidgetNavigation.TARGET_EVENTS -> {
                         currentTab = MainTab.EVENTS
                         activeEditor = ActiveEditor.None
@@ -622,90 +659,69 @@ private fun NexusAppRoot(
             }
         }
 
+        Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = palette.background,
-            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+            snackbarHost = {
+                SnackbarHost(
+                    hostState = snackbarHostState,
+                    modifier = Modifier.padding(bottom = if (subRoute == SubRoute.None) 84.dp else 0.dp)
+                )
+            },
             topBar = {
                 if (subRoute == SubRoute.None) {
-                    Surface(
-                        color = palette.surface,
-                        contentColor = palette.textPrimary
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .statusBarsPadding()
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.fillMaxWidth().statusBarsPadding()) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 6.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                        NexusWordmark(
+                            height = 17.dp,
+                            color = palette.highlight,
+                            modifier = Modifier.padding(vertical = 2.dp)
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            NexusGlassPill(
+                                contentPadding = PaddingValues(horizontal = 11.dp, vertical = 8.dp),
+                                onClick = { showGeminiSmartSheet = true }
                             ) {
-                                NexusWordmark(
-                                    height = 17.dp,
-                                    color = palette.highlight,
-                                    modifier = Modifier.padding(vertical = 2.dp)
+                                NexusGeminiSparkleIcon(size = 14.dp, tint = palette.highlight)
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text(
+                                    text = "IA",
+                                    style = androidx.compose.material3.MaterialTheme.typography.labelMedium,
+                                    color = palette.textPrimary
                                 )
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    IconButton(onClick = { navigateToSubRoute(SubRoute.GlobalSearch) }) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.Search,
-                                            contentDescription = "Pesquisa global",
-                                            tint = palette.textPrimary
-                                        )
-                                    }
-                                    IconButton(onClick = { navigateToSubRoute(SubRoute.MoreMenu) }) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.MoreHoriz,
-                                            contentDescription = "Mais opções",
-                                            tint = palette.textPrimary
-                                        )
-                                    }
-                                }
                             }
-                            HorizontalDivider(color = palette.border)
-                        }
-                    }
-                }
-            },
-            floatingActionButton = {
-                if (subRoute == SubRoute.None) {
-                    FloatingActionButton(
-                        onClick = { activeEditor = ActiveEditor.QuickAddChooser },
-                        containerColor = palette.highlight,
-                        contentColor = palette.background,
-                        shape = RoundedCornerShape(16.dp)
-                    ) {
-                        Icon(Icons.Outlined.Add, contentDescription = "Cadastro rápido")
-                    }
-                }
-            },
-            bottomBar = {
-                if (subRoute == SubRoute.None) {
-                    NavigationBar(
-                        containerColor = palette.surface,
-                        contentColor = palette.textPrimary
-                    ) {
-                        BOTTOM_NAV_TAB_ORDER.forEach { tab ->
-                            val icon = when (tab) {
-                                MainTab.HOME -> Icons.Outlined.Home
-                                MainTab.AGENDA -> Icons.Outlined.CalendarMonth
-                                MainTab.TASKS -> Icons.Outlined.TaskAlt
-                                MainTab.FINANCE -> Icons.Outlined.AccountBalanceWallet
-                                MainTab.EVENTS -> Icons.Outlined.ConfirmationNumber
-                            }
-                            NavigationBarItem(
-                                selected = currentTab == tab,
-                                onClick = { currentTab = tab },
-                                icon = { Icon(icon, contentDescription = tab.label) },
-                                label = { Text(tab.label, maxLines = 1) },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = palette.highlight,
-                                    selectedTextColor = palette.highlight,
-                                    unselectedIconColor = palette.textSecondary,
-                                    unselectedTextColor = palette.textSecondary,
-                                    indicatorColor = palette.surfaceElevated
+                            NexusGlassPill(
+                                contentPadding = PaddingValues(9.dp),
+                                onClick = { navigateToSubRoute(SubRoute.GlobalSearch) }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Search,
+                                    contentDescription = "Pesquisa global",
+                                    tint = palette.textPrimary,
+                                    modifier = Modifier.size(18.dp)
                                 )
-                            )
+                            }
+                            NexusGlassPill(
+                                contentPadding = PaddingValues(9.dp),
+                                onClick = { navigateToSubRoute(SubRoute.MoreMenu) }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.MoreHoriz,
+                                    contentDescription = "Mais opções",
+                                    tint = palette.textPrimary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -928,6 +944,27 @@ private fun NexusAppRoot(
                     onCopied = { viewModel.emitMessage("Relatório copiado para a área de transferência") },
                     modifier = contentModifier
                 )
+                is SubRoute.MarketAssetDetail -> {
+                    val assetHistories = marketHistoryStates[activeRoute.assetCode].orEmpty()
+                    MarketAssetDetailScreen(
+                        assetCode = activeRoute.assetCode,
+                        quoteStates = marketQuoteStates,
+                        historyStates = assetHistories,
+                        isFavorite = activeRoute.assetCode in marketFavoriteCodes,
+                        alerts = marketAlerts.filter { it.assetCode == activeRoute.assetCode },
+                        onRefreshAsset = { code -> viewModel.refreshMarketAsset(code, manual = true) },
+                        onLoadHistory = { code, range, manual ->
+                            viewModel.loadMarketHistory(code, range, manual)
+                        },
+                        onToggleFavorite = viewModel::toggleMarketFavorite,
+                        onCreateAlert = viewModel::createMarketAlert,
+                        onUpdateAlert = viewModel::updateMarketAlert,
+                        onToggleAlertActive = viewModel::toggleMarketAlertActive,
+                        onDeleteAlert = viewModel::deleteMarketAlert,
+                        onBack = popSubRoute,
+                        modifier = contentModifier
+                    )
+                }
                 SubRoute.None -> {
                     AnimatedContent(
                         targetState = currentTab,
@@ -958,10 +995,22 @@ private fun NexusAppRoot(
                                 },
                                 onOpenAppointment = openAppointmentEditor,
                                 onOpenEvent = openEventDetail,
-                                onOpenFinance = { currentTab = MainTab.EVENTS },
-                                onOpenFinanceCards = { currentTab = MainTab.EVENTS },
+                                onOpenFinance = {
+                                    financeHubSegment = FinanceHubSegment.PERSONAL
+                                    currentTab = MainTab.FINANCE
+                                },
+                                onOpenFinanceCards = {
+                                    financeHubSegment = FinanceHubSegment.PERSONAL
+                                    openFinanceCards()
+                                },
                                 onOpenTransaction = { activeEditor = ActiveEditor.TransactionEditor(it) },
                                 onQuickAdd = { activeEditor = ActiveEditor.QuickAddChooser },
+                                usdBrlQuoteState = usdBrlQuoteState,
+                                marketQuoteStates = marketQuoteStates,
+                                onOpenMarket = {
+                                    financeHubSegment = FinanceHubSegment.MARKET
+                                    currentTab = MainTab.FINANCE
+                                },
                                 modifier = contentModifier
                             )
                             MainTab.AGENDA -> AgendaScreen(
@@ -1016,7 +1065,74 @@ private fun NexusAppRoot(
                                 onCreateProject = { activeEditor = ActiveEditor.ProjectEditor(null) },
                                 modifier = contentModifier
                             )
-                            MainTab.FINANCE,
+                            MainTab.FINANCE -> FinanceHubScreen(
+                                selectedSegment = financeHubSegment,
+                                onSegmentChange = { financeHubSegment = it },
+                                dashboardData = financeDashboardData,
+                                usdBrlQuoteState = usdBrlQuoteState,
+                                marketQuoteStates = marketQuoteStates,
+                                marketFavoriteCodes = marketFavoriteCodes,
+                                marketAlerts = marketAlerts,
+                                onRefreshUsdBrl = { viewModel.refreshUsdBrlQuote(manual = true) },
+                                onRefreshMarketAsset = { code -> viewModel.refreshMarketAsset(code, manual = true) },
+                                onRefreshAllMarketQuotes = { viewModel.refreshAllMarketQuotes(manual = true) },
+                                onAutoRefreshMarketQuotes = { viewModel.refreshAllMarketQuotes(manual = false) },
+                                onToggleMarketFavorite = viewModel::toggleMarketFavorite,
+                                onCreateMarketAlert = viewModel::createMarketAlert,
+                                onUpdateMarketAlert = viewModel::updateMarketAlert,
+                                onToggleMarketAlertActive = viewModel::toggleMarketAlertActive,
+                                onDeleteMarketAlert = viewModel::deleteMarketAlert,
+                                onOpenMarketAsset = { code -> navigateToSubRoute(SubRoute.MarketAssetDetail(code)) },
+                                allTransactions = allTransactions,
+                                transactions = filteredTransactions,
+                                categories = categories,
+                                filter = financeFilter,
+                                cardsWithStatements = cardsWithStatements,
+                                installmentPurchases = installmentPurchases,
+                                recurringRules = recurringRules,
+                                financialGoals = financialGoals,
+                                loans = loans,
+                                auditHistory = auditHistory,
+                                onTabChange = viewModel::setFinanceTabMode,
+                                onMonthChange = viewModel::setFinanceSelectedMonth,
+                                onTypeFilterChange = viewModel::setFinanceTypeFilter,
+                                onStatusFilterChange = viewModel::setFinanceStatusFilter,
+                                onCategoryFilterChange = viewModel::setFinanceCategoryFilter,
+                                onPaymentMethodFilterChange = viewModel::setFinancePaymentMethodFilter,
+                                onClearFilters = viewModel::clearFinanceFilters,
+                                onEditDeclaredBalance = { activeEditor = ActiveEditor.DeclaredBalance },
+                                onCreateTransaction = { t ->
+                                    activeEditor = ActiveEditor.TransactionEditor(null, initialType = t)
+                                },
+                                onOpenTransaction = { txId ->
+                                    activeEditor = ActiveEditor.TransactionEditor(txId)
+                                },
+                                onToggleSettleTransaction = viewModel::settleTransaction,
+                                onCreateCard = { activeEditor = ActiveEditor.CreditCardEditor(null) },
+                                onEditCard = { card -> activeEditor = ActiveEditor.CreditCardEditor(card) },
+                                onCloseStatement = viewModel::closeCreditCardStatement,
+                                onPayStatement = viewModel::payCreditCardStatement,
+                                onCreateInstallment = { activeEditor = ActiveEditor.InstallmentEditor },
+                                onSettleRemainingInstallments = viewModel::settleAllRemainingInstallments,
+                                onDeleteInstallmentPurchase = viewModel::deleteInstallmentPurchase,
+                                onCreateRecurring = { activeEditor = ActiveEditor.RecurringEditor },
+                                onToggleRecurringActive = viewModel::toggleRecurringRuleActive,
+                                onDeleteRecurringRule = viewModel::deleteRecurringRule,
+                                onCreateBudget = { activeEditor = ActiveEditor.BudgetEditor },
+                                onDeleteBudget = viewModel::deleteBudget,
+                                onCreateGoal = { activeEditor = ActiveEditor.FinancialGoalEditor(null) },
+                                onEditGoal = { goal -> activeEditor = ActiveEditor.FinancialGoalEditor(goal) },
+                                onUpdateGoalAmount = viewModel::updateFinancialGoalAmount,
+                                onDeleteGoal = viewModel::deleteFinancialGoal,
+                                onCreateLoan = { activeEditor = ActiveEditor.LoanEditor(null) },
+                                onEditLoan = { loan -> activeEditor = ActiveEditor.LoanEditor(loan) },
+                                onPayLoanInstallment = { loan -> activeEditor = ActiveEditor.LoanPayment(loan) },
+                                onDeleteLoan = viewModel::deleteLoan,
+                                onGenerateCsv = viewModel::generateFinancialCsv,
+                                onCsvExported = viewModel::notifyCsvExported,
+                                onLogError = viewModel::logUiError,
+                                modifier = contentModifier
+                            )
                             MainTab.EVENTS -> EventsScreen(
                                 events = allEvents,
                                 virtualRecurringEvents = virtualRecurringEvents,
@@ -1028,6 +1144,17 @@ private fun NexusAppRoot(
                     }
                 }
             }
+        }
+
+        if (subRoute == SubRoute.None) {
+            NexusFloatingGlassDock(
+                tabs = BOTTOM_NAV_TAB_ORDER.map { FloatingDockTabItem(id = it, label = it.label) },
+                selectedTab = currentTab,
+                onSelectTab = { currentTab = it },
+                onQuickAction = { activeEditor = ActiveEditor.QuickAddChooser },
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
+        }
         }
 
         when (val detail = activeDetail) {
@@ -1551,6 +1678,16 @@ private fun NexusAppRoot(
                     activeEditor = ActiveEditor.None
                 },
                 onContinueEditing = { showEditorDiscardDialog = false }
+            )
+        }
+
+        if (showGeminiSmartSheet) {
+            GeminiSmartInputSheet(
+                onDismiss = { showGeminiSmartSheet = false },
+                onCreateTaskManual = { openTaskEditor(null, null) },
+                onCreateAppointmentManual = { openAppointmentEditor(null) },
+                onCreateEventManual = { openEventEditor(null) },
+                onNotifyPlannedFeature = { msg -> viewModel.emitMessage(msg) }
             )
         }
     }

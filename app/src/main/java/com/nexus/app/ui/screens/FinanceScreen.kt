@@ -180,6 +180,7 @@ fun FinanceScreen(
     onGenerateCsv: suspend () -> Result<String>,
     onCsvExported: () -> Unit,
     onLogError: (String, Throwable) -> Unit,
+    showHeader: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalNexusPalette.current
@@ -213,27 +214,29 @@ fun FinanceScreen(
     }
 
     Column(modifier = modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "Financeiro",
-                style = MaterialTheme.typography.headlineMedium,
-                color = palette.textPrimary
-            )
-            OutlinedButton(
-                onClick = { onCreateTransaction(TransactionType.EXPENSE) },
-                shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.dp, palette.border),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+        if (showHeader) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(4.dp))
-                Text("Lançamento", color = palette.textPrimary, style = MaterialTheme.typography.labelLarge)
+                Text(
+                    text = "Financeiro",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = palette.textPrimary
+                )
+                OutlinedButton(
+                    onClick = { onCreateTransaction(TransactionType.EXPENSE) },
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, palette.border),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Lançamento", color = palette.textPrimary, style = MaterialTheme.typography.labelLarge)
+                }
             }
         }
 

@@ -1,0 +1,497 @@
+package com.nexus.app.ui.components
+
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.nexus.app.ui.theme.LocalNexusPalette
+import kotlin.math.PI
+import kotlin.math.pow
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+/**
+ * Aplica resposta tátil (HapticFeedback) e compressão elástica estilo iOS ao tocar.
+ */
+fun Modifier.nexusTactileClickable(
+    enabled: Boolean = true,
+    pressedScale: Float = 0.968f,
+    hapticEnabled: Boolean = true,
+    onClick: () -> Unit
+): Modifier = composed {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val haptic = LocalHapticFeedback.current
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed && enabled) pressedScale else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "NexusTactileScale"
+    )
+
+    this
+        .graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        }
+        .clickable(
+            enabled = enabled,
+            interactionSource = interactionSource,
+            indication = null
+        ) {
+            if (hapticEnabled) {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            }
+            onClick()
+        }
+}
+
+/**
+ * Malha radial/hexagonal de bolinhas brancas sobre o fundo preto formando um círculo
+ * com efeito de degradê óptico (centro maior e mais luminoso, borda menor e suave)
+ * e respiração contínua a 60fps.
+ */
+@Composable
+fun NexusHalftoneSphere(
+    modifier: Modifier = Modifier,
+    spacingDp: Dp = 11.dp,
+    maxDotRadiusDp: Dp = 4.1.dp,
+    minDotRadiusDp: Dp = 0.65.dp,
+    animateBreathing: Boolean = true,
+    dotColor: Color? = null
+) {
+    val palette = LocalNexusPalette.current
+    val baseColor = dotColor ?: if (palette.isDark) Color.White else Color(0xFF121417)
+
+    val phase = if (animateBreathing) {
+        val transition = rememberInfiniteTransition(label = "HalftoneBreath")
+        val animatedPhase by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = (2.0 * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 5600, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "HalftonePhase"
+        )
+        animatedPhase
+    } else {
+        0f
+    }
+
+    Canvas(modifier = modifier) {
+        val maxR = size.minDimension / 2f
+        if (maxR <= 0f) return@Canvas
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        val spacingPx = spacingDp.toPx().coerceAtLeast(4f)
+        val maxDotPx = maxDotRadiusDp.toPx()
+        val minDotPx = minDotRadiusDp.toPx()
+        val breath = if (animateBreathing) sin(phase.toDouble()).toFloat() * 0.08f else 0f
+
+        var y = cy - maxR
+        var rowIndex = 0
+        while (y <= cy + maxR) {
+            val xOffset = if (rowIndex % 2 == 0) 0f else spacingPx * 0.5f
+            var x = cx - maxR + xOffset
+            while (x <= cx + maxR) {
+                val dx = x - cx
+                val dy = y - cy
+                val dist = sqrt(dx * dx + dy * dy)
+                if (dist <= maxR) {
+                    val norm = (dist / maxR).coerceIn(0f, 1f)
+                    val wave = if (animateBreathing) {
+                        sin((phase - norm * 4.2f).toDouble()).toFloat() * 0.075f
+                    } else {
+                        0f
+                    }
+                    val falloff = ((1f - norm).toDouble().pow(1.35).toFloat() + wave + breath * (1f - norm))
+                        .coerceIn(0f, 1.15f)
+                    val r = (minDotPx + (maxDotPx - minDotPx) * falloff).coerceAtLeast(minDotPx)
+                    val alpha = (0.06f + 0.90f * (1f - norm).toDouble().pow(1.55).toFloat() + wave * 0.35f)
+                        .coerceIn(0.05f, 0.96f)
+
+                    drawCircle(
+                        color = baseColor.copy(alpha = alpha),
+                        radius = r,
+                        center = Offset(x, y)
+                    )
+                }
+                x += spacingPx
+            }
+            y += spacingPx
+            rowIndex++
+        }
+    }
+}
+
+/**
+ * Superfície translúcida monocromática com gradiente especular e borda hairline de 1dp.
+ */
+@Composable
+fun NexusGlassSurface(
+    modifier: Modifier = Modifier,
+    shape: Shape = RoundedCornerShape(24.dp),
+    elevated: Boolean = false,
+    contentPadding: PaddingValues = PaddingValues(18.dp),
+    onClick: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val palette = LocalNexusPalette.current
+    val fillBrush = remember(palette.isDark, elevated) {
+        if (palette.isDark) {
+            val topAlpha = if (elevated) 0.13f else 0.085f
+            val bottomAlpha = if (elevated) 0.72f else 0.80f
+            Brush.linearGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = topAlpha),
+                    Color(0xFF141417).copy(alpha = 0.64f),
+                    Color(0xFF0A0A0C).copy(alpha = bottomAlpha)
+                )
+            )
+        } else {
+            Brush.linearGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = 0.88f),
+                    Color(0xFFE7EAEE).copy(alpha = 0.82f)
+                )
+            )
+        }
+    }
+
+    val borderBrush = remember(palette.isDark, elevated) {
+        if (palette.isDark) {
+            Brush.linearGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = if (elevated) 0.28f else 0.18f),
+                    Color.White.copy(alpha = 0.08f),
+                    Color.White.copy(alpha = 0.03f)
+                )
+            )
+        } else {
+            Brush.linearGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = 0.95f),
+                    Color(0xFFB0B6BF).copy(alpha = 0.55f)
+                )
+            )
+        }
+    }
+
+    val interactiveModifier = if (onClick != null) {
+        modifier
+            .clip(shape)
+            .nexusTactileClickable(onClick = onClick)
+    } else {
+        modifier.clip(shape)
+    }
+
+    Box(
+        modifier = interactiveModifier
+            .background(fillBrush, shape)
+            .border(BorderStroke(1.dp, borderBrush), shape)
+    ) {
+        Column(
+            modifier = Modifier.padding(contentPadding),
+            content = content
+        )
+    }
+}
+
+/**
+ * Pílula translúcida estilo vidro fosco para filtros, badges, ações rápidas e barras compactas.
+ */
+@Composable
+fun NexusGlassPill(
+    modifier: Modifier = Modifier,
+    selected: Boolean = false,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+    onClick: (() -> Unit)? = null,
+    content: @Composable RowScope.() -> Unit
+) {
+    val palette = LocalNexusPalette.current
+    val shape = CircleShape
+    val bgBrush = remember(palette.isDark, selected) {
+        if (selected) {
+            val fill = if (palette.isDark) Color.White else palette.highlight
+            Brush.linearGradient(listOf(fill, fill.copy(alpha = 0.92f)))
+        } else if (palette.isDark) {
+            Brush.linearGradient(
+                listOf(
+                    Color.White.copy(alpha = 0.14f),
+                    Color(0xFF141416).copy(alpha = 0.65f)
+                )
+            )
+        } else {
+            Brush.linearGradient(
+                listOf(
+                    Color.White.copy(alpha = 0.84f),
+                    Color(0xFFD8DCE2).copy(alpha = 0.78f)
+                )
+            )
+        }
+    }
+
+    val borderColor = when {
+        selected -> Color.Transparent
+        palette.isDark -> Color.White.copy(alpha = 0.22f)
+        else -> Color(0xFFB0B6BF).copy(alpha = 0.7f)
+    }
+
+    val baseMod = if (onClick != null) {
+        modifier
+            .clip(shape)
+            .nexusTactileClickable(pressedScale = 0.95f, onClick = onClick)
+    } else {
+        modifier.clip(shape)
+    }
+
+    Row(
+        modifier = baseMod
+            .background(bgBrush, shape)
+            .then(
+                if (!selected) Modifier.border(BorderStroke(1.dp, borderColor), shape) else Modifier
+            )
+            .padding(contentPadding),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+        content = content
+    )
+}
+
+/**
+ * Estrela de 4 pontas minimalista para acionar o Gemini Smart Input.
+ */
+@Composable
+fun NexusGeminiSparkleIcon(
+    modifier: Modifier = Modifier,
+    size: Dp = 18.dp,
+    tint: Color = LocalNexusPalette.current.highlight
+) {
+    Canvas(modifier = modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        val cx = w / 2f
+        val cy = h / 2f
+        val path = Path().apply {
+            moveTo(cx, 0f)
+            quadraticTo(cx, cy, w, cy)
+            quadraticTo(cx, cy, cx, h)
+            quadraticTo(cx, cy, 0f, cy)
+            quadraticTo(cx, cy, cx, 0f)
+            close()
+        }
+        drawPath(path = path, color = tint)
+    }
+}
+
+data class FloatingDockTabItem<T>(
+    val id: T,
+    val label: String
+)
+
+/**
+ * Barra de navegação flutuante em vidro fosco monocromático + botão orbital destacado à direita.
+ */
+@Composable
+fun <T> NexusFloatingGlassDock(
+    tabs: List<FloatingDockTabItem<T>>,
+    selectedTab: T,
+    onSelectTab: (T) -> Unit,
+    onQuickAction: () -> Unit,
+    modifier: Modifier = Modifier,
+    useGeminiOrb: Boolean = false
+) {
+    val palette = LocalNexusPalette.current
+    val dockBrush = remember(palette.isDark) {
+        if (palette.isDark) {
+            Brush.verticalGradient(
+                listOf(
+                    Color(0xFF222226).copy(alpha = 0.84f),
+                    Color(0xFF0C0C0E).copy(alpha = 0.92f)
+                )
+            )
+        } else {
+            Brush.verticalGradient(
+                listOf(
+                    Color.White.copy(alpha = 0.92f),
+                    Color(0xFFE3E6EB).copy(alpha = 0.94f)
+                )
+            )
+        }
+    }
+    val dockBorder = remember(palette.isDark) {
+        if (palette.isDark) {
+            Brush.verticalGradient(
+                listOf(
+                    Color.White.copy(alpha = 0.26f),
+                    Color.White.copy(alpha = 0.06f)
+                )
+            )
+        } else {
+            Brush.verticalGradient(
+                listOf(
+                    Color.White,
+                    Color(0xFFB0B6BF).copy(alpha = 0.65f)
+                )
+            )
+        }
+    }
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .height(60.dp)
+                .clip(RoundedCornerShape(30.dp))
+                .background(dockBrush, RoundedCornerShape(30.dp))
+                .border(BorderStroke(1.dp, dockBorder), RoundedCornerShape(30.dp))
+                .padding(horizontal = 5.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            tabs.forEach { tab ->
+                val isSelected = tab.id == selectedTab
+                val itemShape = RoundedCornerShape(25.dp)
+                val itemModifier = Modifier
+                    .weight(1f)
+                    .height(50.dp)
+                    .clip(itemShape)
+                    .nexusTactileClickable(pressedScale = 0.94f) { onSelectTab(tab.id) }
+                    .then(
+                        if (isSelected) {
+                            Modifier
+                                .background(
+                                    if (palette.isDark) Color.White.copy(alpha = 0.15f)
+                                    else palette.highlight.copy(alpha = 0.12f),
+                                    itemShape
+                                )
+                                .border(
+                                    BorderStroke(
+                                        1.dp,
+                                        if (palette.isDark) Color.White.copy(alpha = 0.24f)
+                                        else palette.highlight.copy(alpha = 0.25f)
+                                    ),
+                                    itemShape
+                                )
+                        } else {
+                            Modifier
+                        }
+                    )
+
+                Column(
+                    modifier = itemModifier,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(4.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (isSelected) palette.highlight
+                                else palette.textSecondary.copy(alpha = 0.4f)
+                            )
+                    )
+                    Text(
+                        text = tab.label,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 10.5.sp,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
+                        ),
+                        color = if (isSelected) palette.highlight else palette.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 3.dp)
+                    )
+                }
+            }
+        }
+
+        // Botão orbital tátil destacado à direita
+        Surface(
+            modifier = Modifier
+                .size(58.dp)
+                .nexusTactileClickable(pressedScale = 0.92f, onClick = onQuickAction),
+            shape = CircleShape,
+            color = palette.highlight,
+            contentColor = palette.background,
+            shadowElevation = 10.dp
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                if (useGeminiOrb) {
+                    NexusGeminiSparkleIcon(size = 22.dp, tint = palette.background)
+                } else {
+                    Icon(
+                        imageVector = Icons.Outlined.Add,
+                        contentDescription = "Cadastro rápido",
+                        tint = palette.background,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+            }
+        }
+    }
+}

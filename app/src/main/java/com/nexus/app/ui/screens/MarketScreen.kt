@@ -88,6 +88,7 @@ fun MarketScreen(
     onDeleteAlert: (String) -> Unit = {},
     onOpenAssetDetail: (String) -> Unit,
     onBack: () -> Unit,
+    showTopBar: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalNexusPalette.current
@@ -115,7 +116,9 @@ fun MarketScreen(
     }
 
     Column(modifier = modifier.fillMaxSize()) {
-        TopSubScreenBar(title = "Mercado", onBack = onBack)
+        if (showTopBar) {
+            TopSubScreenBar(title = "Mercado", onBack = onBack)
+        }
 
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val isWide = maxWidth >= 720.dp

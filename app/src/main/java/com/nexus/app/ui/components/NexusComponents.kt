@@ -82,28 +82,14 @@ fun NexusCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val palette = LocalNexusPalette.current
-    val shape = RoundedCornerShape(14.dp)
-    val bgColor = if (elevated) palette.surfaceElevated else palette.surface
-    val cardModifier = if (onClick != null) {
-        modifier.clip(shape).clickable(onClick = onClick)
-    } else {
-        modifier
-    }
-
-    Surface(
-        modifier = cardModifier,
-        shape = shape,
-        color = bgColor,
-        border = BorderStroke(1.dp, palette.border),
-        tonalElevation = 0.dp,
-        shadowElevation = 0.dp
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            content = content
-        )
-    }
+    NexusGlassSurface(
+        modifier = modifier,
+        shape = RoundedCornerShape(22.dp),
+        elevated = elevated,
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+        onClick = onClick,
+        content = content
+    )
 }
 
 @Composable
