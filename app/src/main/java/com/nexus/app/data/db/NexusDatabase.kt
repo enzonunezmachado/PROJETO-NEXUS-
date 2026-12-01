@@ -132,7 +132,7 @@ abstract class NexusDatabase : RoomDatabase() {
 
     companion object {
         const val DATABASE_NAME = "nexus_local.db"
-        const val DATABASE_VERSION = 8
+        const val DATABASE_VERSION = 9
 
         fun build(context: Context): NexusDatabase {
             return Room.databaseBuilder(

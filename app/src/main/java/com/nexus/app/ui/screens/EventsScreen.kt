@@ -88,9 +88,11 @@ import com.nexus.app.domain.rules.ReminderRules
 import com.nexus.app.domain.rules.resolveBackAction
 import com.nexus.app.ui.components.ConfirmDangerDialog
 import com.nexus.app.ui.components.ConfirmDiscardChangesDialog
+import com.nexus.app.ui.components.EventPosterCard
 import com.nexus.app.ui.components.NexusCard
 import com.nexus.app.ui.components.NexusDatePickerDialog
 import com.nexus.app.ui.components.NexusEmptyState
+import com.nexus.app.ui.components.NexusGlassPill
 import com.nexus.app.ui.components.NexusPageHeader
 import com.nexus.app.ui.components.NexusTimePickerDialog
 import com.nexus.app.ui.components.ReminderLeadTimeSelector
@@ -154,7 +156,7 @@ fun EventsScreen(
 
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 112.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 item {
@@ -164,35 +166,28 @@ fun EventsScreen(
                             .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                    FilterChip(
-                        selected = filterMode == "UPCOMING",
-                        onClick = { filterMode = "UPCOMING" },
-                        label = { Text("Próximos") },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = palette.surfaceElevated,
-                            selectedLabelColor = palette.highlight
-                        )
-                    )
-                    FilterChip(
-                        selected = filterMode == "PENDING_TICKET",
-                        onClick = { filterMode = "PENDING_TICKET" },
-                        label = { Text("Ingresso pendente") },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = palette.surfaceElevated,
-                            selectedLabelColor = palette.highlight
-                        )
-                    )
-                    FilterChip(
-                        selected = filterMode == "ALL",
-                        onClick = { filterMode = "ALL" },
-                        label = { Text("Todos") },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = palette.surfaceElevated,
-                            selectedLabelColor = palette.highlight
-                        )
-                    )
+                        listOf(
+                            "UPCOMING" to "Próximos",
+                            "PENDING_TICKET" to "Ingresso pendente",
+                            "ALL" to "Todos"
+                        ).forEach { (mode, label) ->
+                            val isSelected = filterMode == mode
+                            NexusGlassPill(
+                                selected = isSelected,
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                                onClick = { filterMode = mode }
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
+                                    ),
+                                    color = if (isSelected) palette.background else palette.textPrimary
+                                )
+                            }
+                        }
+                    }
                 }
-            }
 
             if (eventCostTotals.first > 0L || eventCostTotals.third > 0L) {
                 item {
@@ -259,7 +254,7 @@ fun EventsScreen(
                 }
             } else if (!isWide) {
                 items(filtered, key = { it.event.id }) { ew ->
-                    EventSummaryCard(
+                    EventPosterCard(
                         item = ew,
                         onClick = { onOpenEvent(ew.event.id) }
                     )
@@ -274,14 +269,14 @@ fun EventsScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Box(modifier = Modifier.weight(1f)) {
-                            EventSummaryCard(
+                            EventPosterCard(
                                 item = pair[0],
                                 onClick = { onOpenEvent(pair[0].event.id) }
                             )
                         }
                         if (pair.size > 1) {
                             Box(modifier = Modifier.weight(1f)) {
-                                EventSummaryCard(
+                                EventPosterCard(
                                     item = pair[1],
                                     onClick = { onOpenEvent(pair[1].event.id) }
                                 )

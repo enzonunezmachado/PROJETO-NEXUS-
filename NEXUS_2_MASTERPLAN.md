@@ -175,3 +175,14 @@ gantt
    - Preservar 100% das tabelas existentes (`Market`, `Finance`, `Quotes`, `Tasks`, `Events`) garantindo retrocompatibilidade com todos os backups JSON já existentes.
 2. **Testes Contínuos:**
    - Manter a suíte atual (170+ testes unitários) verde a cada etapa e validar visualmente no **MEmu (`127.0.0.1:21503`)** com `screencap` após cada lote de entrega.
+
+---
+
+## 7. Calibração de Segurança, Performance & Ritmo (`PONTOS_DE_ATENCAO_NEXUS_2.md`)
+
+1. **Compatibilidade Absoluta de Backups JSON:** Todo campo novo no Room (`coverUri`, `coverTintMonochrome`) possui valores padrão seguros (`null`, `true`) nos DTOs de backup (`EventBackupDto`, `BackupMergeEngine`), garantindo que backups v1–v8 restaurem sem perda ou erro silencioso.
+2. **IA com Preview Obrigatório & Modo Offline:** O Gemini Flash nunca persiste registros direto no banco sem conferência prévia do usuário; sem rede ou sem chave API, os formulários manuais e seletores locais continuam 100% operacionais.
+3. **Estética Elegante sem Forçar GPU/120fps:** Priorizar vidro fosco via gradientes especulares + borda hairline `1.dp` (evitando abuso de `RenderEffect` pesado em tempo real) e deixar uma rodada dedicada de otimização de performance para aparelho físico após os lotes visuais.
+4. **Refatoração Gradual & Segura:** Novos componentes e telas nascem já fatiados em arquivos pequenos (`NexusGlassDesignSystem.kt`, `FinanceHubScreen.kt`, `EventFullDetailScreen.kt`, `EventPosterCard.kt`) para evitar inchar os monólitos antigos; a quebra dos 19 arquivos antigos ocorre em etapas isoladas com testes unitários verdes a cada commit.
+5. **Fallbacks Locais nas Capas:** Fotos escolhidas da galeria são copiadas para o armazenamento interno privado (`filesDir/event_covers/`) com filtro P&B local (`ColorFilter.colorMatrix`), funcionando 100% offline mesmo que APIs externas falhem.
+

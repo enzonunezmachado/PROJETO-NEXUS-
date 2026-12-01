@@ -103,6 +103,7 @@ import com.nexus.app.ui.screens.EventEditorSheet
 import com.nexus.app.ui.screens.EventsScreen
 import com.nexus.app.ui.screens.GeminiSmartInputSheet
 import com.nexus.app.ui.screens.TaskDetailSheet
+import com.nexus.app.ui.screens.events.EventFullDetailScreen
 import com.nexus.app.ui.screens.finance.FinanceHubScreen
 import com.nexus.app.ui.screens.finance.FinanceHubSegment
 import com.nexus.app.ui.screens.FinanceScreen
@@ -1182,11 +1183,12 @@ private fun NexusAppRoot(
                     val eventChecklist by remember(detail.eventId) {
                         viewModel.observeEventChecklist(detail.eventId)
                     }.collectAsStateWithLifecycle(initialValue = emptyList())
-                    EventDetailSheet(
+                    EventFullDetailScreen(
                         item = eventItem,
                         checklistItems = eventChecklist,
-                        onDismiss = { activeDetail = ActiveDetail.None },
+                        onBack = { activeDetail = ActiveDetail.None },
                         onToggleChecklistItem = viewModel::toggleScheduleChecklistItem,
+                        onUpdateCover = viewModel::updateEventCover,
                         onEdit = { id -> openEventEditor(id) },
                         onDelete = { id, scope -> viewModel.deleteEvent(id, scope) }
                     )

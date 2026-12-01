@@ -1399,6 +1399,8 @@ internal object BackupMergeEngine {
                 installmentsCount = dto.installmentsCount.coerceAtLeast(1),
                 recurrenceId = resolvedRec,
                 occurrenceDateIso = if (resolvedRec != null) occIso else null,
+                coverUri = dto.coverUri,
+                coverTintMonochrome = dto.coverTintMonochrome,
                 createdAt = if (dto.createdAt > 0L) dto.createdAt else now,
                 updatedAt = if (dto.updatedAt > 0L) dto.updatedAt else now
             )

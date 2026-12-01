@@ -167,6 +167,9 @@ interface EventDao {
     @Query("UPDATE events SET recurrenceId = NULL, updatedAt = :updatedAt WHERE recurrenceId = :recurrenceId")
     suspend fun unlinkRecurrence(recurrenceId: String, updatedAt: Long)
 
+    @Query("UPDATE events SET coverUri = :coverUri, coverTintMonochrome = :monochrome, updatedAt = :updatedAt WHERE id = :eventId")
+    suspend fun updateCover(eventId: String, coverUri: String?, monochrome: Boolean, updatedAt: Long)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(event: EventEntity)
 

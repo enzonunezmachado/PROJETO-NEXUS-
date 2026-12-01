@@ -163,6 +163,8 @@ class BackupManager internal constructor(
                     installmentsCount = it.installmentsCount,
                     recurrenceId = it.recurrenceId,
                     occurrenceDateIso = it.occurrenceDateIso,
+                    coverUri = it.coverUri,
+                    coverTintMonochrome = it.coverTintMonochrome,
                     createdAt = it.createdAt,
                     updatedAt = it.updatedAt
                 )
@@ -896,6 +898,8 @@ class BackupManager internal constructor(
                     installmentsCount = dto.installmentsCount.coerceAtLeast(1),
                     recurrenceId = null,
                     occurrenceDateIso = null,
+                    coverUri = dto.coverUri,
+                    coverTintMonochrome = dto.coverTintMonochrome,
                     createdAt = if (dto.createdAt > 0L) dto.createdAt else now,
                     updatedAt = if (dto.updatedAt > 0L) dto.updatedAt else now
                 )
@@ -994,6 +998,8 @@ class BackupManager internal constructor(
                     installmentsCount = dto.installmentsCount.coerceAtLeast(1),
                     recurrenceId = if (keepRecLink) rawRecId else null,
                     occurrenceDateIso = if (keepRecLink) rawOccIso else null,
+                    coverUri = dto.coverUri,
+                    coverTintMonochrome = dto.coverTintMonochrome,
                     createdAt = if (dto.createdAt > 0L) dto.createdAt else now,
                     updatedAt = if (dto.updatedAt > 0L) dto.updatedAt else now
                 )

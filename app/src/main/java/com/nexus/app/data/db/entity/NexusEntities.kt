@@ -136,6 +136,8 @@ data class EventEntity(
     val installmentsCount: Int = 1,
     val recurrenceId: String? = null,
     val occurrenceDateIso: String? = null,
+    val coverUri: String? = null,
+    val coverTintMonochrome: Boolean = true,
     val createdAt: Long,
     val updatedAt: Long
 )

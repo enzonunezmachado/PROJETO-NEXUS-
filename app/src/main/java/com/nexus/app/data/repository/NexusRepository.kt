@@ -3185,6 +3185,8 @@ class NexusRepository(
             installmentsCount = safeInstallments,
             recurrenceId = finalRecurrenceId,
             occurrenceDateIso = finalOccurrenceDateIso,
+            coverUri = existing?.coverUri,
+            coverTintMonochrome = existing?.coverTintMonochrome ?: true,
             createdAt = existing?.createdAt ?: now,
             updatedAt = now
         )
@@ -3603,6 +3605,20 @@ class NexusRepository(
 
     suspend fun countAppointmentsForEvent(eventId: String): Int = withContext(Dispatchers.IO) {
         appointmentDao.countByEvent(eventId)
+    }
+
+    suspend fun updateEventCover(
+        eventId: String,
+        coverUri: String?,
+        coverTintMonochrome: Boolean = true
+    ): Result<Unit> = safeDbCall("Eventos") {
+        val now = DateTimeUtils.nowEpochMillis()
+        eventDao.updateCover(
+            eventId = eventId,
+            coverUri = coverUri?.takeIf { it.isNotBlank() },
+            monochrome = coverTintMonochrome,
+            updatedAt = now
+        )
     }
 
     suspend fun deleteEvent(

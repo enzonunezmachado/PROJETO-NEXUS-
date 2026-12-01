@@ -957,6 +957,20 @@ class NexusViewModel(
         }
     }
 
+    fun updateEventCover(
+        eventId: String,
+        coverUri: String?,
+        coverTintMonochrome: Boolean = true
+    ) {
+        viewModelScope.launch {
+            repository.updateEventCover(eventId, coverUri, coverTintMonochrome)
+                .onSuccess {
+                    emitMessage(if (coverUri.isNullOrBlank()) "Capa removida" else "Capa atualizada")
+                }
+                .onFailure { emitMessage(it.message ?: "Erro ao atualizar capa") }
+        }
+    }
+
     fun deleteEvent(
         eventId: String,
         scope: RecurringEditScope = RecurringEditScope.THIS_OCCURRENCE_ONLY,
