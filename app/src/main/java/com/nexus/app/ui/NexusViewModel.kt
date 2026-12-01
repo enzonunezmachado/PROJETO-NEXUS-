@@ -2112,7 +2112,7 @@ class NexusViewModel(
                 }
                 val recurrenceDraft = recDay?.let { day ->
                     TaskRecurrenceDraft(
-                        frequency = TaskRecurrenceFrequency.SPECIFIC_WEEKDAYS,
+                        frequency = com.nexus.app.domain.model.TaskRecurrenceFrequency.SPECIFIC_WEEKDAYS,
                         weekdaysMask = com.nexus.app.domain.rules.RecurrenceEngine.weekdayBit(day),
                         startDateIso = date.toString(),
                         templateSubtasks = appt.checklist.filter { it.isNotBlank() }.takeIf { it.isNotEmpty() }
@@ -2175,7 +2175,7 @@ class NexusViewModel(
                     type = txType,
                     description = tx.description.trim(),
                     amountCents = tx.amountCents,
-                    status = FinancialStatus.PAID,
+                    status = FinancialStatus.SETTLED,
                     occurredAt = occurredAt,
                     settledAt = occurredAt
                 ).onSuccess { savedTransactions++ }
