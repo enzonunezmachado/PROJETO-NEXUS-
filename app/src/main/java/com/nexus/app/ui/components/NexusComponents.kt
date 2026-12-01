@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -28,10 +31,8 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.WarningAmber
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -42,6 +43,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
+import androidx.compose.material3.TimePickerDefaults
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
@@ -481,15 +483,16 @@ fun TaskRowCard(
         ) {
             IconButton(
                 onClick = onToggleComplete,
-                modifier = Modifier.size(32.dp)
+                modifier = Modifier.size(48.dp)
             ) {
                 Icon(
                     imageVector = if (isCompleted) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
                     contentDescription = if (isCompleted) "Reabrir tarefa" else "Concluir tarefa",
-                    tint = if (isCompleted) palette.positive else palette.textSecondary
+                    tint = if (isCompleted) palette.positive else palette.textSecondary,
+                    modifier = Modifier.size(22.dp)
                 )
             }
-            Spacer(modifier = Modifier.width(10.dp))
+            Spacer(modifier = Modifier.width(4.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = task.title,
@@ -614,32 +617,21 @@ fun ConfirmDangerDialog(
     onDismiss: () -> Unit
 ) {
     val palette = LocalNexusPalette.current
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = palette.surfaceElevated,
-        title = {
-            Text(text = title, color = palette.textPrimary, fontWeight = FontWeight.SemiBold)
-        },
-        text = {
-            Text(text = message, color = palette.textSecondary)
-        },
-        confirmButton = {
-            Button(
-                onClick = onConfirm,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = palette.danger,
-                    contentColor = Color.White
-                )
-            ) {
-                Text(confirmLabel)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancelar", color = palette.textPrimary)
-            }
-        }
-    )
+    NexusDialog(
+        title = title,
+        onDismiss = onDismiss,
+        icon = Icons.Outlined.WarningAmber,
+        iconTint = palette.danger,
+        confirmLabel = confirmLabel,
+        isDestructive = true,
+        onConfirm = onConfirm
+    ) {
+        Text(
+            text = message,
+            style = MaterialTheme.typography.bodyMedium,
+            color = palette.textSecondary
+        )
+    }
 }
 
 @Composable
@@ -648,39 +640,22 @@ fun ConfirmDiscardChangesDialog(
     onContinueEditing: () -> Unit
 ) {
     val palette = LocalNexusPalette.current
-    AlertDialog(
-        onDismissRequest = onContinueEditing,
-        containerColor = palette.surfaceElevated,
-        title = {
-            Text(
-                text = "Descartar alterações?",
-                color = palette.textPrimary,
-                fontWeight = FontWeight.SemiBold
-            )
-        },
-        text = {
-            Text(
-                text = "Existem alterações não salvas neste formulário. Deseja sair sem salvar?",
-                color = palette.textSecondary
-            )
-        },
-        confirmButton = {
-            Button(
-                onClick = onConfirmDiscard,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = palette.danger,
-                    contentColor = Color.White
-                )
-            ) {
-                Text("Descartar")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onContinueEditing) {
-                Text("Continuar", color = palette.textPrimary)
-            }
-        }
-    )
+    NexusDialog(
+        title = "Descartar alterações?",
+        onDismiss = onContinueEditing,
+        icon = Icons.Outlined.WarningAmber,
+        iconTint = palette.warning,
+        dismissLabel = "Continuar",
+        confirmLabel = "Descartar",
+        isDestructive = true,
+        onConfirm = onConfirmDiscard
+    ) {
+        Text(
+            text = "Existem alterações não salvas neste formulário. Deseja sair sem salvar?",
+            style = MaterialTheme.typography.bodyMedium,
+            color = palette.textSecondary
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -690,11 +665,34 @@ fun NexusDatePickerDialog(
     onDateSelected: (LocalDate) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val palette = LocalNexusPalette.current
     val initialMillis = DateTimeUtils.epochToDatePickerMillis(DateTimeUtils.startOfDayEpoch(initialDate))
     val state = rememberDatePickerState(initialSelectedDateMillis = initialMillis)
+    val containerColor = if (palette.isDark) Color(0xFF121216) else palette.surface
+    val selectedDayText = if (palette.isDark) palette.background else Color.White
+    val pickerColors = DatePickerDefaults.colors(
+        containerColor = containerColor,
+        titleContentColor = palette.textSecondary,
+        headlineContentColor = palette.textPrimary,
+        weekdayContentColor = palette.textSecondary,
+        subheadContentColor = palette.textPrimary,
+        navigationContentColor = palette.textPrimary,
+        yearContentColor = palette.textSecondary,
+        currentYearContentColor = palette.highlight,
+        selectedYearContentColor = selectedDayText,
+        selectedYearContainerColor = palette.highlight,
+        dayContentColor = palette.textPrimary,
+        selectedDayContentColor = selectedDayText,
+        selectedDayContainerColor = palette.highlight,
+        todayContentColor = palette.highlight,
+        todayDateBorderColor = palette.highlight,
+        dividerColor = palette.border
+    )
 
     DatePickerDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(24.dp),
+        colors = pickerColors,
         confirmButton = {
             TextButton(
                 onClick = {
@@ -704,18 +702,33 @@ fun NexusDatePickerDialog(
                         onDateSelected(DateTimeUtils.toLocalDate(pickedEpoch))
                     }
                     onDismiss()
-                }
+                },
+                modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Text("Confirmar")
+                Text(
+                    text = "Confirmar",
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = palette.highlight
+                )
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancelar")
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text(
+                    text = "Cancelar",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = palette.textSecondary
+                )
             }
         }
     ) {
-        DatePicker(state = state)
+        DatePicker(
+            state = state,
+            colors = pickerColors
+        )
     }
 }
 
@@ -732,32 +745,48 @@ fun NexusTimePickerDialog(
         initialMinute = initialTime.minute,
         is24Hour = true
     )
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = palette.surfaceElevated,
-        title = { Text("Selecionar horário (24h)", color = palette.textPrimary) },
-        text = {
-            TimePicker(state = state)
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    onTimeSelected(LocalTime.of(state.hour, state.minute))
-                    onDismiss()
-                }
-            ) {
-                Text("Confirmar", color = palette.highlight)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancelar", color = palette.textSecondary)
-            }
-        }
+    val selectedTextColor = if (palette.isDark) palette.background else Color.White
+    val dialColor = if (palette.isDark) Color(0xFF1A1A20) else palette.surfaceElevated
+    val unselectedFieldColor = if (palette.isDark) Color(0xFF17171D) else palette.surfaceElevated
+    val timePickerColors = TimePickerDefaults.colors(
+        clockDialColor = dialColor,
+        clockDialSelectedContentColor = selectedTextColor,
+        clockDialUnselectedContentColor = palette.textPrimary,
+        selectorColor = palette.highlight,
+        containerColor = if (palette.isDark) Color(0xFF121216) else palette.surface,
+        periodSelectorBorderColor = palette.border,
+        periodSelectorSelectedContainerColor = palette.highlight,
+        periodSelectorUnselectedContainerColor = unselectedFieldColor,
+        periodSelectorSelectedContentColor = selectedTextColor,
+        periodSelectorUnselectedContentColor = palette.textPrimary,
+        timeSelectorSelectedContainerColor = palette.highlight.copy(alpha = if (palette.isDark) 0.18f else 0.14f),
+        timeSelectorUnselectedContainerColor = unselectedFieldColor,
+        timeSelectorSelectedContentColor = palette.textPrimary,
+        timeSelectorUnselectedContentColor = palette.textSecondary
     )
+
+    NexusDialog(
+        title = "Selecionar horário (24h)",
+        onDismiss = onDismiss,
+        confirmLabel = "Confirmar",
+        onConfirm = {
+            onTimeSelected(LocalTime.of(state.hour, state.minute))
+            onDismiss()
+        }
+    ) {
+        Box(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center
+        ) {
+            TimePicker(
+                state = state,
+                colors = timePickerColors
+            )
+        }
+    }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ReminderLeadTimeSelector(
     selectedMinutes: Int?,
@@ -773,76 +802,61 @@ fun ReminderLeadTimeSelector(
         60 to "1 hora",
         -1 to "Sem lembrete"
     )
+    val presetValues = setOf<Int?>(null, 0, 15, 30, 60, -1)
 
-    Column(modifier = modifier.fillMaxWidth()) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
         Text(
             text = "Lembrete local",
             style = MaterialTheme.typography.titleMedium,
             color = palette.textPrimary
         )
-        Spacer(modifier = Modifier.height(6.dp))
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            options.take(3).forEach { (value, label) ->
+            options.forEach { (value, label) ->
                 val isSelected = selectedMinutes == value
-                OutlinedButton(
-                    onClick = { onSelectMinutes(value) },
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, if (isSelected) palette.highlight else palette.border)
+                NexusGlassPill(
+                    selected = isSelected,
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                    onClick = { onSelectMinutes(value) }
                 ) {
                     Text(
                         text = label,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (isSelected) palette.highlight else palette.textSecondary,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
+                        ),
+                        color = if (isSelected) {
+                            if (palette.isDark) palette.background else Color.White
+                        } else {
+                            palette.textPrimary
+                        },
                         maxLines = 1
                     )
                 }
             }
-        }
-        Spacer(modifier = Modifier.height(6.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            options.drop(3).forEach { (value, label) ->
-                val isSelected = selectedMinutes == value
-                OutlinedButton(
-                    onClick = { onSelectMinutes(value) },
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, if (isSelected) palette.highlight else palette.border)
+            if (selectedMinutes != null && selectedMinutes !in presetValues && selectedMinutes > 0) {
+                val customLabel = when {
+                    selectedMinutes % 1440 == 0 -> "${selectedMinutes / 1440} dia(s) antes"
+                    selectedMinutes % 60 == 0 -> "${selectedMinutes / 60} h antes"
+                    else -> "$selectedMinutes min antes"
+                }
+                NexusGlassPill(
+                    selected = true,
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                    onClick = { onSelectMinutes(selectedMinutes) }
                 ) {
                     Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (isSelected) palette.highlight else palette.textSecondary,
+                        text = "Configurado: $customLabel",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = if (palette.isDark) palette.background else Color.White,
                         maxLines = 1
                     )
                 }
-            }
-        }
-        val presetValues = setOf<Int?>(null, 0, 15, 30, 60, -1)
-        if (selectedMinutes != null && selectedMinutes !in presetValues && selectedMinutes > 0) {
-            Spacer(modifier = Modifier.height(6.dp))
-            val customLabel = when {
-                selectedMinutes % 1440 == 0 -> "${selectedMinutes / 1440} dia(s) antes"
-                selectedMinutes % 60 == 0 -> "${selectedMinutes / 60} h antes"
-                else -> "$selectedMinutes min antes"
-            }
-            OutlinedButton(
-                onClick = { onSelectMinutes(selectedMinutes) },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.dp, palette.highlight)
-            ) {
-                Text(
-                    text = "Configurado: $customLabel",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = palette.highlight
-                )
             }
         }
     }

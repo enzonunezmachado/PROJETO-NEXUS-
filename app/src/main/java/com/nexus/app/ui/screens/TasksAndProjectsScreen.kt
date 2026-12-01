@@ -21,33 +21,21 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.TaskAlt
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -73,6 +61,7 @@ import com.nexus.app.ui.components.AlertBannerCard
 import com.nexus.app.ui.components.AlertSeverity
 import com.nexus.app.ui.components.NexusCard
 import com.nexus.app.ui.components.NexusEmptyState
+import com.nexus.app.ui.components.NexusFilterBottomSheet
 import com.nexus.app.ui.components.NexusGlassPill
 import com.nexus.app.ui.components.NexusGlassSurface
 import com.nexus.app.ui.components.NexusPageHeader
@@ -432,7 +421,7 @@ private fun <T> LazyListScope.adaptiveTwoColumnTaskItems(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TasksFilterBottomSheet(
     filter: TasksFilterState,
@@ -444,172 +433,133 @@ private fun TasksFilterBottomSheet(
     onDismiss: () -> Unit
 ) {
     val palette = LocalNexusPalette.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = palette.surface
+    NexusFilterBottomSheet(
+        title = "Filtrar tarefas",
+        onClearFilters = onClearFilters,
+        onDismiss = onDismiss
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = "Status de execução",
+                style = MaterialTheme.typography.labelLarge,
+                color = palette.textSecondary
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
-                    text = "Filtrar tarefas",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = palette.textPrimary
-                )
-                TextButton(onClick = onClearFilters) {
-                    Text("Limpar filtros", color = palette.textSecondary)
+                val allSelected = filter.statusFilter == null
+                NexusGlassPill(
+                    selected = allSelected,
+                    onClick = { onStatusFilterChange(null) }
+                ) {
+                    Text(
+                        text = "Todos",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (allSelected) palette.background else palette.textPrimary
+                    )
+                }
+                TaskStatus.entries.forEach { st ->
+                    val isSelected = filter.statusFilter == st
+                    NexusGlassPill(
+                        selected = isSelected,
+                        onClick = { onStatusFilterChange(if (isSelected) null else st) }
+                    ) {
+                        Text(
+                            text = st.label,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (isSelected) palette.background else palette.textPrimary
+                        )
+                    }
                 }
             }
+        }
 
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = "Prioridade",
+                style = MaterialTheme.typography.labelLarge,
+                color = palette.textSecondary
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                val allPr = filter.priorityFilter == null
+                NexusGlassPill(
+                    selected = allPr,
+                    onClick = { onPriorityFilterChange(null) }
+                ) {
+                    Text(
+                        text = "Todas",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (allPr) palette.background else palette.textPrimary
+                    )
+                }
+                TaskPriority.entries.forEach { pr ->
+                    val isSelected = filter.priorityFilter == pr
+                    NexusGlassPill(
+                        selected = isSelected,
+                        onClick = { onPriorityFilterChange(if (isSelected) null else pr) }
+                    ) {
+                        Text(
+                            text = pr.label,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (isSelected) palette.background else palette.textPrimary
+                        )
+                    }
+                }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = "Projeto",
+                style = MaterialTheme.typography.labelLarge,
+                color = palette.textSecondary
+            )
+            if (projects.isEmpty()) {
                 Text(
-                    text = "Status de execução",
-                    style = MaterialTheme.typography.labelLarge,
+                    text = "Nenhum projeto criado.",
+                    style = MaterialTheme.typography.bodySmall,
                     color = palette.textSecondary
                 )
+            } else {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    val allSelected = filter.statusFilter == null
+                    val allProj = filter.projectFilterId == null
                     NexusGlassPill(
-                        selected = allSelected,
-                        onClick = { onStatusFilterChange(null) }
+                        selected = allProj,
+                        onClick = { onProjectFilterChange(null) }
                     ) {
                         Text(
                             text = "Todos",
                             style = MaterialTheme.typography.labelMedium,
-                            color = if (allSelected) palette.background else palette.textPrimary
+                            color = if (allProj) palette.background else palette.textPrimary
                         )
                     }
-                    TaskStatus.entries.forEach { st ->
-                        val isSelected = filter.statusFilter == st
+                    projects.forEach { pw ->
+                        val isSelected = filter.projectFilterId == pw.project.id
                         NexusGlassPill(
                             selected = isSelected,
-                            onClick = { onStatusFilterChange(if (isSelected) null else st) }
-                        ) {
-                            Text(
-                                text = st.label,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (isSelected) palette.background else palette.textPrimary
-                            )
-                        }
-                    }
-                }
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "Prioridade",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = palette.textSecondary
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    val allPr = filter.priorityFilter == null
-                    NexusGlassPill(
-                        selected = allPr,
-                        onClick = { onPriorityFilterChange(null) }
-                    ) {
-                        Text(
-                            text = "Todas",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (allPr) palette.background else palette.textPrimary
-                        )
-                    }
-                    TaskPriority.entries.forEach { pr ->
-                        val isSelected = filter.priorityFilter == pr
-                        NexusGlassPill(
-                            selected = isSelected,
-                            onClick = { onPriorityFilterChange(if (isSelected) null else pr) }
-                        ) {
-                            Text(
-                                text = pr.label,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (isSelected) palette.background else palette.textPrimary
-                            )
-                        }
-                    }
-                }
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "Projeto",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = palette.textSecondary
-                )
-                if (projects.isEmpty()) {
-                    Text(
-                        text = "Nenhum projeto criado.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.textSecondary
-                    )
-                } else {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        val allProj = filter.projectFilterId == null
-                        NexusGlassPill(
-                            selected = allProj,
-                            onClick = { onProjectFilterChange(null) }
-                        ) {
-                            Text(
-                                text = "Todos",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (allProj) palette.background else palette.textPrimary
-                            )
-                        }
-                        projects.forEach { pw ->
-                            val isSelected = filter.projectFilterId == pw.project.id
-                            NexusGlassPill(
-                                selected = isSelected,
-                                onClick = {
-                                    onProjectFilterChange(if (isSelected) null else pw.project.id)
-                                }
-                            ) {
-                                Text(
-                                    text = pw.project.name,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = if (isSelected) palette.background else palette.textPrimary
-                                )
+                            onClick = {
+                                onProjectFilterChange(if (isSelected) null else pw.project.id)
                             }
+                        ) {
+                            Text(
+                                text = pw.project.name,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (isSelected) palette.background else palette.textPrimary
+                            )
                         }
                     }
                 }
             }
-
-            Button(
-                onClick = onDismiss,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = palette.highlight,
-                    contentColor = palette.background
-                ),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Text("Aplicar", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold))
-            }
-            Spacer(modifier = Modifier.height(12.dp))
         }
     }
 }

@@ -11,9 +11,16 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 
+sealed interface BrlAmountValidationResult {
+    data class Valid(val cents: Long) : BrlAmountValidationResult
+    data class Invalid(val message: String) : BrlAmountValidationResult
+}
+
 object DateTimeUtils {
     val ZONE_SAO_PAULO: ZoneId = ZoneId.of("America/Sao_Paulo")
     val LOCALE_PT_BR: Locale = Locale("pt", "BR")
+
+    private val strictDecimalRegex = Regex("^[+-]?(\\d+(\\.\\d*)?|\\.\\d+)$")
 
     private val dateFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy", LOCALE_PT_BR)
     private val timeFormatter = DateTimeFormatter.ofPattern("HH:mm", LOCALE_PT_BR)
@@ -133,8 +140,38 @@ object DateTimeUtils {
         } else {
             cleaned
         }
+        if (!strictDecimalRegex.matches(normalized)) return null
         val parsed = normalized.toDoubleOrNull() ?: return null
+        if (!parsed.isFinite()) return null
         return kotlin.math.round(parsed * 100.0).toLong()
+    }
+
+    fun validateBrlAmountInput(
+        raw: String,
+        allowBlankAsZero: Boolean = false,
+        allowZero: Boolean = true,
+        allowNegative: Boolean = false,
+        blankErrorMessage: String = "Informe um valor.",
+        invalidFormatMessage: String = "Valor inválido. Use formato como 1.250,00.",
+        nonPositiveMessage: String = "Informe um valor maior que zero.",
+        negativeMessage: String = "O valor não pode ser negativo."
+    ): BrlAmountValidationResult {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty()) {
+            return when {
+                allowBlankAsZero && allowZero -> BrlAmountValidationResult.Valid(0L)
+                allowBlankAsZero && !allowZero -> BrlAmountValidationResult.Invalid(nonPositiveMessage)
+                else -> BrlAmountValidationResult.Invalid(blankErrorMessage)
+            }
+        }
+        val parsed = parseBrlToCents(trimmed) ?: return BrlAmountValidationResult.Invalid(invalidFormatMessage)
+        if (!allowNegative && parsed < 0L) {
+            return BrlAmountValidationResult.Invalid(negativeMessage)
+        }
+        if (!allowZero && parsed == 0L) {
+            return BrlAmountValidationResult.Invalid(nonPositiveMessage)
+        }
+        return BrlAmountValidationResult.Valid(parsed)
     }
 
     fun centsToInputString(cents: Long): String {

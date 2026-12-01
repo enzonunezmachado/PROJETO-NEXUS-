@@ -15,7 +15,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -48,6 +47,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.nexus.app.core.BrlAmountValidationResult
 import com.nexus.app.core.DateTimeUtils
 import com.nexus.app.data.db.entity.CategoryEntity
 import com.nexus.app.data.db.entity.CreditCardEntity
@@ -74,9 +74,14 @@ import com.nexus.app.ui.components.ConfirmDangerDialog
 import com.nexus.app.ui.components.ConfirmDiscardChangesDialog
 import com.nexus.app.ui.components.NexusCard
 import com.nexus.app.ui.components.NexusDatePickerDialog
+import com.nexus.app.ui.components.NexusDialog
 import com.nexus.app.ui.components.NexusGlassSegmentedControl
 import com.nexus.app.ui.components.NexusGlassSurface
+import com.nexus.app.ui.components.NexusSelectField
+import com.nexus.app.ui.components.NexusSelectionDialog
+import com.nexus.app.ui.components.NexusTextField
 import com.nexus.app.ui.components.ReminderLeadTimeSelector
+import com.nexus.app.ui.components.parseHexColorOrDefault
 import com.nexus.app.ui.theme.LocalNexusPalette
 import java.time.LocalDate
 import java.time.LocalTime
@@ -720,6 +725,7 @@ fun CreditCardEditorSheet(
     var notes by remember(cardIdKey) { mutableStateOf(initNotes) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
     var showDiscardConfirm by remember { mutableStateOf(false) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
 
     val hasUnsavedChanges = name != initName ||
         institution != initInstitution ||
@@ -772,7 +778,7 @@ fun CreditCardEditorSheet(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(if (existing == null) "Novo cartão" else "Editar cartão", style = MaterialTheme.typography.titleLarge, color = palette.textPrimary)
                 if (existing != null) {
-                    IconButton(onClick = { onDelete(existing.id) }) {
+                    IconButton(onClick = { showDeleteConfirm = true }) {
                         Icon(Icons.Outlined.DeleteOutline, contentDescription = "Excluir", tint = palette.danger)
                     }
                 }
@@ -815,12 +821,32 @@ fun CreditCardEditorSheet(
                         errorMsg = "Informe o nome do cartão."
                         return@Button
                     }
+                    val totalResult = DateTimeUtils.validateBrlAmountInput(
+                        raw = totalLimit,
+                        allowBlankAsZero = true,
+                        allowZero = true,
+                        allowNegative = false
+                    )
+                    if (totalResult is BrlAmountValidationResult.Invalid) {
+                        errorMsg = "Limite total: ${totalResult.message}"
+                        return@Button
+                    }
+                    val availableResult = DateTimeUtils.validateBrlAmountInput(
+                        raw = availableLimit,
+                        allowBlankAsZero = true,
+                        allowZero = true,
+                        allowNegative = false
+                    )
+                    if (availableResult is BrlAmountValidationResult.Invalid) {
+                        errorMsg = "Limite disponível: ${availableResult.message}"
+                        return@Button
+                    }
                     onSave(
                         existing?.id,
                         name,
                         institution,
-                        DateTimeUtils.parseBrlToCents(totalLimit) ?: 0L,
-                        DateTimeUtils.parseBrlToCents(availableLimit) ?: 0L,
+                        (totalResult as BrlAmountValidationResult.Valid).cents,
+                        (availableResult as BrlAmountValidationResult.Valid).cents,
                         closingDay.toIntOrNull()?.coerceIn(1, 31) ?: 10,
                         dueDay.toIntOrNull()?.coerceIn(1, 31) ?: 17,
                         notes
@@ -843,6 +869,19 @@ fun CreditCardEditorSheet(
                 onDismiss()
             },
             onContinueEditing = { showDiscardConfirm = false }
+        )
+    }
+
+    if (showDeleteConfirm && existing != null) {
+        ConfirmDangerDialog(
+            title = "Excluir cartão?",
+            message = "Deseja excluir o cartão \"${existing.name}\"? Faturas e lançamentos já registrados serão desvinculados ou mantidos no histórico.",
+            confirmLabel = "Excluir cartão",
+            onConfirm = {
+                showDeleteConfirm = false
+                onDelete(existing.id)
+            },
+            onDismiss = { showDeleteConfirm = false }
         )
     }
 }
@@ -1349,16 +1388,36 @@ fun LoanEditorSheet(
                         errorMsg = "Informe o credor."
                         return@Button
                     }
+                    val origResult = DateTimeUtils.validateBrlAmountInput(originalInput, allowBlankAsZero = true, allowZero = true, allowNegative = false)
+                    if (origResult is BrlAmountValidationResult.Invalid) {
+                        errorMsg = "Valor original: ${origResult.message}"
+                        return@Button
+                    }
+                    val contrResult = DateTimeUtils.validateBrlAmountInput(contractedInput, allowBlankAsZero = true, allowZero = true, allowNegative = false)
+                    if (contrResult is BrlAmountValidationResult.Invalid) {
+                        errorMsg = "Valor contratado: ${contrResult.message}"
+                        return@Button
+                    }
+                    val instResult = DateTimeUtils.validateBrlAmountInput(instAmountInput, allowBlankAsZero = true, allowZero = true, allowNegative = false)
+                    if (instResult is BrlAmountValidationResult.Invalid) {
+                        errorMsg = "Valor da parcela: ${instResult.message}"
+                        return@Button
+                    }
+                    val remResult = DateTimeUtils.validateBrlAmountInput(remainingInput, allowBlankAsZero = true, allowZero = true, allowNegative = false)
+                    if (remResult is BrlAmountValidationResult.Invalid) {
+                        errorMsg = "Saldo devedor: ${remResult.message}"
+                        return@Button
+                    }
                     onSave(
                         existing?.id,
                         creditor,
-                        DateTimeUtils.parseBrlToCents(originalInput) ?: 0L,
-                        DateTimeUtils.parseBrlToCents(contractedInput) ?: 0L,
+                        (origResult as BrlAmountValidationResult.Valid).cents,
+                        (contrResult as BrlAmountValidationResult.Valid).cents,
                         totalInstInput.toIntOrNull()?.coerceAtLeast(1) ?: 1,
-                        DateTimeUtils.parseBrlToCents(instAmountInput) ?: 0L,
+                        (instResult as BrlAmountValidationResult.Valid).cents,
                         paidInstInput.toIntOrNull()?.coerceAtLeast(0) ?: 0,
                         nextDueDate?.let { DateTimeUtils.localDateTimeToEpoch(it, LocalTime.of(12, 0)) },
-                        DateTimeUtils.parseBrlToCents(remainingInput) ?: 0L,
+                        (remResult as BrlAmountValidationResult.Valid).cents,
                         null,
                         notes
                     )
@@ -1397,8 +1456,11 @@ fun LoanPaymentDialog(
 ) {
     val palette = LocalNexusPalette.current
     val suggested = (loan.remainingBalanceCents - loan.installmentAmountCents).coerceAtLeast(0L)
-    val initialInput = remember(loan.id) { DateTimeUtils.centsToInputString(suggested) }
+    val initialInput = remember(loan.id) {
+        if (suggested == 0L) "0,00" else DateTimeUtils.centsToInputString(suggested)
+    }
     var remainingInput by remember(loan.id) { mutableStateOf(initialInput) }
+    var remainingError by remember(loan.id) { mutableStateOf<String?>(null) }
     var showDiscardConfirm by remember { mutableStateOf(false) }
     LaunchedEffect(remainingInput != initialInput) { onDirtyStateChange(remainingInput != initialInput) }
 
@@ -1418,34 +1480,42 @@ fun LoanPaymentDialog(
         }
     }
 
-    AlertDialog(
-        onDismissRequest = requestDismiss,
-        containerColor = palette.surfaceElevated,
-        title = { Text("Registrar parcela paga", color = palette.textPrimary) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "${loan.creditor} (${loan.paidInstallments + 1}/${loan.installmentsTotal}). Informe o novo saldo devedor atualizado:",
-                    color = palette.textSecondary
+    NexusDialog(
+        title = "Registrar parcela paga",
+        onDismiss = requestDismiss,
+        confirmLabel = "Confirmar",
+        onConfirm = {
+            when (
+                val result = DateTimeUtils.validateBrlAmountInput(
+                    raw = remainingInput,
+                    allowBlankAsZero = false,
+                    allowZero = true,
+                    allowNegative = false,
+                    blankErrorMessage = "Informe o novo saldo devedor (ou 0,00)."
                 )
-                OutlinedTextField(
-                    value = remainingInput,
-                    onValueChange = { remainingInput = it },
-                    label = { Text("Saldo devedor informado (R$)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true
-                )
+            ) {
+                is BrlAmountValidationResult.Invalid -> remainingError = result.message
+                is BrlAmountValidationResult.Valid -> onConfirm(result.cents)
             }
-        },
-        confirmButton = {
-            Button(onClick = { onConfirm(DateTimeUtils.parseBrlToCents(remainingInput) ?: suggested) }) {
-                Text("Confirmar")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = requestDismiss) { Text("Cancelar") }
         }
-    )
+    ) {
+        Text(
+            text = "${loan.creditor} (${loan.paidInstallments + 1}/${loan.installmentsTotal}). Informe o novo saldo devedor atualizado:",
+            style = MaterialTheme.typography.bodyMedium,
+            color = palette.textSecondary
+        )
+        NexusTextField(
+            value = remainingInput,
+            onValueChange = {
+                remainingInput = it
+                remainingError = null
+            },
+            label = "Saldo devedor informado (R$)",
+            placeholder = "0,00",
+            errorText = remainingError,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+        )
+    }
 
     if (showDiscardConfirm) {
         ConfirmDiscardChangesDialog(
@@ -1465,9 +1535,11 @@ fun DeclaredBalanceDialog(
     onSave: (Long) -> Unit,
     onDirtyStateChange: (Boolean) -> Unit = {}
 ) {
-    val palette = LocalNexusPalette.current
-    val initialInput = remember(currentBalanceCents) { DateTimeUtils.centsToInputString(currentBalanceCents) }
+    val initialInput = remember(currentBalanceCents) {
+        if (currentBalanceCents == 0L) "0,00" else DateTimeUtils.centsToInputString(currentBalanceCents)
+    }
     var input by remember(currentBalanceCents) { mutableStateOf(initialInput) }
+    var inputError by remember(currentBalanceCents) { mutableStateOf<String?>(null) }
     var showDiscardConfirm by remember { mutableStateOf(false) }
     LaunchedEffect(input != initialInput) { onDirtyStateChange(input != initialInput) }
 
@@ -1487,28 +1559,37 @@ fun DeclaredBalanceDialog(
         }
     }
 
-    AlertDialog(
-        onDismissRequest = requestDismiss,
-        containerColor = palette.surfaceElevated,
-        title = { Text("Saldo atual informado", color = palette.textPrimary) },
-        text = {
-            OutlinedTextField(
-                value = input,
-                onValueChange = { input = it },
-                label = { Text("Saldo (R$)") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                singleLine = true
-            )
-        },
-        confirmButton = {
-            Button(onClick = { onSave(DateTimeUtils.parseBrlToCents(input) ?: 0L) }) {
-                Text("Salvar")
+    NexusDialog(
+        title = "Saldo atual informado",
+        onDismiss = requestDismiss,
+        confirmLabel = "Salvar",
+        onConfirm = {
+            when (
+                val result = DateTimeUtils.validateBrlAmountInput(
+                    raw = input,
+                    allowBlankAsZero = false,
+                    allowZero = true,
+                    allowNegative = true,
+                    blankErrorMessage = "Informe o saldo atual (ou 0,00)."
+                )
+            ) {
+                is BrlAmountValidationResult.Invalid -> inputError = result.message
+                is BrlAmountValidationResult.Valid -> onSave(result.cents)
             }
-        },
-        dismissButton = {
-            TextButton(onClick = requestDismiss) { Text("Cancelar") }
         }
-    )
+    ) {
+        NexusTextField(
+            value = input,
+            onValueChange = {
+                input = it
+                inputError = null
+            },
+            label = "Saldo (R$)",
+            placeholder = "0,00",
+            errorText = inputError,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+        )
+    }
 
     if (showDiscardConfirm) {
         ConfirmDiscardChangesDialog(
@@ -1532,9 +1613,12 @@ fun BudgetEditorDialog(
     val initialCatId = remember(categories) { categories.firstOrNull()?.id }
     var selectedCatId by remember { mutableStateOf(initialCatId) }
     var limitInput by remember { mutableStateOf("") }
-    var showCatMenu by remember { mutableStateOf(false) }
+    var categoryError by remember { mutableStateOf<String?>(null) }
+    var limitError by remember { mutableStateOf<String?>(null) }
+    var showCategorySelector by remember { mutableStateOf(false) }
     var showDiscardConfirm by remember { mutableStateOf(false) }
 
+    val selectedCategory = categories.firstOrNull { it.id == selectedCatId }
     val hasUnsavedChanges = selectedCatId != initialCatId || limitInput.isNotEmpty()
     LaunchedEffect(hasUnsavedChanges) { onDirtyStateChange(hasUnsavedChanges) }
     val requestDismiss: () -> Unit = {
@@ -1553,43 +1637,74 @@ fun BudgetEditorDialog(
         }
     }
 
-    AlertDialog(
-        onDismissRequest = requestDismiss,
-        containerColor = palette.surfaceElevated,
-        title = { Text("Definir orçamento mensal", color = palette.textPrimary) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box {
-                    val catName = categories.firstOrNull { it.id == selectedCatId }?.name ?: "Selecionar categoria"
-                    OutlinedButton(onClick = { showCatMenu = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(catName, color = palette.textPrimary)
-                    }
-                    DropdownMenu(expanded = showCatMenu, onDismissRequest = { showCatMenu = false }) {
-                        categories.forEach { cat ->
-                            DropdownMenuItem(text = { Text(cat.name) }, onClick = {
-                                selectedCatId = cat.id; showCatMenu = false
-                            })
-                        }
-                    }
-                }
-                OutlinedTextField(
-                    value = limitInput,
-                    onValueChange = { limitInput = it },
-                    label = { Text("Limite mensal (R$)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true
-                )
+    NexusDialog(
+        title = "Definir orçamento mensal",
+        onDismiss = requestDismiss,
+        confirmLabel = "Salvar",
+        onConfirm = {
+            var hasError = false
+            val catId = selectedCatId
+            if (catId == null) {
+                categoryError = "Selecione uma categoria financeira."
+                hasError = true
             }
-        },
-        confirmButton = {
-            Button(onClick = {
-                val catId = selectedCatId ?: return@Button
-                val cents = DateTimeUtils.parseBrlToCents(limitInput) ?: return@Button
-                if (cents > 0L) onSave(catId, cents)
-            }) { Text("Salvar") }
-        },
-        dismissButton = { TextButton(onClick = requestDismiss) { Text("Cancelar") } }
-    )
+            val limitResult = DateTimeUtils.validateBrlAmountInput(
+                raw = limitInput,
+                allowBlankAsZero = false,
+                allowZero = false,
+                allowNegative = false,
+                blankErrorMessage = "Informe o limite mensal.",
+                nonPositiveMessage = "Informe um limite maior que zero."
+            )
+            if (limitResult is BrlAmountValidationResult.Invalid) {
+                limitError = limitResult.message
+                hasError = true
+            }
+            if (!hasError && catId != null && limitResult is BrlAmountValidationResult.Valid) {
+                onSave(catId, limitResult.cents)
+            }
+        }
+    ) {
+        NexusSelectField(
+            label = "Categoria",
+            value = selectedCategory?.name ?: "",
+            placeholder = if (categories.isEmpty()) "Nenhuma categoria disponível" else "Selecionar categoria",
+            leadingDotColor = selectedCategory?.let { parseHexColorOrDefault(it.colorHex, palette.textSecondary) },
+            errorText = categoryError,
+            enabled = categories.isNotEmpty(),
+            onClick = {
+                categoryError = null
+                showCategorySelector = true
+            }
+        )
+        NexusTextField(
+            value = limitInput,
+            onValueChange = {
+                limitInput = it
+                limitError = null
+            },
+            label = "Limite mensal (R$) *",
+            placeholder = "0,00",
+            errorText = limitError,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+        )
+    }
+
+    if (showCategorySelector) {
+        NexusSelectionDialog(
+            title = "Selecionar categoria",
+            options = categories,
+            selected = selectedCategory,
+            labelOf = { it.name },
+            dotColorOf = { parseHexColorOrDefault(it.colorHex, palette.textSecondary) },
+            onSelect = { cat ->
+                selectedCatId = cat.id
+                categoryError = null
+            },
+            onDismiss = { showCategorySelector = false },
+            emptyMessage = "Nenhuma categoria financeira cadastrada."
+        )
+    }
 
     if (showDiscardConfirm) {
         ConfirmDiscardChangesDialog(
@@ -1622,6 +1737,9 @@ fun FinancialGoalEditorDialog(
     var currentInput by remember(goalIdKey) { mutableStateOf(initialCurrentInput) }
     var deadlineDate by remember(goalIdKey) { mutableStateOf(initialDeadlineDate) }
     var notes by remember(goalIdKey) { mutableStateOf(initNotes) }
+    var nameError by remember(goalIdKey) { mutableStateOf<String?>(null) }
+    var targetError by remember(goalIdKey) { mutableStateOf<String?>(null) }
+    var currentError by remember(goalIdKey) { mutableStateOf<String?>(null) }
     var showDatePicker by remember { mutableStateOf(false) }
     var showDiscardConfirm by remember { mutableStateOf(false) }
 
@@ -1648,60 +1766,113 @@ fun FinancialGoalEditorDialog(
         }
     }
 
-    AlertDialog(
-        onDismissRequest = requestDismiss,
-        containerColor = palette.surfaceElevated,
-        title = { Text(if (existing == null) "Nova meta financeira" else "Editar meta", color = palette.textPrimary) },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+    NexusDialog(
+        title = if (existing == null) "Nova meta financeira" else "Editar meta",
+        onDismiss = requestDismiss,
+        confirmLabel = "Salvar",
+        onConfirm = {
+            var hasError = false
+            if (name.isBlank()) {
+                nameError = "Informe o nome da meta."
+                hasError = true
+            }
+            val targetResult = DateTimeUtils.validateBrlAmountInput(
+                raw = targetInput,
+                allowBlankAsZero = false,
+                allowZero = false,
+                allowNegative = false,
+                blankErrorMessage = "Informe o valor desejado.",
+                nonPositiveMessage = "Informe um valor maior que zero."
+            )
+            if (targetResult is BrlAmountValidationResult.Invalid) {
+                targetError = targetResult.message
+                hasError = true
+            }
+            val currentResult = DateTimeUtils.validateBrlAmountInput(
+                raw = currentInput,
+                allowBlankAsZero = true,
+                allowZero = true,
+                allowNegative = false
+            )
+            if (currentResult is BrlAmountValidationResult.Invalid) {
+                currentError = currentResult.message
+                hasError = true
+            }
+            if (!hasError &&
+                targetResult is BrlAmountValidationResult.Valid &&
+                currentResult is BrlAmountValidationResult.Valid
             ) {
-                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nome *") }, singleLine = true)
-                OutlinedTextField(value = targetInput, onValueChange = { targetInput = it }, label = { Text("Valor desejado (R$) *") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
-                OutlinedTextField(value = currentInput, onValueChange = { currentInput = it }, label = { Text("Valor atual (R$)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = deadlineDate?.let { "Prazo: ${DateTimeUtils.formatDate(it)}" } ?: "Sem prazo",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = palette.textPrimary
-                    )
-                    Row {
-                        if (deadlineDate != null) {
-                            TextButton(onClick = { deadlineDate = null }) {
-                                Text("Limpar", color = palette.textSecondary)
-                            }
-                        }
-                        TextButton(onClick = { showDatePicker = true }) {
-                            Text(if (deadlineDate == null) "Definir" else "Alterar", color = palette.info)
-                        }
+                onSave(
+                    existing?.id,
+                    name.trim(),
+                    targetResult.cents,
+                    currentResult.cents,
+                    deadlineDate?.let { DateTimeUtils.localDateToEndOfDayEpoch(it) },
+                    notes
+                )
+            }
+        }
+    ) {
+        NexusTextField(
+            value = name,
+            onValueChange = {
+                name = it
+                nameError = null
+            },
+            label = "Nome *",
+            errorText = nameError
+        )
+        NexusTextField(
+            value = targetInput,
+            onValueChange = {
+                targetInput = it
+                targetError = null
+            },
+            label = "Valor desejado (R$) *",
+            placeholder = "0,00",
+            errorText = targetError,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+        )
+        NexusTextField(
+            value = currentInput,
+            onValueChange = {
+                currentInput = it
+                currentError = null
+            },
+            label = "Valor atual (R$)",
+            placeholder = "0,00",
+            errorText = currentError,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = deadlineDate?.let { "Prazo: ${DateTimeUtils.formatDate(it)}" } ?: "Sem prazo",
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.textPrimary
+            )
+            Row {
+                if (deadlineDate != null) {
+                    TextButton(onClick = { deadlineDate = null }) {
+                        Text("Limpar", color = palette.textSecondary)
                     }
                 }
-                OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Observações") })
-            }
-        },
-        confirmButton = {
-            Button(onClick = {
-                val target = DateTimeUtils.parseBrlToCents(targetInput) ?: return@Button
-                val current = DateTimeUtils.parseBrlToCents(currentInput) ?: 0L
-                if (name.isNotBlank() && target > 0L) {
-                    onSave(
-                        existing?.id,
-                        name,
-                        target,
-                        current,
-                        deadlineDate?.let { DateTimeUtils.localDateToEndOfDayEpoch(it) },
-                        notes
-                    )
+                TextButton(onClick = { showDatePicker = true }) {
+                    Text(if (deadlineDate == null) "Definir" else "Alterar", color = palette.info)
                 }
-            }) { Text("Salvar") }
-        },
-        dismissButton = { TextButton(onClick = requestDismiss) { Text("Cancelar") } }
-    )
+            }
+        }
+        NexusTextField(
+            value = notes,
+            onValueChange = { notes = it },
+            label = "Observações",
+            singleLine = false,
+            minLines = 2
+        )
+    }
 
     if (showDatePicker) {
         NexusDatePickerDialog(

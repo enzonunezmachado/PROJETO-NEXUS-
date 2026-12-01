@@ -42,17 +42,13 @@ import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.WarningAmber
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -81,9 +77,11 @@ import com.nexus.app.ui.AgendaFilterState
 import com.nexus.app.ui.AgendaViewMode
 import com.nexus.app.ui.components.NexusCard
 import com.nexus.app.ui.components.NexusEmptyState
+import com.nexus.app.ui.components.NexusFilterBottomSheet
 import com.nexus.app.ui.components.NexusGlassPill
 import com.nexus.app.ui.components.NexusGlassSurface
 import com.nexus.app.ui.components.NexusPageHeader
+import com.nexus.app.ui.components.NexusSwitch
 import com.nexus.app.ui.components.nexusTactileClickable
 import com.nexus.app.ui.components.parseHexColorOrDefault
 import com.nexus.app.ui.theme.ColoredBorderRole
@@ -751,7 +749,7 @@ private fun AgendaConflictNoticeCard(conflictCount: Int) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AgendaFilterBottomSheet(
     filter: AgendaFilterState,
@@ -767,63 +765,103 @@ private fun AgendaFilterBottomSheet(
         AgendaEngine.contextualCategoriesForKind(categories, filter.kindFilter)
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = palette.surfaceElevated
+    NexusFilterBottomSheet(
+        title = "Filtrar Agenda",
+        onClearFilters = onClearFilters,
+        onDismiss = onDismiss
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = "Tipo de registro",
+                style = MaterialTheme.typography.titleSmall,
+                color = palette.textPrimary
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
-                    text = "Filtrar Agenda",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = palette.textPrimary
-                )
-                TextButton(onClick = onClearFilters) {
-                    Text("Limpar filtros", color = palette.info)
+                val allSelected = filter.kindFilter == null
+                NexusGlassPill(
+                    selected = allSelected,
+                    onClick = { onKindFilterChange(null) }
+                ) {
+                    Text(
+                        text = "Tudo",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (allSelected) palette.background else palette.textPrimary
+                    )
+                }
+                AgendaOccurrenceKind.entries.forEach { kind ->
+                    val isSelected = filter.kindFilter == kind
+                    NexusGlassPill(
+                        selected = isSelected,
+                        onClick = {
+                            onKindFilterChange(if (isSelected) null else kind)
+                        }
+                    ) {
+                        Text(
+                            text = kind.label,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (isSelected) palette.background else palette.textPrimary
+                        )
+                    }
                 }
             }
+        }
 
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        HorizontalDivider(color = palette.border)
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = "Categoria",
+                style = MaterialTheme.typography.titleSmall,
+                color = palette.textPrimary
+            )
+            if (contextualCategories.isEmpty()) {
+                val emptyText = if (filter.kindFilter != null) {
+                    "Nenhuma categoria específica disponível para ${filter.kindFilter.label}."
+                } else {
+                    "Nenhuma categoria cadastrada."
+                }
                 Text(
-                    text = "Tipo de registro",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = palette.textPrimary
+                    text = emptyText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.textSecondary
                 )
+            } else {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    val allSelected = filter.kindFilter == null
+                    val allCats = filter.categoryFilterId == null
                     NexusGlassPill(
-                        selected = allSelected,
-                        onClick = { onKindFilterChange(null) }
+                        selected = allCats,
+                        onClick = { onCategoryFilterChange(null) }
                     ) {
                         Text(
-                            text = "Tudo",
+                            text = "Todas",
                             style = MaterialTheme.typography.labelMedium,
-                            color = if (allSelected) palette.background else palette.textPrimary
+                            color = if (allCats) palette.background else palette.textPrimary
                         )
                     }
-                    AgendaOccurrenceKind.entries.forEach { kind ->
-                        val isSelected = filter.kindFilter == kind
+                    contextualCategories.forEach { cat ->
+                        val isSelected = filter.categoryFilterId == cat.id
+                        val dotColor = parseHexColorOrDefault(cat.colorHex, palette.textSecondary)
                         NexusGlassPill(
                             selected = isSelected,
                             onClick = {
-                                onKindFilterChange(if (isSelected) null else kind)
+                                onCategoryFilterChange(if (isSelected) null else cat.id)
                             }
                         ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(if (isSelected) palette.background else dotColor)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = kind.label,
+                                text = cat.name,
                                 style = MaterialTheme.typography.labelMedium,
                                 color = if (isSelected) palette.background else palette.textPrimary
                             )
@@ -831,110 +869,32 @@ private fun AgendaFilterBottomSheet(
                     }
                 }
             }
+        }
 
+        if (filter.kindFilter == null || filter.kindFilter == AgendaOccurrenceKind.FINANCE) {
             HorizontalDivider(color = palette.border)
-
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "Categoria",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = palette.textPrimary
-                )
-                when {
-                    filter.kindFilter == null -> {
-                        Text(
-                            text = "Selecione um tipo acima para filtrar pelas categorias daquele módulo.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = palette.textSecondary
-                        )
-                    }
-                    contextualCategories.isEmpty() -> {
-                        Text(
-                            text = "Nenhuma categoria específica disponível para ${filter.kindFilter.label}.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = palette.textSecondary
-                        )
-                    }
-                    else -> {
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            val allCats = filter.categoryFilterId == null
-                            NexusGlassPill(
-                                selected = allCats,
-                                onClick = { onCategoryFilterChange(null) }
-                            ) {
-                                Text(
-                                    text = "Todas",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = if (allCats) palette.background else palette.textPrimary
-                                )
-                            }
-                            contextualCategories.forEach { cat ->
-                                val isSelected = filter.categoryFilterId == cat.id
-                                val dotColor = parseHexColorOrDefault(cat.colorHex, palette.textSecondary)
-                                NexusGlassPill(
-                                    selected = isSelected,
-                                    onClick = {
-                                        onCategoryFilterChange(if (isSelected) null else cat.id)
-                                    }
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(8.dp)
-                                            .clip(CircleShape)
-                                            .background(if (isSelected) palette.background else dotColor)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = cat.name,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = if (isSelected) palette.background else palette.textPrimary
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (filter.kindFilter == null || filter.kindFilter == AgendaOccurrenceKind.FINANCE) {
-                HorizontalDivider(color = palette.border)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Mostrar já pagos",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = palette.textPrimary
-                        )
-                        Text(
-                            text = "Exibe contas e faturas já liquidadas neste período.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = palette.textSecondary
-                        )
-                    }
-                    Switch(
-                        checked = filter.showPaid,
-                        onCheckedChange = onShowPaidChange
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Mostrar já pagos",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = palette.textPrimary
+                    )
+                    Text(
+                        text = "Exibe contas e faturas já liquidadas neste período.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = palette.textSecondary
                     )
                 }
-            }
-
-            Button(
-                onClick = onDismiss,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = palette.highlight,
-                    contentColor = palette.background
-                ),
-                shape = RoundedCornerShape(10.dp)
-            ) {
-                Text("Aplicar")
+                Spacer(modifier = Modifier.width(12.dp))
+                NexusSwitch(
+                    checked = filter.showPaid,
+                    onCheckedChange = onShowPaidChange
+                )
             }
         }
     }

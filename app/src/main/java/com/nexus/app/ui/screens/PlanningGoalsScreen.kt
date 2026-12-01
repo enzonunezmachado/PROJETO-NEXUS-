@@ -785,6 +785,7 @@ private fun GoalFullDetailScreen(
     val goal = details.goal
 
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    var pendingDeleteMilestone by remember { mutableStateOf<GoalMilestoneEntity?>(null) }
     var showMilestoneEditor by remember { mutableStateOf(false) }
     var editingMilestone by remember { mutableStateOf<GoalMilestoneEntity?>(null) }
     var showTaskPicker by remember { mutableStateOf(false) }
@@ -1040,7 +1041,8 @@ private fun GoalFullDetailScreen(
                             }) {
                                 Icon(Icons.Outlined.Edit, contentDescription = "Editar marco", tint = palette.textSecondary)
                             }
-                            IconButton(onClick = { onDeleteMilestone(milestone.id) }) {
+                            Spacer(modifier = Modifier.width(4.dp))
+                            IconButton(onClick = { pendingDeleteMilestone = milestone }) {
                                 Icon(Icons.Outlined.DeleteOutline, contentDescription = "Remover marco", tint = palette.danger)
                             }
                         }
@@ -1203,6 +1205,20 @@ private fun GoalFullDetailScreen(
                 onDeleteGoal()
             },
             onDismiss = { showDeleteConfirm = false }
+        )
+    }
+
+    pendingDeleteMilestone?.let { milestone ->
+        ConfirmDangerDialog(
+            title = "Remover marco?",
+            message = "Deseja remover o marco \"${milestone.title}\" do objetivo \"${goal.title}\"?",
+            confirmLabel = "Remover marco",
+            onConfirm = {
+                val targetId = milestone.id
+                pendingDeleteMilestone = null
+                onDeleteMilestone(targetId)
+            },
+            onDismiss = { pendingDeleteMilestone = null }
         )
     }
 

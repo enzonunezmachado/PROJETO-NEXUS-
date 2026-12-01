@@ -202,7 +202,10 @@ class NexusStage2UnitTests {
         val eventCat = CategoryEntity(id = "c-ev", name = "Show", colorHex = "#EC4899", scope = CategoryScope.EVENT, createdAt = 1L, updatedAt = 1L)
         val all = listOf(generalCat, taskCat, finCat, eventCat)
 
-        assertTrue(AgendaEngine.contextualCategoriesForKind(all, null).isEmpty())
+        assertEquals(
+            listOf("c-gen", "c-fin", "c-ev", "c-task"),
+            AgendaEngine.contextualCategoriesForKind(all, null).map { it.id }
+        )
         assertTrue(AgendaEngine.contextualCategoriesForKind(all, AgendaOccurrenceKind.PROJECT).isEmpty())
         assertEquals(listOf("c-gen", "c-task"), AgendaEngine.contextualCategoriesForKind(all, AgendaOccurrenceKind.TASK).map { it.id })
         assertEquals(listOf("c-gen", "c-fin"), AgendaEngine.contextualCategoriesForKind(all, AgendaOccurrenceKind.FINANCE).map { it.id })

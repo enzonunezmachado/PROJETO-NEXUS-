@@ -72,7 +72,9 @@ import com.nexus.app.domain.model.MarketPriceAlert
 import com.nexus.app.domain.model.MarketQuoteCalculations
 import com.nexus.app.domain.model.MarketQuoteUiState
 import com.nexus.app.notifications.NexusNotificationScheduler
+import com.nexus.app.ui.components.ConfirmDangerDialog
 import com.nexus.app.ui.components.NexusCard
+import com.nexus.app.ui.components.NexusSwitch
 import com.nexus.app.ui.market.MarketAlertRowPresentation
 import com.nexus.app.ui.theme.ColoredBorderRole
 import com.nexus.app.ui.theme.LocalNexusPalette
@@ -345,6 +347,7 @@ private fun MarketAlertRowItem(
 ) {
     val palette = LocalNexusPalette.current
     val alert = row.alert
+    var showDeleteConfirm by remember(alert.id) { mutableStateOf(false) }
     val rowModifier = if (onClick != null) {
         Modifier
             .fillMaxWidth()
@@ -453,7 +456,7 @@ private fun MarketAlertRowItem(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Switch(
+                    NexusSwitch(
                         checked = alert.isActive,
                         onCheckedChange = onToggleActive
                     )
@@ -465,31 +468,47 @@ private fun MarketAlertRowItem(
                 }
             }
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 IconButton(
                     onClick = onEdit,
-                    modifier = Modifier.size(32.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Edit,
                         contentDescription = "Editar alerta",
                         tint = palette.textSecondary,
-                        modifier = Modifier.size(17.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                 }
                 IconButton(
-                    onClick = onDelete,
-                    modifier = Modifier.size(32.dp)
+                    onClick = { showDeleteConfirm = true },
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.DeleteOutline,
                         contentDescription = "Excluir alerta",
                         tint = palette.danger,
-                        modifier = Modifier.size(17.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
         }
+    }
+
+    if (showDeleteConfirm) {
+        ConfirmDangerDialog(
+            title = "Excluir alerta de preço?",
+            message = "Deseja excluir o alerta de ${row.descriptor.displayName} (${row.conditionSummary})?",
+            confirmLabel = "Excluir alerta",
+            onConfirm = {
+                showDeleteConfirm = false
+                onDelete()
+            },
+            onDismiss = { showDeleteConfirm = false }
+        )
     }
 }
 

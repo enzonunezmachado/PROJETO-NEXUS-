@@ -862,14 +862,15 @@ object AgendaEngine {
 
     /**
      * Retorna apenas categorias compatíveis com o tipo selecionado na Agenda.
-     * Quando "Tudo" (kind == null) ou Projetos estão ativos, não mistura categorias de módulos distintos.
+     * Quando "Tudo" (kind == null) está ativo, libera todas as categorias ordenadas;
+     * Projetos não possuem categoria própria.
      */
     fun contextualCategoriesForKind(
         categories: List<CategoryEntity>,
         kind: AgendaOccurrenceKind?
     ): List<CategoryEntity> {
         val targetScope = when (kind) {
-            null -> return emptyList()
+            null -> return categories.sortedBy { it.name.lowercase() }
             AgendaOccurrenceKind.TASK -> CategoryScope.TASK
             AgendaOccurrenceKind.APPOINTMENT -> CategoryScope.APPOINTMENT
             AgendaOccurrenceKind.EVENT -> CategoryScope.EVENT

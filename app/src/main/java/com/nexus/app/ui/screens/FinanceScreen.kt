@@ -24,10 +24,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Add
@@ -38,27 +36,17 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
-import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.Savings
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -75,6 +63,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.nexus.app.core.BrlAmountValidationResult
 import com.nexus.app.core.DateTimeUtils
 import com.nexus.app.data.db.entity.AuditHistoryEntity
 import com.nexus.app.data.db.entity.CategoryEntity
@@ -87,8 +76,6 @@ import com.nexus.app.domain.model.CardWithStatements
 import com.nexus.app.domain.model.CategoryScope
 import com.nexus.app.domain.model.FinancialStatus
 import com.nexus.app.domain.model.InstallmentPurchaseWithItems
-import com.nexus.app.domain.model.MarketAssetCatalog
-import com.nexus.app.domain.model.MarketQuoteCalculations
 import com.nexus.app.domain.model.MarketQuoteUiState
 import com.nexus.app.domain.model.PaymentMethod
 import com.nexus.app.domain.model.StatementStatus
@@ -102,15 +89,17 @@ import com.nexus.app.ui.FinanceFilterState
 import com.nexus.app.ui.FinanceTabMode
 import com.nexus.app.ui.components.AlertBannerCard
 import com.nexus.app.ui.components.AlertSeverity
-import com.nexus.app.ui.components.MarketChangeBadge
-import com.nexus.app.ui.components.MarketModalityBadge
-import com.nexus.app.ui.components.MarketStatusBannerRow
+import com.nexus.app.ui.components.ConfirmDangerDialog
 import com.nexus.app.ui.components.MonthYearSelectorBar
 import com.nexus.app.ui.components.NexusCard
+import com.nexus.app.ui.components.NexusDialog
 import com.nexus.app.ui.components.NexusEmptyState
+import com.nexus.app.ui.components.NexusFilterBottomSheet
 import com.nexus.app.ui.components.NexusGlassPill
 import com.nexus.app.ui.components.NexusGlassSegmentedControl
 import com.nexus.app.ui.components.NexusGlassSurface
+import com.nexus.app.ui.components.NexusSwitch
+import com.nexus.app.ui.components.NexusTextField
 import com.nexus.app.ui.components.SectionHeader
 import com.nexus.app.ui.components.charts.BarGroupChart
 import com.nexus.app.ui.components.charts.BarGroupEntry
@@ -1322,7 +1311,7 @@ private fun TransactionsTabContent(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FinanceFilterBottomSheet(
     filter: FinanceFilterState,
@@ -1335,109 +1324,76 @@ private fun FinanceFilterBottomSheet(
     onDismiss: () -> Unit
 ) {
     val palette = LocalNexusPalette.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = palette.surface
+    NexusFilterBottomSheet(
+        title = "Filtrar lançamentos",
+        onClearFilters = onClearFilters,
+        onDismiss = onDismiss
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("Filtrar lançamentos", style = MaterialTheme.typography.titleLarge, color = palette.textPrimary)
-                TextButton(onClick = onClearFilters) {
-                    Text("Limpar filtros", color = palette.textSecondary)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Tipo", style = MaterialTheme.typography.labelLarge, color = palette.textSecondary)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val allTypes = filter.typeFilter == null
+                NexusGlassPill(selected = allTypes, onClick = { onTypeFilterChange(null) }) {
+                    Text("Todos", style = MaterialTheme.typography.labelMedium, color = if (allTypes) palette.background else palette.textPrimary)
+                }
+                TransactionType.entries.forEach { t ->
+                    val isSel = filter.typeFilter == t
+                    NexusGlassPill(selected = isSel, onClick = { onTypeFilterChange(if (isSel) null else t) }) {
+                        Text(t.label, style = MaterialTheme.typography.labelMedium, color = if (isSel) palette.background else palette.textPrimary)
+                    }
                 }
             }
+        }
 
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Situação", style = MaterialTheme.typography.labelLarge, color = palette.textSecondary)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val allStatus = filter.statusFilter == null
+                NexusGlassPill(selected = allStatus, onClick = { onStatusFilterChange(null) }) {
+                    Text("Todas", style = MaterialTheme.typography.labelMedium, color = if (allStatus) palette.background else palette.textPrimary)
+                }
+                FinancialStatus.entries.forEach { st ->
+                    val isSel = filter.statusFilter == st
+                    NexusGlassPill(selected = isSel, onClick = { onStatusFilterChange(if (isSel) null else st) }) {
+                        Text(st.label, style = MaterialTheme.typography.labelMedium, color = if (isSel) palette.background else palette.textPrimary)
+                    }
+                }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Forma de pagamento", style = MaterialTheme.typography.labelLarge, color = palette.textSecondary)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val allPm = filter.paymentMethodFilter == null
+                NexusGlassPill(selected = allPm, onClick = { onPaymentMethodFilterChange(null) }) {
+                    Text("Todas", style = MaterialTheme.typography.labelMedium, color = if (allPm) palette.background else palette.textPrimary)
+                }
+                PaymentMethod.entries.forEach { pm ->
+                    val isSel = filter.paymentMethodFilter == pm
+                    NexusGlassPill(selected = isSel, onClick = { onPaymentMethodFilterChange(if (isSel) null else pm) }) {
+                        Text(pm.label, style = MaterialTheme.typography.labelMedium, color = if (isSel) palette.background else palette.textPrimary)
+                    }
+                }
+            }
+        }
+
+        if (categories.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Tipo", style = MaterialTheme.typography.labelLarge, color = palette.textSecondary)
+                Text("Categoria", style = MaterialTheme.typography.labelLarge, color = palette.textSecondary)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val allTypes = filter.typeFilter == null
-                    NexusGlassPill(selected = allTypes, onClick = { onTypeFilterChange(null) }) {
-                        Text("Todos", style = MaterialTheme.typography.labelMedium, color = if (allTypes) palette.background else palette.textPrimary)
+                    val allCat = filter.selectedCategoryFilterId == null
+                    NexusGlassPill(selected = allCat, onClick = { onCategoryFilterChange(null) }) {
+                        Text("Todas", style = MaterialTheme.typography.labelMedium, color = if (allCat) palette.background else palette.textPrimary)
                     }
-                    TransactionType.entries.forEach { t ->
-                        val isSel = filter.typeFilter == t
-                        NexusGlassPill(selected = isSel, onClick = { onTypeFilterChange(if (isSel) null else t) }) {
-                            Text(t.label, style = MaterialTheme.typography.labelMedium, color = if (isSel) palette.background else palette.textPrimary)
+                    categories.forEach { cat ->
+                        val isSel = filter.selectedCategoryFilterId == cat.id
+                        NexusGlassPill(selected = isSel, onClick = { onCategoryFilterChange(if (isSel) null else cat.id) }) {
+                            Text(cat.name, style = MaterialTheme.typography.labelMedium, color = if (isSel) palette.background else palette.textPrimary)
                         }
                     }
                 }
             }
-
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Situação", style = MaterialTheme.typography.labelLarge, color = palette.textSecondary)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val allStatus = filter.statusFilter == null
-                    NexusGlassPill(selected = allStatus, onClick = { onStatusFilterChange(null) }) {
-                        Text("Todas", style = MaterialTheme.typography.labelMedium, color = if (allStatus) palette.background else palette.textPrimary)
-                    }
-                    FinancialStatus.entries.forEach { st ->
-                        val isSel = filter.statusFilter == st
-                        NexusGlassPill(selected = isSel, onClick = { onStatusFilterChange(if (isSel) null else st) }) {
-                            Text(st.label, style = MaterialTheme.typography.labelMedium, color = if (isSel) palette.background else palette.textPrimary)
-                        }
-                    }
-                }
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Forma de pagamento", style = MaterialTheme.typography.labelLarge, color = palette.textSecondary)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val allPm = filter.paymentMethodFilter == null
-                    NexusGlassPill(selected = allPm, onClick = { onPaymentMethodFilterChange(null) }) {
-                        Text("Todas", style = MaterialTheme.typography.labelMedium, color = if (allPm) palette.background else palette.textPrimary)
-                    }
-                    PaymentMethod.entries.forEach { pm ->
-                        val isSel = filter.paymentMethodFilter == pm
-                        NexusGlassPill(selected = isSel, onClick = { onPaymentMethodFilterChange(if (isSel) null else pm) }) {
-                            Text(pm.label, style = MaterialTheme.typography.labelMedium, color = if (isSel) palette.background else palette.textPrimary)
-                        }
-                    }
-                }
-            }
-
-            if (categories.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Categoria", style = MaterialTheme.typography.labelLarge, color = palette.textSecondary)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        val allCat = filter.selectedCategoryFilterId == null
-                        NexusGlassPill(selected = allCat, onClick = { onCategoryFilterChange(null) }) {
-                            Text("Todas", style = MaterialTheme.typography.labelMedium, color = if (allCat) palette.background else palette.textPrimary)
-                        }
-                        categories.forEach { cat ->
-                            val isSel = filter.selectedCategoryFilterId == cat.id
-                            NexusGlassPill(selected = isSel, onClick = { onCategoryFilterChange(if (isSel) null else cat.id) }) {
-                                Text(cat.name, style = MaterialTheme.typography.labelMedium, color = if (isSel) palette.background else palette.textPrimary)
-                            }
-                        }
-                    }
-                }
-            }
-
-            Button(
-                onClick = onDismiss,
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = palette.highlight,
-                    contentColor = palette.background
-                ),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Text("Aplicar", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold))
-            }
-            Spacer(modifier = Modifier.height(12.dp))
         }
     }
 }
@@ -1465,7 +1421,7 @@ fun TransactionRowCard(
         ) {
             IconButton(
                 onClick = onToggleSettle,
-                modifier = Modifier.size(32.dp)
+                modifier = Modifier.size(48.dp)
             ) {
                 Icon(
                     imageVector = if (isSettled) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
@@ -1474,10 +1430,11 @@ fun TransactionRowCard(
                         FinancialStatus.SETTLED -> palette.positive
                         FinancialStatus.OVERDUE -> palette.danger
                         else -> palette.textSecondary
-                    }
+                    },
+                    modifier = Modifier.size(22.dp)
                 )
             }
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(4.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = tx.description,
@@ -1527,6 +1484,8 @@ private fun CardsTabContent(
     onOpenTransaction: (String) -> Unit
 ) {
     val palette = LocalNexusPalette.current
+    var pendingDeleteInstallment by remember { mutableStateOf<InstallmentPurchaseWithItems?>(null) }
+    var pendingDeleteRecurring by remember { mutableStateOf<RecurringRuleEntity?>(null) }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val isWide = maxWidth >= 680.dp
@@ -1698,6 +1657,8 @@ private fun RecurringAndInstallmentsTabContent(
     onDeleteRecurringRule: (String) -> Unit
 ) {
     val palette = LocalNexusPalette.current
+    var pendingDeleteInstallment by remember { mutableStateOf<InstallmentPurchaseWithItems?>(null) }
+    var pendingDeleteRecurring by remember { mutableStateOf<RecurringRuleEntity?>(null) }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val isWide = maxWidth >= 680.dp
@@ -1756,7 +1717,10 @@ private fun RecurringAndInstallmentsTabContent(
                                 color = palette.textSecondary
                             )
                         }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             if (item.remainingCents > 0L) {
                                 TextButton(onClick = { onSettleRemainingInstallments(p.id) }) {
                                     Text("Quitar", color = palette.positive)
@@ -1764,7 +1728,7 @@ private fun RecurringAndInstallmentsTabContent(
                             } else {
                                 Text("Quitado", style = MaterialTheme.typography.labelMedium, color = palette.positive)
                             }
-                            IconButton(onClick = { onDeleteInstallmentPurchase(p.id) }) {
+                            IconButton(onClick = { pendingDeleteInstallment = item }) {
                                 Icon(
                                     imageVector = Icons.Outlined.DeleteOutline,
                                     contentDescription = "Excluir parcelamento",
@@ -1843,12 +1807,15 @@ private fun RecurringAndInstallmentsTabContent(
                                 color = palette.textSecondary
                             )
                         }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Switch(
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            NexusSwitch(
                                 checked = rule.isActive,
                                 onCheckedChange = { onToggleRecurringActive(rule) }
                             )
-                            IconButton(onClick = { onDeleteRecurringRule(rule.id) }) {
+                            IconButton(onClick = { pendingDeleteRecurring = rule }) {
                                 Icon(
                                     imageVector = Icons.Outlined.DeleteOutline,
                                     contentDescription = "Excluir recorrência",
@@ -1861,6 +1828,34 @@ private fun RecurringAndInstallmentsTabContent(
             }
         }
         }
+    }
+
+    pendingDeleteInstallment?.let { item ->
+        ConfirmDangerDialog(
+            title = "Excluir parcelamento?",
+            message = "Deseja excluir \"${item.purchase.description}\" e suas parcelas futuras vinculadas? Esta ação não pode ser desfeita.",
+            confirmLabel = "Excluir parcelamento",
+            onConfirm = {
+                val targetId = item.purchase.id
+                pendingDeleteInstallment = null
+                onDeleteInstallmentPurchase(targetId)
+            },
+            onDismiss = { pendingDeleteInstallment = null }
+        )
+    }
+
+    pendingDeleteRecurring?.let { rule ->
+        ConfirmDangerDialog(
+            title = "Excluir recorrência?",
+            message = "Deseja excluir a regra recorrente \"${rule.title}\"? Lançamentos já liquidados serão mantidos.",
+            confirmLabel = "Excluir recorrência",
+            onConfirm = {
+                val targetId = rule.id
+                pendingDeleteRecurring = null
+                onDeleteRecurringRule(targetId)
+            },
+            onDismiss = { pendingDeleteRecurring = null }
+        )
     }
 }
 
@@ -1884,6 +1879,9 @@ private fun PlanningAndLoansTabContent(
 ) {
     val palette = LocalNexusPalette.current
     var goalAmountDialogTarget by remember { mutableStateOf<FinancialGoalEntity?>(null) }
+    var pendingDeleteBudget by remember { mutableStateOf<BudgetProgress?>(null) }
+    var pendingDeleteGoal by remember { mutableStateOf<FinancialGoalEntity?>(null) }
+    var pendingDeleteLoan by remember { mutableStateOf<LoanEntity?>(null) }
     val monthLabel = remember(selectedMonth) {
         selectedMonth.format(DateTimeFormatter.ofPattern("MM/yyyy", DateTimeUtils.LOCALE_PT_BR))
     }
@@ -1941,8 +1939,8 @@ private fun PlanningAndLoansTabContent(
                                 exceededCents = bp.exceededCents
                             )
                         }
-                        IconButton(onClick = { onDeleteBudget(bp.budget.id) }) {
-                            Icon(Icons.Outlined.DeleteOutline, contentDescription = "Remover orçamento", tint = palette.textSecondary)
+                        IconButton(onClick = { pendingDeleteBudget = bp }) {
+                            Icon(Icons.Outlined.DeleteOutline, contentDescription = "Remover orçamento", tint = palette.danger)
                         }
                     }
                 }
@@ -2002,12 +2000,15 @@ private fun PlanningAndLoansTabContent(
                                 color = if (pct >= 100) palette.positive else palette.textSecondary
                             )
                         }
-                        Row {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             TextButton(onClick = { goalAmountDialogTarget = goal }) {
                                 Text("Atualizar", color = palette.info)
                             }
-                            IconButton(onClick = { onDeleteGoal(goal.id) }) {
-                                Icon(Icons.Outlined.DeleteOutline, contentDescription = "Excluir", tint = palette.textSecondary)
+                            IconButton(onClick = { pendingDeleteGoal = goal }) {
+                                Icon(Icons.Outlined.DeleteOutline, contentDescription = "Excluir", tint = palette.danger)
                             }
                         }
                     }
@@ -2082,14 +2083,17 @@ private fun PlanningAndLoansTabContent(
                                 )
                             }
                         }
-                        Row {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             if (!done) {
                                 TextButton(onClick = { onPayLoanInstallment(loan) }) {
                                     Text("Pagar parcela", color = palette.positive)
                                 }
                             }
-                            IconButton(onClick = { onDeleteLoan(loan.id) }) {
-                                Icon(Icons.Outlined.DeleteOutline, contentDescription = "Excluir", tint = palette.textSecondary)
+                            IconButton(onClick = { pendingDeleteLoan = loan }) {
+                                Icon(Icons.Outlined.DeleteOutline, contentDescription = "Excluir", tint = palette.danger)
                             }
                         }
                     }
@@ -2139,468 +2143,92 @@ private fun PlanningAndLoansTabContent(
 
     goalAmountDialogTarget?.let { goal ->
         var amountInput by remember(goal.id) {
-            mutableStateOf(DateTimeUtils.centsToInputString(goal.currentAmountCents))
+            mutableStateOf(
+                if (goal.currentAmountCents == 0L) "0,00"
+                else DateTimeUtils.centsToInputString(goal.currentAmountCents)
+            )
         }
-        AlertDialog(
-            onDismissRequest = { goalAmountDialogTarget = null },
-            containerColor = palette.surfaceElevated,
-            title = { Text("Atualizar progresso", color = palette.textPrimary) },
-            text = {
-                OutlinedTextField(
-                    value = amountInput,
-                    onValueChange = { amountInput = it },
-                    label = { Text("Valor acumulado (R$)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true
-                )
-            },
-            confirmButton = {
-                Button(onClick = {
-                    val cents = DateTimeUtils.parseBrlToCents(amountInput) ?: 0L
-                    onUpdateGoalAmount(goal, cents)
-                    goalAmountDialogTarget = null
-                }) {
-                    Text("Salvar")
+        var amountError by remember(goal.id) { mutableStateOf<String?>(null) }
+
+        NexusDialog(
+            title = "Atualizar progresso",
+            subtitle = goal.name,
+            onDismiss = { goalAmountDialogTarget = null },
+            confirmLabel = "Salvar",
+            onConfirm = {
+                when (
+                    val result = DateTimeUtils.validateBrlAmountInput(
+                        raw = amountInput,
+                        allowBlankAsZero = false,
+                        allowZero = true,
+                        allowNegative = false,
+                        blankErrorMessage = "Informe o valor acumulado (ou 0,00)."
+                    )
+                ) {
+                    is BrlAmountValidationResult.Invalid -> {
+                        amountError = result.message
+                    }
+                    is BrlAmountValidationResult.Valid -> {
+                        onUpdateGoalAmount(goal, result.cents)
+                        goalAmountDialogTarget = null
+                    }
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = { goalAmountDialogTarget = null }) { Text("Cancelar") }
             }
+        ) {
+            NexusTextField(
+                value = amountInput,
+                onValueChange = {
+                    amountInput = it
+                    amountError = null
+                },
+                label = "Valor acumulado (R$)",
+                placeholder = "0,00",
+                errorText = amountError,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+            )
+        }
+    }
+
+    pendingDeleteBudget?.let { bp ->
+        ConfirmDangerDialog(
+            title = "Remover orçamento?",
+            message = "Deseja remover o limite mensal de \"${bp.category.name}\" em $monthLabel? Seus lançamentos não serão apagados.",
+            confirmLabel = "Remover orçamento",
+            onConfirm = {
+                val targetId = bp.budget.id
+                pendingDeleteBudget = null
+                onDeleteBudget(targetId)
+            },
+            onDismiss = { pendingDeleteBudget = null }
         )
     }
-}
 
-@Composable
-private fun UsdBrlQuoteCard(
-    state: MarketQuoteUiState,
-    onRefresh: () -> Unit,
-    onOpenDetail: () -> Unit
-) {
-    val palette = LocalNexusPalette.current
-    val quote = state.quote
-
-    NexusCard(
-        modifier = Modifier.fillMaxWidth(),
-        onClick = onOpenDetail
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.weight(1f)
-            ) {
-                Text(
-                    text = "Dólar (USD/BRL)",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = palette.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (quote != null) {
-                    MarketModalityBadge(label = quote.modality.labelFor(quote.assetCode))
-                }
-            }
-
-            IconButton(
-                onClick = onRefresh,
-                enabled = !state.isRefreshing,
-                modifier = Modifier.size(36.dp)
-            ) {
-                if (state.isRefreshing) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
-                        color = palette.highlight
-                    )
-                } else {
-                    Icon(
-                        imageVector = Icons.Outlined.Refresh,
-                        contentDescription = "Atualizar cotação USD/BRL",
-                        tint = palette.highlight,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        if (quote != null) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = MarketQuoteCalculations.formatBrlRate(quote.price),
-                    style = MaterialTheme.typography.headlineMedium.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        fontFeatureSettings = "tnum"
-                    ),
-                    color = palette.textPrimary
-                )
-
-                val changePct = quote.changePercent
-                if (changePct != null) {
-                    MarketChangeBadge(
-                        changePercent = changePct,
-                        trend = quote.trend,
-                        periodLabel = quote.variationPeriodLabel
-                    )
-                } else {
-                    Text(
-                        text = "Variação indisponível",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = palette.textSecondary
-                    )
-                }
-            }
-
-            if (quote.bidPrice != null && quote.askPrice != null && quote.bidPrice != quote.askPrice) {
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "Compra: ${MarketQuoteCalculations.formatBrlRate(quote.bidPrice)} • Venda: ${MarketQuoteCalculations.formatBrlRate(quote.askPrice)}",
-                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                    color = palette.textSecondary
-                )
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-            HorizontalDivider(color = palette.border)
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Fonte: ${quote.sourceName}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = palette.textSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "Atualizado em ${DateTimeUtils.formatDateTime(quote.sourceTimestampEpochMs)}",
-                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                    color = palette.textSecondary,
-                    maxLines = 1
-                )
-            }
-
-            MarketStatusBannerRow(state = state)
-        } else {
-            Text(
-                text = if (state.isRefreshing) "Consultando cotação..." else "Cotação ainda não carregada",
-                style = MaterialTheme.typography.bodyMedium,
-                color = palette.textPrimary
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = state.statusMessage ?: "Conecte-se à internet para obter a cotação USD/BRL.",
-                style = MaterialTheme.typography.labelSmall,
-                color = if (state.isOffline || state.lastRefreshFailed) palette.warning else palette.textSecondary
-            )
-            if (!state.isRefreshing) {
-                Spacer(modifier = Modifier.height(8.dp))
-                OutlinedButton(
-                    onClick = onRefresh,
-                    shape = RoundedCornerShape(8.dp),
-                    border = BorderStroke(1.dp, palette.border),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Refresh,
-                        contentDescription = null,
-                        tint = palette.highlight,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Tentar novamente", color = palette.textPrimary, style = MaterialTheme.typography.labelMedium)
-                }
-            }
-        }
+    pendingDeleteGoal?.let { goal ->
+        ConfirmDangerDialog(
+            title = "Excluir meta financeira?",
+            message = "Deseja excluir a meta \"${goal.name}\"? Esta ação não pode ser desfeita.",
+            confirmLabel = "Excluir meta",
+            onConfirm = {
+                val targetId = goal.id
+                pendingDeleteGoal = null
+                onDeleteGoal(targetId)
+            },
+            onDismiss = { pendingDeleteGoal = null }
+        )
     }
-}
 
-@Composable
-private fun CompactCurrencyQuoteCard(
-    descriptor: MarketAssetCatalog.AssetDescriptor,
-    state: MarketQuoteUiState,
-    onRefresh: () -> Unit,
-    onOpenDetail: () -> Unit
-) {
-    val palette = LocalNexusPalette.current
-    val quote = state.quote
-
-    NexusCard(
-        modifier = Modifier.fillMaxWidth(),
-        onClick = onOpenDetail
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.weight(1f)
-            ) {
-                Text(
-                    text = descriptor.displayName,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = palette.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (quote != null) {
-                    MarketModalityBadge(label = quote.modality.labelFor(quote.assetCode))
-                }
-            }
-
-            IconButton(
-                onClick = onRefresh,
-                enabled = !state.isRefreshing,
-                modifier = Modifier.size(34.dp)
-            ) {
-                if (state.isRefreshing) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
-                        strokeWidth = 2.dp,
-                        color = palette.highlight
-                    )
-                } else {
-                    Icon(
-                        imageVector = Icons.Outlined.Refresh,
-                        contentDescription = "Atualizar ${descriptor.displayName}",
-                        tint = palette.highlight,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(4.dp))
-
-        if (quote != null) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = MarketQuoteCalculations.formatPrice(quote.price, descriptor.category),
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        fontFeatureSettings = "tnum"
-                    ),
-                    color = palette.textPrimary
-                )
-
-                val changePct = quote.changePercent
-                if (changePct != null) {
-                    MarketChangeBadge(
-                        changePercent = changePct,
-                        trend = quote.trend,
-                        periodLabel = quote.variationPeriodLabel
-                    )
-                } else {
-                    Text(
-                        text = "Variação indisponível",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = palette.textSecondary
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(6.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Fonte: ${quote.sourceName}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = palette.textSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = DateTimeUtils.formatDateTime(quote.sourceTimestampEpochMs),
-                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                    color = palette.textSecondary,
-                    maxLines = 1
-                )
-            }
-            MarketStatusBannerRow(state = state)
-        } else {
-            Text(
-                text = if (state.isRefreshing) {
-                    "Consultando cotação..."
-                } else {
-                    state.statusMessage ?: "Sem cotação salva — toque para atualizar"
-                },
-                style = MaterialTheme.typography.labelSmall,
-                color = if (state.isOffline || state.lastRefreshFailed) palette.warning else palette.textSecondary
-            )
-        }
-    }
-}
-
-@Composable
-private fun CryptoQuotesCard(
-    descriptors: List<MarketAssetCatalog.AssetDescriptor>,
-    states: Map<String, MarketQuoteUiState>,
-    onRefreshAsset: (String) -> Unit,
-    onOpenDetail: (String) -> Unit
-) {
-    val palette = LocalNexusPalette.current
-
-    NexusCard(modifier = Modifier.fillMaxWidth()) {
-        descriptors.forEachIndexed { index, descriptor ->
-            if (index > 0) {
-                Spacer(modifier = Modifier.height(10.dp))
-                HorizontalDivider(color = palette.border)
-                Spacer(modifier = Modifier.height(10.dp))
-            }
-            val state = states[descriptor.code] ?: MarketQuoteUiState(assetCode = descriptor.code)
-            val quote = state.quote
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable { onOpenDetail(descriptor.code) }
-                    .padding(vertical = 2.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                text = descriptor.displayName,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = palette.textPrimary,
-                                maxLines = 1
-                            )
-                            Text(
-                                text = "${descriptor.baseSymbol}/${descriptor.quoteSymbol}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = palette.textSecondary,
-                                maxLines = 1
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(2.dp))
-                        if (quote != null) {
-                            Text(
-                                text = MarketQuoteCalculations.formatPrice(quote.price, descriptor.category),
-                                style = MaterialTheme.typography.titleLarge.copy(
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontFeatureSettings = "tnum"
-                                ),
-                                color = palette.textPrimary
-                            )
-                        } else {
-                            Text(
-                                text = if (state.isRefreshing) "Consultando..." else "R$ --",
-                                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
-                                color = palette.textSecondary
-                            )
-                        }
-                    }
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        if (quote?.changePercent != null) {
-                            MarketChangeBadge(
-                                changePercent = quote.changePercent,
-                                trend = quote.trend,
-                                periodLabel = quote.variationPeriodLabel
-                            )
-                        } else if (quote != null) {
-                            Text(
-                                text = "Var. indisponível",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = palette.textSecondary
-                            )
-                        }
-
-                        IconButton(
-                            onClick = { onRefreshAsset(descriptor.code) },
-                            enabled = !state.isRefreshing,
-                            modifier = Modifier.size(32.dp)
-                        ) {
-                            if (state.isRefreshing) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(15.dp),
-                                    strokeWidth = 2.dp,
-                                    color = palette.highlight
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Outlined.Refresh,
-                                    contentDescription = "Atualizar ${descriptor.displayName}",
-                                    tint = palette.highlight,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(4.dp))
-                if (quote != null) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "${quote.sourceName} · ${quote.modality.labelFor(quote.assetCode)}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = palette.textSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = DateTimeUtils.formatDateTime(quote.sourceTimestampEpochMs),
-                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                            color = palette.textSecondary,
-                            maxLines = 1
-                        )
-                    }
-                } else {
-                    Text(
-                        text = state.statusMessage ?: "Conecte-se à internet para carregar ${descriptor.baseSymbol}/BRL",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (state.isOffline || state.lastRefreshFailed) palette.warning else palette.textSecondary
-                    )
-                }
-
-                MarketStatusBannerRow(state = state)
-            }
-        }
+    pendingDeleteLoan?.let { loan ->
+        ConfirmDangerDialog(
+            title = "Excluir empréstimo?",
+            message = "Deseja excluir o registro de \"${loan.creditor}\"? Lançamentos já registrados no extrato serão mantidos.",
+            confirmLabel = "Excluir empréstimo",
+            onConfirm = {
+                val targetId = loan.id
+                pendingDeleteLoan = null
+                onDeleteLoan(targetId)
+            },
+            onDismiss = { pendingDeleteLoan = null }
+        )
     }
 }
 

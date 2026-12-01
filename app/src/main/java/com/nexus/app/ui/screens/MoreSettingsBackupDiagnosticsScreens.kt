@@ -470,6 +470,7 @@ fun SettingsScreen(
         mutableStateOf(personalization.greetingTemplate)
     }
     var editingCategory by remember { mutableStateOf<CategoryEntity?>(null) }
+    var pendingDeleteCategory by remember { mutableStateOf<CategoryEntity?>(null) }
     var showCreateCategory by remember { mutableStateOf(false) }
     var factoryResetDialogStep by remember { mutableStateOf(0) }
     var factoryResetAcknowledged by remember { mutableStateOf(false) }
@@ -1036,7 +1037,8 @@ fun SettingsScreen(
                         IconButton(onClick = { editingCategory = cat }) {
                             Icon(Icons.Outlined.Edit, contentDescription = "Editar categoria")
                         }
-                        IconButton(onClick = { onDeleteCategory(cat.id) }) {
+                        Spacer(modifier = Modifier.width(4.dp))
+                        IconButton(onClick = { pendingDeleteCategory = cat }) {
                             Icon(Icons.Outlined.DeleteOutline, contentDescription = "Excluir categoria", tint = palette.danger)
                         }
                     }
@@ -1120,6 +1122,20 @@ fun SettingsScreen(
                 showCreateCategory = false
                 editingCategory = null
             }
+        )
+    }
+
+    pendingDeleteCategory?.let { cat ->
+        ConfirmDangerDialog(
+            title = "Excluir categoria?",
+            message = "Deseja excluir a categoria \"${cat.name}\"? Itens vinculados permanecerão sem categoria.",
+            confirmLabel = "Excluir categoria",
+            onConfirm = {
+                val targetId = cat.id
+                pendingDeleteCategory = null
+                onDeleteCategory(targetId)
+            },
+            onDismiss = { pendingDeleteCategory = null }
         )
     }
 

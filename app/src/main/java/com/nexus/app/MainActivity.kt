@@ -108,6 +108,7 @@ import com.nexus.app.ui.components.FloatingDockTabItem
 import com.nexus.app.ui.components.NexusFloatingGlassDock
 import com.nexus.app.ui.components.NexusGeminiSparkleIcon
 import com.nexus.app.ui.components.NexusGlassPill
+import com.nexus.app.ui.components.NexusSnackbar
 import com.nexus.app.ui.components.NexusWordmark
 import com.nexus.app.ui.screens.AgendaScreen
 import com.nexus.app.ui.screens.AppointmentEditorSheet
@@ -117,7 +118,6 @@ import com.nexus.app.ui.screens.CreditCardEditorSheet
 import com.nexus.app.ui.screens.DashboardCustomizationScreen
 import com.nexus.app.ui.screens.DeclaredBalanceDialog
 import com.nexus.app.ui.screens.DiagnosticsScreen
-import com.nexus.app.ui.screens.EventDetailSheet
 import com.nexus.app.ui.screens.EventEditorSheet
 import com.nexus.app.ui.screens.EventsScreen
 import com.nexus.app.ui.screens.GeminiSmartInputSheet
@@ -698,8 +698,16 @@ private fun NexusAppRoot(
             snackbarHost = {
                 SnackbarHost(
                     hostState = snackbarHostState,
-                    modifier = Modifier.padding(bottom = if (subRoute == SubRoute.None) 84.dp else 0.dp)
-                )
+                    modifier = Modifier
+                        .navigationBarsPadding()
+                        .padding(
+                            start = 16.dp,
+                            end = 16.dp,
+                            bottom = if (subRoute == SubRoute.None) 92.dp else 16.dp
+                        )
+                ) { data ->
+                    NexusSnackbar(snackbarData = data)
+                }
             },
             topBar = {
                 if (subRoute == SubRoute.None) {
