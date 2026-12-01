@@ -33,6 +33,7 @@ import androidx.compose.material.icons.outlined.DashboardCustomize
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Repeat
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -1176,51 +1177,82 @@ fun AppointmentCompactCard(
         elevated = true,
         onClick = onClick
     ) {
-        Text(
-            text = appt.title,
-            style = MaterialTheme.typography.titleMedium,
-            color = palette.textPrimary
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        val isRecurring = item.recurrenceId != null || item.isVirtualRecurrence
-        val meta = buildList {
-            if (isRecurring) add("Recorrente")
-            add(timeSummary)
-            item.category?.let { add(it.name) }
-            if (appt.location.isNotBlank()) add(appt.location)
-        }.joinToString(" · ")
         Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            if (isRecurring) {
+            val badgeColor = if (showConflictAlert && item.hasConflict) palette.warning else palette.textPrimary
+            val badgeBorder = if (showConflictAlert && item.hasConflict) {
+                palette.warning.copy(alpha = if (palette.isDark) 0.65f else 0.85f)
+            } else {
+                palette.border
+            }
+            Box(
+                modifier = Modifier
+                    .padding(top = 2.dp)
+                    .size(32.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(badgeColor.copy(alpha = if (showConflictAlert && item.hasConflict) 0.14f else 0.08f))
+                    .border(BorderStroke(1.dp, badgeBorder), RoundedCornerShape(10.dp)),
+                contentAlignment = Alignment.Center
+            ) {
                 Icon(
-                    imageVector = Icons.Outlined.Repeat,
-                    contentDescription = "Compromisso recorrente",
-                    tint = palette.accentNeon,
-                    modifier = Modifier.size(13.dp)
+                    imageVector = Icons.Outlined.Schedule,
+                    contentDescription = "Compromisso",
+                    tint = badgeColor,
+                    modifier = Modifier.size(18.dp)
                 )
             }
-            Text(
-                text = meta,
-                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                color = palette.textSecondary
-            )
-        }
-        if (showConflictAlert && item.hasConflict) {
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Outlined.WarningAmber,
-                    contentDescription = "Conflito de horário",
-                    tint = palette.warning
-                )
-                Spacer(modifier = Modifier.width(6.dp))
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Conflito com: ${item.conflictTitles.joinToString(", ")}",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = palette.warning
+                    text = appt.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = palette.textPrimary
                 )
+                Spacer(modifier = Modifier.height(4.dp))
+                val isRecurring = item.recurrenceId != null || item.isVirtualRecurrence
+                val meta = buildList {
+                    if (isRecurring) add("Recorrente")
+                    add(timeSummary)
+                    item.category?.let { add(it.name) }
+                    if (appt.location.isNotBlank()) add(appt.location)
+                }.joinToString(" · ")
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    if (isRecurring) {
+                        Icon(
+                            imageVector = Icons.Outlined.Repeat,
+                            contentDescription = "Compromisso recorrente",
+                            tint = palette.accentNeon,
+                            modifier = Modifier.size(13.dp)
+                        )
+                    }
+                    Text(
+                        text = meta,
+                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                        color = palette.textSecondary
+                    )
+                }
+                if (showConflictAlert && item.hasConflict) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Outlined.WarningAmber,
+                            contentDescription = "Conflito de horário",
+                            tint = palette.warning,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Conflito com: ${item.conflictTitles.joinToString(", ")}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = palette.warning
+                        )
+                    }
+                }
             }
         }
     }

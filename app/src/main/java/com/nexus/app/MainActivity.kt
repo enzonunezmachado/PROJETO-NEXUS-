@@ -111,7 +111,7 @@ import com.nexus.app.ui.components.NexusGeminiSparkleIcon
 import com.nexus.app.ui.components.NexusGlassPill
 import com.nexus.app.ui.components.NexusSnackbar
 import com.nexus.app.ui.components.NexusWordmark
-import com.nexus.app.ui.screens.AgendaScreen
+import com.nexus.app.ui.screens.agenda.AgendaScreen
 import com.nexus.app.ui.screens.AppointmentEditorSheet
 import com.nexus.app.ui.screens.BackupScreen
 import com.nexus.app.ui.screens.BudgetEditorDialog
