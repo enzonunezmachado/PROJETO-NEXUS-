@@ -33,8 +33,9 @@
    - Editores financeiros migrados para `NexusFormSheet`/`NexusTextField`/`NexusSelectField`/`NexusSelectionDialog` com guarda `confirmValueChange` de rascunho; zero `SegmentedButton` (`AUD-23`), zero `DropdownMenu`/`OutlinedButton` em Finanças; monolitos antigos `FinanceScreen.kt` e `FinanceEditors.kt` removidos (`todos < 600L`).
 2. **`E4` — Mercado (`ui/screens/market/{MarketScreen.kt, MarketAssetRows.kt, MarketAssetDetailScreen.kt}`, `MarketPresentation*.kt`, `MarketAlertSheetsAndCards.kt`, `MarketHistoryChart.kt`):**
    - Acesso em 1 toque (`Resumo | Acompanhamento | Alertas | Moedas | Criptomoedas | Índices | Ações`), `Destaques` com `Sparkline` (`SPX_CODE`) sem duplicar `Acompanhamento`, catálogo limpo de 2 linhas, hitbox `48dp` na estrela, zero `FilterChip`, e `MarketAlertEditorSheet` em `NexusFormSheet`.
-3. **Barra de Cotações (`MarketPulseStrip.kt`, `MarketTickerConfigScreen.kt`) + Update In-Place + `E2` final + `E3`:**
-   - Barra unificada fina (`1` linha, `basicMarquee` ou centralizada, favoritos `marketFavoriteCodes`, toque longo → config), keystore compartilhado (`nexus-shared-debug.keystore`), `versionCode = 100 + GITHUB_RUN_NUMBER`, `ProjectEditorSheet`, `PlanningGoalsScreen` fatiado em `ui/screens/planning/` e `GeminiSmartInputSheet` limpa.
+3. **Cabeçalho Home (Dot Matrix + Citação) + Barra de Cotações + Update In-Place + `E2` final + `E3`:**
+   - `NexusHalftoneSphere` com `isReducedMotionEnabled()` (`AUD-20`), gradiente radial focal no canto superior direito (`#FFFFFF` ~70% → cinza suave 15%→0%) e `InlineHeaderQuoteText` fluido com máscara radial de dissipação em `#000000`, `text-shadow` difuso e cor `#C5CAD0` light itálico (`HomeScreen.kt`, `NexusGlassDesignSystem.kt`).
+   - `MarketPulseStrip` fino (`1` linha, `basicMarquee` ou centralizado, favoritos, toque longo → config), keystore debug compartilhado + `versionCode = 100 + GITHUB_RUN_NUMBER`, `ProjectEditorSheet`, `PlanningGoalsScreen` em `ui/screens/planning/` e `GeminiSmartInputSheet` limpa.
 
 ---
 
@@ -44,7 +45,7 @@ Executar **uma etapa por vez**, sempre com CI verde + validação no MEmu + `/ux
 
 1. ~~**`E0`..`E2` — Fundação, Agenda, Tarefas/Kanban e `ProjectEditorSheet`**~~ ✅ *Concluídas (`E2` final local aguardando CI)*
 2. **`E3`, `E4` & `E5` — Objetivos/IA, Mercado Fatiado e Finanças Fatiado (`< 600L`):** ✅ *Implementadas localmente; validar build/testes no CI + MEmu.*
-3. **`E6` — Home, Eventos, `MoreScreen`, Tema Claro e UI Final *(PRÓXIMA ETAPA)*:** deduplicar `Próximo compromisso` × `Compromissos de hoje` (`AUD-25`), corrigir dock de `EventFullDetailScreen` em Tema Claro (`AUD-18`), `isReducedMotionEnabled()` na `NexusHalftoneSphere` (`AUD-20`), fade superior da `LazyColumn` em `EventsScreen`, agrupar `MoreScreen` (`AUD-16`), modernizar `EntityEditors` e concluir fatiamento de UI.
+3. **`E6` — Home, Eventos, `MoreScreen`, Tema Claro e UI Final *(PRÓXIMA ETAPA)*:** deduplicar `Próximo compromisso` × `Compromissos de hoje` (`AUD-25`), corrigir dock de `EventFullDetailScreen` em Tema Claro (`AUD-18`), fade superior da `LazyColumn` em `EventsScreen`, agrupar `MoreScreen` (`AUD-16`), modernizar `EntityEditors` e concluir fatiamento de UI *(item `AUD-20` na `NexusHalftoneSphere` já aplicado)*.
 4. **`E7` — Lote 4 Modular (Camada de Dados) + `INT-01`/`INT-03`:** fatiar sem mudar comportamento `NexusDaos`, `MarketQuote/HistoryRemoteDataSource`, `BackupManager`, `BackupMergeEngine`, `StructuredInputProcessor`, `NexusRepository` e `NexusViewModel`, 1 arquivo por sub-lote com CI verde.
 5. **`E8` — Frente E (Hardware Real) e Sincronização Documental Final:** profiling em aparelho físico + atualização autorizada de `docs/01..05`.
 

@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -50,8 +49,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -148,16 +152,25 @@ fun HomeScreen(
             (taskSummaryBlockConfig?.showPrimaryDetail == true) &&
             (todayAgendaBlockConfig?.showPrimaryDetail == true)
 
-        // Malha radial Halftone Orbit respirando sutilmente atrás dos cards Glass da Home
+        // Malha radial de pontos com foco no canto superior direito e fade-out natural rumo ao texto e bordas
         NexusHalftoneSphere(
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .offset(x = 46.dp, y = (-16).dp)
-                .size(260.dp),
-            spacingDp = 11.dp,
-            maxDotRadiusDp = 4.dp,
-            minDotRadiusDp = 0.65.dp,
-            animateBreathing = true
+                .widthIn(max = 440.dp)
+                .fillMaxWidth()
+                .height(228.dp),
+            spacingDp = 12.dp,
+            maxDotRadiusDp = 3.25.dp,
+            minDotRadiusDp = 0.55.dp,
+            animateBreathing = true,
+            dotColor = if (palette.isDark) Color.White else Color(0xFF181A1F),
+            edgeDotColor = if (palette.isDark) Color(0xFF9EA4AC) else Color(0xFF6B7280),
+            focalPointFraction = Offset(0.92f, 0.16f),
+            maxAlpha = if (palette.isDark) 0.70f else 0.36f,
+            falloffRadiusXFraction = 0.80f,
+            falloffRadiusYFraction = 0.88f,
+            alphaExponent = 2.35f,
+            radiusExponent = 1.65f
         )
 
         LazyColumn(
@@ -788,6 +801,7 @@ private fun InlineHeaderQuoteText(
     onClick: () -> Unit
 ) {
     val palette = LocalNexusPalette.current
+    val density = LocalDensity.current
     val quote = selection.quote ?: return
     val text = buildString {
         append("\"${quote.text}\"")
@@ -795,11 +809,52 @@ private fun InlineHeaderQuoteText(
             append(" — ${quote.author}")
         }
     }
+    val quoteTextColor = if (palette.isDark) {
+        Color(0xFFC5CAD0)
+    } else {
+        palette.textSecondary.copy(alpha = 0.88f)
+    }
+    val dissipationMaskColor = if (palette.isDark) {
+        Color.Black
+    } else {
+        palette.background
+    }
+    val accentBarColor = if (palette.isDark) {
+        Color(0xFFC5CAD0).copy(alpha = 0.42f)
+    } else {
+        palette.highlight.copy(alpha = 0.35f)
+    }
+    val shadowBlurPx = remember(density) { with(density) { 14.dp.toPx() } }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(IntrinsicSize.Min)
-            .clip(RoundedCornerShape(8.dp))
+            .drawBehind {
+                val padX = 20.dp.toPx()
+                val padY = 14.dp.toPx()
+                val haloWidth = size.width + padX * 2f
+                val haloHeight = size.height + padY * 2f
+                val maxRadius = (haloWidth * 0.62f).coerceAtLeast(1f)
+                val scaleY = (haloHeight / (maxRadius * 2f)).coerceAtLeast(0.15f)
+                val center = Offset(size.width * 0.5f, size.height * 0.5f)
+                withTransform({
+                    scale(scaleX = 1f, scaleY = scaleY, pivot = center)
+                }) {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            0.00f to dissipationMaskColor.copy(alpha = 0.90f),
+                            0.68f to dissipationMaskColor.copy(alpha = 0.80f),
+                            0.86f to dissipationMaskColor.copy(alpha = 0.34f),
+                            1.00f to Color.Transparent,
+                            center = center,
+                            radius = maxRadius
+                        ),
+                        radius = maxRadius,
+                        center = center
+                    )
+                }
+            }
             .nexusTactileClickable(onClick = onClick)
             .padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -810,12 +865,23 @@ private fun InlineHeaderQuoteText(
                 .width(2.dp)
                 .fillMaxHeight()
                 .clip(CircleShape)
-                .background(palette.highlight.copy(alpha = 0.35f))
+                .background(accentBarColor)
         )
         Text(
             text = text,
-            style = MaterialTheme.typography.bodySmall.copy(fontStyle = FontStyle.Italic),
-            color = palette.textSecondary,
+            style = MaterialTheme.typography.bodySmall.copy(
+                fontSize = 13.sp,
+                lineHeight = 19.sp,
+                fontWeight = FontWeight.Light,
+                fontStyle = FontStyle.Italic,
+                letterSpacing = 0.1.sp,
+                shadow = Shadow(
+                    color = dissipationMaskColor,
+                    offset = Offset.Zero,
+                    blurRadius = shadowBlurPx
+                )
+            ),
+            color = quoteTextColor,
             maxLines = 3,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)

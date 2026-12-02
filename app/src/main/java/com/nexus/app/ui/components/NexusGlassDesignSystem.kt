@@ -53,8 +53,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -62,7 +64,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nexus.app.ui.theme.LocalNexusPalette
+import com.nexus.app.ui.theme.isReducedMotionEnabled
 import kotlin.math.PI
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -157,9 +162,10 @@ fun Modifier.nexusTactileCombinedClickable(
 }
 
 /**
- * Malha radial/hexagonal de bolinhas brancas sobre o fundo preto formando um círculo
- * com efeito de degradê óptico (centro maior e mais luminoso, borda menor e suave)
- * e respiração contínua a 60fps.
+ * Malha radial/hexagonal de pontos sobre o fundo formando gradiente óptico de escala,
+ * tonalidade e opacidade (centro focal mais luminoso e maior, dissipando-se suavemente
+ * em cinza suave até 0% em direção ao texto e às bordas), com respiração contínua que
+ * respeita a preferência de movimento reduzido do sistema.
  */
 @Composable
 fun NexusHalftoneSphere(
@@ -168,12 +174,26 @@ fun NexusHalftoneSphere(
     maxDotRadiusDp: Dp = 4.1.dp,
     minDotRadiusDp: Dp = 0.65.dp,
     animateBreathing: Boolean = true,
-    dotColor: Color? = null
+    dotColor: Color? = null,
+    edgeDotColor: Color? = null,
+    focalPointFraction: Offset = Offset(0.5f, 0.5f),
+    maxAlpha: Float? = null,
+    falloffRadiusXFraction: Float? = null,
+    falloffRadiusYFraction: Float? = null,
+    alphaExponent: Float = 2.0f,
+    radiusExponent: Float = 1.45f
 ) {
     val palette = LocalNexusPalette.current
-    val baseColor = dotColor ?: if (palette.isDark) Color.White else Color(0xFF121417)
+    val context = LocalContext.current
+    val reducedMotion = remember(context) { isReducedMotionEnabled(context) }
+    val effectiveAnimate = animateBreathing && !reducedMotion
 
-    val phase = if (animateBreathing) {
+    val focalColor = dotColor ?: if (palette.isDark) Color.White else Color(0xFF121417)
+    val outerColor = edgeDotColor ?: if (palette.isDark) Color(0xFF9EA4AC) else Color(0xFF6B7280)
+    val peakAlpha = (maxAlpha ?: if (palette.isDark) 0.72f else 0.42f).coerceIn(0.05f, 1f)
+    val useCanvasBounds = falloffRadiusXFraction != null || falloffRadiusYFraction != null
+
+    val phase = if (effectiveAnimate) {
         val transition = rememberInfiniteTransition(label = "HalftoneBreath")
         val animatedPhase by transition.animateFloat(
             initialValue = 0f,
@@ -190,47 +210,77 @@ fun NexusHalftoneSphere(
     }
 
     Canvas(modifier = modifier) {
-        val maxR = size.minDimension / 2f
-        if (maxR <= 0f) return@Canvas
-        val cx = size.width / 2f
-        val cy = size.height / 2f
+        val minDimHalf = size.minDimension / 2f
+        if (minDimHalf <= 0f) return@Canvas
+
+        val fx = size.width * focalPointFraction.x
+        val fy = size.height * focalPointFraction.y
+        val rx = (falloffRadiusXFraction?.let { size.width * it } ?: minDimHalf).coerceAtLeast(1f)
+        val ry = (falloffRadiusYFraction?.let { size.height * it } ?: minDimHalf).coerceAtLeast(1f)
         val spacingPx = spacingDp.toPx().coerceAtLeast(4f)
         val maxDotPx = maxDotRadiusDp.toPx()
         val minDotPx = minDotRadiusDp.toPx()
-        val breath = if (animateBreathing) sin(phase.toDouble()).toFloat() * 0.08f else 0f
+        val breathBase = if (effectiveAnimate) sin(phase.toDouble()).toFloat() * 0.055f else 0f
 
-        var y = cy - maxR
-        var rowIndex = 0
-        while (y <= cy + maxR) {
-            val xOffset = if (rowIndex % 2 == 0) 0f else spacingPx * 0.5f
-            var x = cx - maxR + xOffset
-            while (x <= cx + maxR) {
-                val dx = x - cx
-                val dy = y - cy
-                val dist = sqrt(dx * dx + dy * dy)
-                if (dist <= maxR) {
-                    val norm = (dist / maxR).coerceIn(0f, 1f)
-                    val wave = if (animateBreathing) {
-                        sin((phase - norm * 4.2f).toDouble()).toFloat() * 0.075f
+        val minX = if (useCanvasBounds) 0f else (fx - rx)
+        val maxX = if (useCanvasBounds) size.width else (fx + rx)
+        val minY = if (useCanvasBounds) 0f else (fy - ry)
+        val maxY = if (useCanvasBounds) size.height else (fy + ry)
+
+        val startRow = floor((minY - fy) / spacingPx).toInt()
+        val endRow = ceil((maxY - fy) / spacingPx).toInt()
+        val leftFadeBand = (size.width * 0.20f).coerceAtLeast(1f)
+        val bottomFadeBand = (size.height * 0.24f).coerceAtLeast(1f)
+
+        for (row in startRow..endRow) {
+            val y = fy + row * spacingPx
+            if (y < minY || y > maxY) continue
+            val xOffset = if ((row and 1) == 0) 0f else spacingPx * 0.5f
+            val startCol = floor((minX - fx - xOffset) / spacingPx).toInt()
+            val endCol = ceil((maxX - fx - xOffset) / spacingPx).toInt()
+
+            for (col in startCol..endCol) {
+                val x = fx + xOffset + col * spacingPx
+                if (x < minX || x > maxX) continue
+
+                val nx = (x - fx) / rx
+                val ny = (y - fy) / ry
+                val norm = sqrt(nx * nx + ny * ny)
+                if (norm < 1f) {
+                    val proximity = (1f - norm).coerceIn(0f, 1f)
+                    val wave = if (effectiveAnimate) {
+                        sin((phase - norm * 4.0f).toDouble()).toFloat() * 0.055f * proximity
                     } else {
                         0f
                     }
-                    val falloff = ((1f - norm).toDouble().pow(1.35).toFloat() + wave + breath * (1f - norm))
-                        .coerceIn(0f, 1.15f)
-                    val r = (minDotPx + (maxDotPx - minDotPx) * falloff).coerceAtLeast(minDotPx)
-                    val alpha = (0.06f + 0.90f * (1f - norm).toDouble().pow(1.55).toFloat() + wave * 0.35f)
-                        .coerceIn(0.05f, 0.96f)
+                    val breath = breathBase * proximity
+                    val edgeMask = if (useCanvasBounds) {
+                        val leftFade = (x / leftFadeBand).coerceIn(0f, 1f)
+                        val bottomFade = ((size.height - y) / bottomFadeBand).coerceIn(0f, 1f)
+                        leftFade * bottomFade
+                    } else {
+                        1f
+                    }
 
-                    drawCircle(
-                        color = baseColor.copy(alpha = alpha),
-                        radius = r,
-                        center = Offset(x, y)
-                    )
+                    val sizeFalloff = (proximity.toDouble().pow(radiusExponent.toDouble()).toFloat() + wave + breath)
+                        .coerceIn(0f, 1.06f)
+                    val radius = (minDotPx + (maxDotPx - minDotPx) * sizeFalloff).coerceAtLeast(minDotPx)
+
+                    val alphaFalloff = proximity.toDouble().pow(alphaExponent.toDouble()).toFloat()
+                    val alpha = ((peakAlpha * alphaFalloff + wave * 0.20f) * edgeMask)
+                        .coerceIn(0f, peakAlpha)
+
+                    if (alpha > 0.004f) {
+                        val tintFraction = norm.toDouble().pow(0.75).toFloat().coerceIn(0f, 1f)
+                        val color = lerp(focalColor, outerColor, tintFraction)
+                        drawCircle(
+                            color = color.copy(alpha = alpha),
+                            radius = radius,
+                            center = Offset(x, y)
+                        )
+                    }
                 }
-                x += spacingPx
             }
-            y += spacingPx
-            rowIndex++
         }
     }
 }
