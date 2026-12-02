@@ -50,7 +50,7 @@ import com.nexus.app.ui.market.MarketPresentationMapper
 import com.nexus.app.ui.screens.MarketAlertEditorSheet
 import com.nexus.app.ui.screens.MarketAlertEditorState
 import com.nexus.app.ui.screens.MarketAssetAlertsCard
-import com.nexus.app.ui.screens.TopSubScreenBar
+import com.nexus.app.ui.screens.more.TopSubScreenBar
 import com.nexus.app.ui.screens.rememberMarketNotificationPermissionState
 import com.nexus.app.ui.theme.LocalNexusPalette
 

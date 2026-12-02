@@ -49,10 +49,10 @@ import com.nexus.app.ui.components.NexusSelectField
 import com.nexus.app.ui.components.NexusSwitch
 import com.nexus.app.ui.components.NexusTextField
 import com.nexus.app.ui.components.parseHexColorOrDefault
-import com.nexus.app.ui.screens.ScheduleChecklistSectionCard
-import com.nexus.app.ui.screens.TaskRecurrenceSectionCard
-import com.nexus.app.ui.screens.buildFinalChecklistDrafts
-import com.nexus.app.ui.screens.buildTaskRecurrenceDraft
+import com.nexus.app.ui.screens.editors.ScheduleChecklistSectionCard
+import com.nexus.app.ui.screens.editors.TaskRecurrenceSectionCard
+import com.nexus.app.ui.screens.editors.buildFinalChecklistDrafts
+import com.nexus.app.ui.screens.editors.buildTaskRecurrenceDraft
 import com.nexus.app.ui.theme.LocalNexusPalette
 import java.time.LocalTime
 

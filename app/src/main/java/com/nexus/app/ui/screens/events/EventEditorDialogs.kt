@@ -14,7 +14,7 @@ import com.nexus.app.ui.components.NexusDatePickerDialog
 import com.nexus.app.ui.components.NexusSelectionDialog
 import com.nexus.app.ui.components.NexusTimePickerDialog
 import com.nexus.app.ui.components.parseHexColorOrDefault
-import com.nexus.app.ui.screens.RecurringScopeConfirmDialogs
+import com.nexus.app.ui.screens.editors.RecurringScopeConfirmDialogs
 import com.nexus.app.ui.theme.LocalNexusPalette
 import java.time.LocalDate
 import java.time.LocalTime

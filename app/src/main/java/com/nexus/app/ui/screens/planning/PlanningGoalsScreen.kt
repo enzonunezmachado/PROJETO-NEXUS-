@@ -62,7 +62,7 @@ import com.nexus.app.ui.components.NexusGlassSurface
 import com.nexus.app.ui.components.NexusHalftoneSphere
 import com.nexus.app.ui.components.NexusTextField
 import com.nexus.app.ui.components.SectionHeader
-import com.nexus.app.ui.screens.TopSubScreenBar
+import com.nexus.app.ui.screens.more.TopSubScreenBar
 import com.nexus.app.ui.theme.LocalNexusPalette
 
 @Composable

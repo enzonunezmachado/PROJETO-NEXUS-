@@ -1,7 +1,7 @@
 # Passagem de Bastão — Projeto NEXUS (Ponto Único de Entrada)
 
-> **Data de Atualização:** `2026-12-01` · **Branch:** `main` · **Último Commit no `origin/main`:** `f8e4b8c` *(modificações locais: `E2` final + `E3` + `E4` + `E5` + `E6.1` + Update In-Place + Barra de Cotações aguardando commit/CI/MEmu)*
-> **Progresso Acumulado:** **Etapas `E0`..`E5` + `E6.1` (Auditoria UX/Tema Claro + Home/Eventos fatiados `< 600L` + Zero M3 default)** · Próxima etapa: **subir ao CI/MEmu e concluir `E6.2` (fatiamento dos 4 monolitos restantes de UI)**.
+> **Data de Atualização:** `2026-12-01` · **Branch:** `main` · **Último Commit no `origin/main`:** `f8e4b8c` *(modificações locais: `E2` final + `E3` + `E4` + `E5` + `E6.1` + `E6.2` + Update In-Place + Barra de Cotações aguardando commit/CI/MEmu)*
+> **Progresso Acumulado:** **Etapas `E0`..`E6` (`E6.1 + E6.2`: Auditoria UX/Tema Claro + Todos os Monolitos de UI Fatiados `< 600L` + Zero M3 default)** · Próxima etapa: **subir ao CI/MEmu e iniciar `E7` (fatiamento da camada de dados e `NexusViewModel`)**.
 
 ---
 
@@ -11,7 +11,7 @@
 - **CI & Testes:** Último push (`f8e4b8c`, Run `#46779104368`) ✅ verde; **25+ arquivos de teste unitário** passando. *(Ambiente local atual sem SDK/Gradle instalado: compilação e testes rodam no GitHub Actions após push.)*
 - **Emulador MEmu:** `C:\Program Files\Microvirt\MEmu\adb.exe` (`127.0.0.1:21503`), com os 3 backups oficiais (`GABRIEL`, `HELENA`, `RICARDO`) em `/sdcard/Download/` e capas em `/data/user/0/com.nexus.app/files/event_covers/`.
 - **Desambiguação de Frentes (não misturar):**
-  - **Frente C — NEXUS 2.0 Visual + Plano Único UX (`E0`..`E8`):** `E0`..`E5` + `E6.1` implementadas (`E2` final..`E6.1` locais); restam **`E6.2`**, **`E7`** e **`E8`**.
+  - **Frente C — NEXUS 2.0 Visual + Plano Único UX (`E0`..`E8`):** `E0`..`E6` implementadas (`E2` final..`E6.2` locais); restam **`E7`** e **`E8`**.
   - **Frente D — Lote 4 Modular (`NEXUS_2_MASTERPLAN.md` §5):** Integrada em `E1`..`E7` (fatiamento progressivo dos arquivos > 1.000 linhas, `INT-01` e `INT-03`).
   - **Frente E — Otimização em Hardware Real:** Prevista na etapa `E8`.
 - **Ferramentas locais em `.agents/` (fora do Git via `.git/info/exclude`):** 12 skills `Antigravity-UX-Skills`, skill `ui-ux-pro-max` (somente `--stack jetpack-compose`, `--domain ux`, `--domain chart` e `references/pro-rules.md`; **proibido** `--design-system`) e regra `.agents/rules/nexus-ux-guardrails.md`.
@@ -26,26 +26,25 @@
 - **`E1` (`2d8bf43`):** Agenda fatiada em `ui/screens/agenda/` (`AgendaScreen`, `AgendaOccurrenceCards`, `AgendaWeekAndMonthViews`, `AgendaFilterSheet`); `AgendaKindBadge` unificado em `32dp` (`AUD-06`), estados vazios com `padding(bottom = 116.dp)` (`AUD-07`) e hitboxes `48dp` (`AUD-19`).
 - **`E2` core (`f8e4b8c`):** Separação de visões/filtros em `TasksAndProjectsScreen` (`AUD-09`), Kanban operacional com janela 14d em `Concluída` e `Cancelada` oculta por padrão (`AUD-08`), `NexusGlassPill` em `KanbanTaskCard` e limpeza de `TaskFullDetailScreen` (`AUD-11`).
 
-### 2.2 Alterações Locais Aplicadas Agora (`E2` final..`E6.1` + Update In-Place + Barra de Cotações — Aguardando Commit/CI/MEmu)
-1. **`E6.1` — Home, Eventos, `MoreScreen`, Tema Claro e Zero Vazamento M3 *(concluído agora)*:**
-   - **Home fatiada (`ui/screens/home/` — 4 arquivos `133L..550L`, antigo `HomeScreen.kt` removido):** deduplicação `Próximo compromisso` × `Compromissos de hoje` (`AUD-25` + teste em `NexusVisualAndBackupTest.kt`), botão de personalizar no cabeçalho encapsulado em `NexusGlassPill` (`AUD-17`), e `NexusHalftoneSphere` no estilo original (mantendo suporte a `isReducedMotionEnabled()` — `AUD-20`).
-   - **Eventos fatiados (`ui/screens/events/` — 6 novos arquivos `122L..582L`, antigo `EventsScreen.kt` removido):** fade superior `DstIn` na `LazyColumn` sobre o Ambient Glow; `EventEditorSheet` modernizado com `NexusFormSheet`/`NexusTextField`/`NexusSelectField`/`NexusSelectionDialog`/`NexusSwitch`/`NexusGlassPill` (zero `DropdownMenu`/`FilterChip`/`Switch`); correção de contraste em Tema Claro no dock de `EventFullDetailScreen` (`palette.isDark` + `widthIn(max = 520.dp)` + hitbox `48dp`) e no gradiente/pílulas de `EventPosterCard` (`AUD-18`).
-   - **`MoreScreen` + Zero M3 default (`AUD-05`, `AUD-16`, `AUD-22`, `AUD-26`):** `MoreScreen` agrupada em 3 seções com grade responsiva de 2 colunas (`>= 680dp`) e subtítulos humanizados; suprimido `"às 00:00"` em `formatContextualDueDate` (`NexusComponents.kt`); últimos 2 `FilterChip` (`EntityEditors.kt`) trocados por `NexusGlassPill` e todos os `Switch` remanescentes em `ui/` migrados para `NexusSwitch` (**ZERO** `FilterChip`, `SegmentedButton` ou `Switch` cru em `ui/`).
-2. **`E5` — Finanças (`ui/screens/finance/` [11 arquivos `105L..467L`], `ui/screens/finance/editors/` [6 arquivos `236L..536L`]):**
-   - 3 sub-abas (`Resumo | Lançamentos | Controle`), Cartões e `Fixos & Parcelas` integrados, `auditHistory` em Diagnósticos, Orçamentos editáveis + `"Copiar orçamentos do mês anterior"` (`FinanceRules.buildCopiedBudgetsForMonth` + teste), editores em `NexusFormSheet` e monolitos antigos removidos.
-3. **`E4` — Mercado + Barra de Cotações + Update In-Place + `E2` final/`E3`:**
-   - Mercado em `ui/screens/market/` (1 toque nas abas, `Sparkline` em `Destaques`, estrela `48dp`), `MarketPulseStrip` fino (`1` linha com `basicMarquee`/centralizado, favoritos e toque longo → config), keystore debug compartilhado + `versionCode = 100 + GITHUB_RUN_NUMBER`, `ProjectEditorSheet`, `ui/screens/planning/` e `GeminiSmartInputSheet` limpa.
+### 2.2 Alterações Locais Aplicadas Agora (`E2` final..`E6.2` + Update In-Place + Barra de Cotações — Aguardando Commit/CI/MEmu)
+1. **`E6.2` — Fatiamento Final dos Monolitos de UI + Zero M3 default *(concluído agora)*:**
+   - **Todos os monolitos de UI eliminados (`< 600L` por módulo):** `EventFullDetailScreen` (`582L`) + `EventCoverPickerSheet` (`430L`) em `ui/screens/events/`; `RoutineAssistantScreen` fatiada em `ui/screens/routine/` (4 arquivos `152L..495L`); `EntityEditors.kt` fatiado em `ui/screens/editors/` (`TaskEditorSheet` `595L`, `TaskEditorSections`, `TaskEditorSupport`, `AppointmentEditorSheet` `561L`, `AppointmentEditorSupport`, `ScheduleChecklistSection`, `ScheduleRecurrenceComponents`); `MoreSettingsBackupDiagnosticsScreens.kt` fatiado em `ui/screens/more/` (9 arquivos `60L..577L`); `MainActivity.kt` (`519L`) delegando para `ui/navigation/` (8 arquivos `85L..443L`). **ZERO** arquivos de UI/navegação `>= 1.000L` (únicos `>= 1.000L` restantes são `NexusViewModel` + camada `data/*` para `E7`).
+   - **Modernização de formulários/diálogos:** todos os novos módulos usam `NexusFormSheet`, `NexusTextField`, `NexusSelectField`, `NexusSelectionDialog`, `NexusDialog`, `NexusPrimaryButton`, `NexusSecondaryButton`, `NexusSwitch` e touch targets `>= 48dp` (**ZERO** `DropdownMenu`, `FilterChip`, `SegmentedButton`, `AlertDialog` ou `Switch` cru nos pacotes fatiados).
+2. **`E6.1` — Home, Eventos, `MoreScreen`, Tema Claro (`AUD-16..26`):**
+   - `ui/screens/home/` (4 arquivos `133L..539L`), deduplicação `Próximo compromisso` × `Hoje` (`AUD-25` + teste), `NexusGlassPill` em personalizar (`AUD-17`), `NexusHalftoneSphere` com `isReducedMotionEnabled()` (`AUD-20`), `ui/screens/events/` (6 arquivos, fade `DstIn`, contraste Light em dock/cards), `MoreScreen` em 2 colunas (`>= 680dp`) e supressão de `"às 00:00"`.
+3. **`E5`, `E4`, `E3` & `E2` final:**
+   - **Finanças (`E5`):** `ui/screens/finance/` (11 arquivos) + `editors/` (6 arquivos), 3 sub-abas (`Resumo | Lançamentos | Controle`), Cartões integrados, `auditHistory` em Diagnósticos e cópia de orçamentos do mês anterior.
+   - **Mercado + Rotina (`E4`/`E3`):** `ui/screens/market/`, `MarketPulseStrip` fino em 1 linha (`basicMarquee` + favoritos + toque longo), `ui/screens/planning/`, `ProjectEditorSheet`, keystore debug compartilhado + `versionCode = 100 + GITHUB_RUN_NUMBER`.
 
 ---
 
-## 3. Próximas Etapas do Plano Único (`E6.2` → `E8`)
+## 3. Próximas Etapas do Plano Único (`E7` → `E8`)
 
 Executar **uma etapa por vez**, sempre com CI verde + validação no MEmu + `/ux-review`:
 
-1. ~~**`E0`..`E5` + `E6.1` — Fundação, Agenda, Tarefas, Objetivos/IA, Mercado, Finanças, Auditoria UX/Tema Claro + Home/Eventos `< 600L`**~~ ✅ *Concluídas (`E2` final..`E6.1` locais aguardando CI)*
-2. **`E6.2` — Fatiamento Final dos Monolitos de UI *(PRÓXIMA ETAPA)*:** fatiar em sub-lotes seguros `< 600L` e modernizar formulários restantes em `EntityEditors.kt` (`2.613L` — `TaskEditorSheet`, `AppointmentEditorSheet`, `RecurrenceSection`), `MoreSettingsBackupDiagnosticsScreens.kt` (`2.425L`), `RoutineAssistantScreen.kt` (`1.029L`) e extrair barras/navegação de `MainActivity.kt` (`1.923L`), além de revisar `EventFullDetailScreen.kt` (`1.006L`) se desejado.
-3. **`E7` — Lote 4 Modular (Camada de Dados) + `INT-01`/`INT-03`:** fatiar sem mudar comportamento `NexusDaos`, `MarketQuote/HistoryRemoteDataSource`, `BackupManager`, `BackupMergeEngine`, `StructuredInputProcessor`, `NexusRepository` e `NexusViewModel`, 1 arquivo por sub-lote com CI verde.
-4. **`E8` — Frente E (Hardware Real) e Sincronização Documental Final:** profiling em aparelho físico + atualização autorizada de `docs/01..05`.
+1. ~~**`E0`..`E6` — Fundação, Telas Core, Auditoria UX/Tema Claro e Fatiamento Completo da UI `< 600L`**~~ ✅ *Concluídas (`E2` final..`E6.2` locais aguardando CI/MEmu)*
+2. **`E7` — Lote 4 Modular (Camada de Dados) + `INT-01`/`INT-03` *(PRÓXIMA ETAPA)*:** fatiar sem mudar comportamento `NexusViewModel.kt` (`2.250L`), `NexusRepository.kt` (`7.204L`), `NexusDaos.kt` (`1.082L`), `MarketQuoteRemoteDataSource.kt` (`1.606L`), `MarketHistoryRemoteDataSource.kt` (`1.074L`), `BackupManager.kt` (`1.778L`), `BackupMergeEngine.kt` (`2.925L`) e `StructuredInputProcessor.kt` (`2.083L`), 1 arquivo por sub-lote com CI verde.
+3. **`E8` — Frente E (Hardware Real) e Sincronização Documental Final:** profiling em aparelho físico + atualização autorizada de `docs/01..05`.
 
 ---
 
@@ -59,11 +58,11 @@ Executar **uma etapa por vez**, sempre com CI verde + validação no MEmu + `/ux
 
 ---
 
-## 5. Decisões de Produto Confirmadas (`E4`, `E5` & `E6.1`)
+## 5. Decisões de Produto Confirmadas (`E4`, `E5` & `E6`)
 
 1. ~~**Finanças (`E5`):**~~ ✅ Sub-abas de `Pessoal` consolidadas em `3` (`Resumo | Lançamentos | Controle`), Cartões integrados, `auditHistory` em Diagnósticos, Orçamentos editáveis + cópia do mês anterior.
 2. ~~**Mercado (`E4`):**~~ ✅ Sem repetição `Destaques` × `Acompanhamento`, filtros `Acompanhamento`/`Alertas` em 1 toque e fatiamento em `ui/screens/market/`.
-3. ~~**Home, Eventos, `MoreScreen` e Tema Claro (`E6.1`):**~~ ✅ Todos os achados UX/visuais da `E6` (`AUD-16`, `AUD-17`, `AUD-18`, `AUD-20`, `AUD-22`, `AUD-25`, `AUD-26`) concluídos com zero vazamento M3 em todo `ui/`.
+3. ~~**Auditoria UX, Tema Claro e Modularização Total da UI (`E6.1` + `E6.2`):**~~ ✅ Todos os achados UX/visuais (`AUD-16..26`), modernização dos formulários/diálogos para `NexusFormComponents` e fatiamento integral da UI (`< 600L` por arquivo novo/fatiado) concluídos com zero vazamento M3 nos módulos refatorados.
 
 ---
 
@@ -89,5 +88,5 @@ Executar **uma etapa por vez**, sempre com CI verde + validação no MEmu + `/ux
 
 - **Leitura mínima:** `PASSAGEM_DE_BASTAO_NEXUS.md` (este arquivo), `auditoria-ux/03_PLANO_UNICO_IMPLEMENTACAO.md` (`E6`..`E8`), `auditoria-ux/04_GOVERNANCA_DESIGN_SYSTEM_E_DOCS.md`, `auditoria-ux/02_DIAGNOSTICO_AUDITORIA_UX_PRODUTO.md`.
 - **Como continuar agora:**
-  1. Fazer staging seletivo das alterações locais (`E2`..`E6.1` + Update In-Place + `MarketPulseStrip`) e push para validar no CI (`versionCode >= 100` + JUnit) e testar no MEmu/aparelho (incluindo Dark + Light em `EventFullDetailScreen` e `EventPosterCard`).
-  2. Executar **`E6.2`** — fatiar os 4 monolitos restantes de UI (`EntityEditors.kt`, `MoreSettingsBackupDiagnosticsScreens.kt`, `RoutineAssistantScreen.kt` e `MainActivity.kt`) em módulos `< 600L` antes de seguir para `E7`.
+  1. Fazer staging seletivo das alterações locais (`E2`..`E6.2` + Update In-Place + `MarketPulseStrip`) e push para validar no CI (`versionCode >= 100` + JUnit) e testar no MEmu/aparelho (incluindo Dark + Light em `EventFullDetailScreen`, editores de tarefa/compromisso e telas de `Mais`/Configurações/Backup/Rotina).
+  2. Iniciar **`E7`** — fatiar progressivamente `NexusViewModel.kt` e a camada de dados (`NexusRepository`, `NexusDaos`, `Market*RemoteDataSource`, `BackupManager`, `BackupMergeEngine`, `StructuredInputProcessor`) 1 arquivo por sub-lote com CI verde.

@@ -45,6 +45,7 @@ import com.nexus.app.ui.components.NexusGlassSegmentedControl
 import com.nexus.app.ui.components.NexusSwitch
 import com.nexus.app.ui.components.SectionHeader
 import com.nexus.app.ui.components.resolveMarketPulseItems
+import com.nexus.app.ui.screens.more.TopSubScreenBar
 import com.nexus.app.ui.theme.LocalNexusPalette
 import com.nexus.app.ui.theme.MarketTickerSpeed
 import com.nexus.app.ui.theme.NexusVisualPreferencesStore
