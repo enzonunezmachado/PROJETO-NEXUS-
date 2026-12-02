@@ -596,7 +596,6 @@ private fun TasksFilterBottomSheet(
             }
         }
     }
-    }
 }
 
 @Composable
