@@ -37,6 +37,7 @@ internal class NexusGeminiQueryClient(
         modelId: String,
         toolsExecutor: NexusAiQueryTools,
         discretionConfig: AiDiscretionConfig,
+        personalMemoryText: String = "",
         now: ZonedDateTime = ZonedDateTime.now(ZoneId.systemDefault())
     ): AiQueryAnswer = withContext(Dispatchers.IO) {
         val cleanKey = apiKey.trim()
@@ -48,7 +49,7 @@ internal class NexusGeminiQueryClient(
             )
         }
 
-        val systemText = buildQuerySystemInstruction(now, discretionConfig)
+        val systemText = buildQuerySystemInstruction(now, discretionConfig, personalMemoryText)
         val conversation = mutableListOf<JsonObject>(
             buildJsonObject {
                 put("role", "user")
@@ -159,7 +160,8 @@ internal class NexusGeminiQueryClient(
 
     internal fun buildQuerySystemInstruction(
         now: ZonedDateTime,
-        discretionConfig: AiDiscretionConfig
+        discretionConfig: AiDiscretionConfig,
+        personalMemoryText: String = ""
     ): String {
         val localDate = now.toLocalDate()
         val weekdayPtBr = localDate.dayOfWeek.getDisplayName(TextStyle.FULL, DateTimeUtils.LOCALE_PT_BR)
@@ -182,6 +184,14 @@ internal class NexusGeminiQueryClient(
             appendLine("- Se algum item vier mascarado como 'Compromisso privado', 'Evento privado', 'Tarefa privada' ou 'Despesa privada', respeite a privacidade e mantenha o rótulo discreto na resposta.")
             if (discretionConfig.discreetModeEnabled) {
                 appendLine("- O Modo Discreto está ATIVO: foque em horários, contagens e totais de forma objetiva e discreta.")
+            }
+            val cleanMemory = personalMemoryText.trim()
+            if (cleanMemory.isNotEmpty()) {
+                appendLine()
+                appendLine("Memória pessoal e preferências do usuário (use para entender apelidos, rotina e estilo de resposta; nunca contradiga os dados retornados pelas ferramentas):")
+                appendLine("<memoria_pessoal>")
+                appendLine(cleanMemory)
+                appendLine("</memoria_pessoal>")
             }
             appendLine("- Responda de forma clara, direta, útil e bem organizada em português do Brasil.")
         }

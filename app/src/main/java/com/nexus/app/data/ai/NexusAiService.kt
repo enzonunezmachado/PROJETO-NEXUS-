@@ -81,6 +81,24 @@ class NexusAiService(
         return preferencesStore.loadDiscretionConfig()
     }
 
+    fun getPersonalMemory(): AiPersonalMemory = preferencesStore.loadPersonalMemory()
+
+    fun savePersonalMemory(memory: AiPersonalMemory): AiPersonalMemory {
+        preferencesStore.savePersonalMemory(memory.copy(content = AiPersonalMemory.sanitize(memory.content)))
+        return preferencesStore.loadPersonalMemory()
+    }
+
+    internal suspend fun executeLocalQueryTool(
+        toolName: String,
+        args: kotlinx.serialization.json.JsonObject,
+        today: LocalDate = LocalDate.now()
+    ): NexusAiQueryTools.ToolExecutionResult = queryTools.execute(
+        toolName = toolName,
+        args = args,
+        today = today,
+        discretionConfig = preferencesStore.loadDiscretionConfig()
+    )
+
     suspend fun refreshAvailableModels(apiKeyOverride: String? = null): Result<AiModelPreferences> = runCatching {
         val key = apiKeyOverride?.trim()?.takeIf { it.isNotEmpty() } ?: keyStore.getKey().orEmpty()
         val models = geminiClient.listAvailableModels(key)
@@ -150,9 +168,17 @@ class NexusAiService(
         }
 
         val today = now.toLocalDate()
+        val memoryText = preferencesStore.loadPersonalMemory().effectiveContentForPrompt()
+        val baseContext = contextOverride ?: buildSafePromptContext()
+        val enrichedContext = if (baseContext.personalMemoryText.isBlank() && memoryText.isNotBlank()) {
+            baseContext.copy(personalMemoryText = memoryText)
+        } else {
+            baseContext
+        }
+
         if (forceOffline) {
             val offlinePlan = enrichEventCoversIfNeeded(
-                plan = GeminiSmartInputEngine.parseOfflineFallback(cleanPrompt, today).copy(
+                plan = GeminiSmartInputEngine.parseOfflineFallback(cleanPrompt, today, enrichedContext).copy(
                     notice = "Estruturado localmente no modo offline. Revise antes de salvar."
                 ),
                 fetchCoverSuggestions = fetchCoverSuggestions
@@ -163,7 +189,7 @@ class NexusAiService(
         val savedKey = keyStore.getKey().orEmpty()
         if (savedKey.isBlank()) {
             val offlinePlan = enrichEventCoversIfNeeded(
-                plan = GeminiSmartInputEngine.parseOfflineFallback(cleanPrompt, today).copy(
+                plan = GeminiSmartInputEngine.parseOfflineFallback(cleanPrompt, today, enrichedContext).copy(
                     notice = "Modo offline ativo (nenhuma chave Gemini configurada). Configure sua chave para usar o Gemini."
                 ),
                 fetchCoverSuggestions = fetchCoverSuggestions
@@ -171,14 +197,13 @@ class NexusAiService(
             return AiAnalysisOutcome.Success(offlinePlan)
         }
 
-        val safeContext = contextOverride ?: buildSafePromptContext()
         return try {
             val cloudPlan = executeWithAutoModelRecovery(savedKey) { resolvedModelId ->
                 geminiClient.generateStructuredPlan(
                     prompt = cleanPrompt,
                     apiKey = savedKey,
                     modelId = resolvedModelId,
-                    context = safeContext,
+                    context = enrichedContext,
                     now = now
                 )
             }
@@ -188,7 +213,7 @@ class NexusAiService(
         } catch (err: Throwable) {
             val mapped = geminiClient.classifyThrowable(err)
             if (mapped.kind == AiErrorKind.NO_INTERNET) {
-                val offlinePlan = GeminiSmartInputEngine.parseOfflineFallback(cleanPrompt, today).copy(
+                val offlinePlan = GeminiSmartInputEngine.parseOfflineFallback(cleanPrompt, today, enrichedContext).copy(
                     notice = "Sem conexão com a internet. Estruturado localmente no modo offline."
                 )
                 AiAnalysisOutcome.Success(offlinePlan)
@@ -229,6 +254,7 @@ class NexusAiService(
         }
 
         val discretionConfig = preferencesStore.loadDiscretionConfig()
+        val memoryText = preferencesStore.loadPersonalMemory().effectiveContentForPrompt()
         return try {
             val answer = executeWithAutoModelRecovery(savedKey) { resolvedModelId ->
                 queryClient.answerWithLocalTools(
@@ -237,6 +263,7 @@ class NexusAiService(
                     modelId = resolvedModelId,
                     toolsExecutor = queryTools,
                     discretionConfig = discretionConfig,
+                    personalMemoryText = memoryText,
                     now = now
                 )
             }
@@ -545,21 +572,14 @@ class NexusAiService(
     }
 
     companion object {
-        fun buildSafePromptContext(
-            categories: List<CategoryEntity>,
-            cards: List<CreditCardEntity>
-        ): AiPromptContext = NexusAiDomainMatcher.buildSafePromptContext(categories, cards)
+        fun buildSafePromptContext(categories: List<CategoryEntity>, cards: List<CreditCardEntity>): AiPromptContext =
+            NexusAiDomainMatcher.buildSafePromptContext(categories, cards)
 
-        fun resolveCategoryId(
-            categoryName: String,
-            preferredScope: CategoryScope,
-            categories: List<CategoryEntity>
-        ): String? = NexusAiDomainMatcher.resolveCategoryId(categoryName, preferredScope, categories)
+        fun resolveCategoryId(categoryName: String, preferredScope: CategoryScope, categories: List<CategoryEntity>): String? =
+            NexusAiDomainMatcher.resolveCategoryId(categoryName, preferredScope, categories)
 
-        fun resolveCreditCardId(
-            cardName: String,
-            cards: List<CreditCardEntity>
-        ): String? = NexusAiDomainMatcher.resolveCreditCardId(cardName, cards)
+        fun resolveCreditCardId(cardName: String, cards: List<CreditCardEntity>): String? =
+            NexusAiDomainMatcher.resolveCreditCardId(cardName, cards)
 
         fun resolvePaymentMethod(raw: String, hasResolvedCreditCard: Boolean): PaymentMethod =
             NexusAiDomainMatcher.resolvePaymentMethod(raw, hasResolvedCreditCard)

@@ -13,12 +13,10 @@ import kotlinx.serialization.json.jsonPrimitive
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
-import java.text.Normalizer
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
-import java.time.temporal.TemporalAdjusters
 
 /**
  * Parser estruturado de respostas JSON do Gemini + parser local 100% offline.
@@ -55,7 +53,7 @@ object GeminiSmartInputEngine {
                 now = now
             )
         } else {
-            parseOfflineFallback(cleanPrompt, today).copy(
+            parseOfflineFallback(cleanPrompt, today, context).copy(
                 notice = "Modo offline ativo (sem chave Gemini configurada). Você pode revisar tudo antes de salvar."
             )
         }
@@ -191,140 +189,15 @@ object GeminiSmartInputEngine {
     /**
      * Parser local 100% offline para uso sem chave configurada, sem internet ou por escolha explícita.
      */
-    fun parseOfflineFallback(prompt: String, today: LocalDate = LocalDate.now()): SmartInputPlan {
-        val clean = prompt.trim()
-        if (clean.isEmpty()) return SmartInputPlan(source = SmartPlanSource.OFFLINE_FALLBACK)
-
-        val tasks = mutableListOf<SmartTaskDraft>()
-        val appointments = mutableListOf<SmartAppointmentDraft>()
-        val events = mutableListOf<SmartEventDraft>()
-        val transactions = mutableListOf<SmartTransactionDraft>()
-
-        val clauses = splitClausesOutsideParens(clean)
-        for (clause in clauses) {
-            val trimmed = clause.trim().trimEnd('.')
-            if (trimmed.length < 3) continue
-            val norm = normalizeText(trimmed)
-            val extractedUrl = extractUrl(trimmed)
-
-            val moneyMatch = Regex("""(?:r\$\s*|rs\s*)(\d+(?:[.,]\d{1,2})?)|(\d+(?:[.,]\d{1,2})?)\s*reais""").find(norm)
-            if (moneyMatch != null && (norm.contains("gastei") || norm.contains("paguei") || norm.contains("recebi") || norm.contains("comprei") || norm.contains("r$"))) {
-                val rawVal = moneyMatch.groupValues[1].ifBlank { moneyMatch.groupValues[2] }
-                val cents = parseAmountCents(rawVal)
-                if (cents > 0L) {
-                    val isIncome = norm.contains("recebi") || norm.contains("salario") || norm.contains("freela")
-                    val paymentMethod = when {
-                        norm.contains("credito") || norm.contains("cartao") -> "CREDIT_CARD"
-                        norm.contains("debito") -> "DEBIT"
-                        norm.contains("dinheiro") -> "CASH"
-                        norm.contains("boleto") -> "BOLETO"
-                        else -> "PIX"
-                    }
-                    transactions.add(
-                        SmartTransactionDraft(
-                            description = trimmed.replaceFirstChar { it.uppercase() },
-                            type = if (isIncome) "INCOME" else "EXPENSE",
-                            amountCents = cents,
-                            dateIso = resolveDateFromClause(norm, today).toString(),
-                            paymentMethod = paymentMethod
-                        )
-                    )
-                    continue
-                }
-            }
-
-            val dayMatch = detectWeekday(norm)
-            val resolvedDate = resolveDateFromClause(norm, today)
-            val timeStr = extractTime(norm)
-            val parenItems = extractParenChecklist(trimmed)
-            val isRecurring = norm.contains("recorrente") || norm.contains("toda ") || norm.contains("todo ")
-            val cleanedTitle = cleanTitlePrefix(trimmed)
-
-            val isSocialEvent = norm.contains("almoco") || norm.contains("jantar") ||
-                norm.contains("festa") || norm.contains("show") || norm.contains("viagem") ||
-                norm.contains("casa da vo") || norm.contains("aniversario") || norm.contains("evento")
-
-            val isWorkoutOrAppt = norm.contains("treino") || norm.contains("academia") ||
-                norm.contains("corrida") || norm.contains("corridinha") || norm.contains("reuniao") ||
-                norm.contains("consulta") || norm.contains("prova") || norm.contains("aula") ||
-                dayMatch != null || timeStr != null
-
-            when {
-                isSocialEvent -> {
-                    val outsideParensNorm = normalizeText(trimmed.replace(Regex("""\([^)]*\)"""), ""))
-                    val checklist = buildList {
-                        addAll(parenItems)
-                        Regex("""levar\s+([^,.()]+)""").find(outsideParensNorm)?.groupValues?.getOrNull(1)?.let { item ->
-                            add("Levar ${item.trim()}")
-                        }
-                    }.distinctBy { it.lowercase() }
-                    val keywords = when {
-                        norm.contains("vo") || norm.contains("almoco") -> "cozy family lunch coffee table"
-                        norm.contains("viagem") || norm.contains("praia") -> "minimalist ocean horizon"
-                        norm.contains("show") || norm.contains("festa") -> "concert stage lights"
-                        else -> "minimalist architecture lifestyle"
-                    }
-                    val isMaps = extractedUrl.contains("maps", ignoreCase = true) || extractedUrl.contains("goo.gl", ignoreCase = true)
-                    events.add(
-                        SmartEventDraft(
-                            name = cleanedTitle.ifBlank { trimmed },
-                            dateIso = resolvedDate.toString(),
-                            startTime = timeStr ?: "12:00",
-                            endTime = addOneHour(timeStr ?: "12:00"),
-                            officialLink = if (!isMaps) extractedUrl else "",
-                            mapsUrl = if (isMaps) extractedUrl else "",
-                            checklist = checklist,
-                            imageKeywords = keywords
-                        )
-                    )
-                }
-                isWorkoutOrAppt -> {
-                    val start = timeStr ?: if (norm.contains("corrida") || norm.contains("corridinha")) "07:00" else "18:00"
-                    val outsideParensNorm = normalizeText(trimmed.replace(Regex("""\([^)]*\)"""), ""))
-                    val checklist = buildList {
-                        addAll(parenItems)
-                        Regex("""levar\s+([^,.()]+)""").find(outsideParensNorm)?.groupValues?.getOrNull(1)?.let { item ->
-                            add("Levar ${item.trim()}")
-                        }
-                    }.distinctBy { it.lowercase() }
-                    appointments.add(
-                        SmartAppointmentDraft(
-                            title = cleanedTitle.ifBlank { trimmed },
-                            dateIso = resolvedDate.toString(),
-                            startTime = start,
-                            endTime = addOneHour(start),
-                            link = extractedUrl,
-                            checklist = checklist,
-                            recurrenceWeeklyDay = if (isRecurring) (dayMatch ?: resolvedDate.dayOfWeek).name else null
-                        )
-                    )
-                }
-                else -> {
-                    tasks.add(
-                        SmartTaskDraft(
-                            title = cleanedTitle.ifBlank { trimmed },
-                            dueDateIso = if (norm.contains("hoje") || norm.contains("amanha") || dayMatch != null) {
-                                resolvedDate.toString()
-                            } else {
-                                null
-                            },
-                            dueTime = timeStr,
-                            priority = if (norm.contains("urgente") || norm.contains("prova")) "HIGH" else "NORMAL",
-                            subtasks = parenItems
-                        )
-                    )
-                }
-            }
-        }
-
-        return SmartInputPlan(
-            tasks = tasks,
-            appointments = appointments,
-            events = events,
-            transactions = transactions,
-            source = SmartPlanSource.OFFLINE_FALLBACK
-        )
-    }
+    fun parseOfflineFallback(
+        prompt: String,
+        today: LocalDate = LocalDate.now(),
+        context: AiPromptContext = AiPromptContext()
+    ): SmartInputPlan = NexusOfflineSmartParser.parse(
+        prompt = prompt,
+        today = today,
+        context = context
+    )
 
     internal fun searchWikimediaCoverUrl(query: String): String? {
         val clean = query.trim()
@@ -353,107 +226,6 @@ object GeminiSmartInputEngine {
         } finally {
             conn.disconnect()
         }
-    }
-
-    private fun extractUrl(raw: String): String =
-        Regex("""https?://\S+""", RegexOption.IGNORE_CASE).find(raw)?.value?.trimEnd('.', ',', ')').orEmpty()
-
-    private fun splitClausesOutsideParens(input: String): List<String> {
-        val result = mutableListOf<String>()
-        val current = StringBuilder()
-        var depth = 0
-        for (i in input.indices) {
-            val ch = input[i]
-            val isDecimalComma = ch == ',' &&
-                i > 0 && i < input.lastIndex &&
-                input[i - 1].isDigit() && input[i + 1].isDigit()
-            when {
-                ch == '(' -> {
-                    depth++
-                    current.append(ch)
-                }
-                ch == ')' -> {
-                    if (depth > 0) depth--
-                    current.append(ch)
-                }
-                (ch == ',' && !isDecimalComma) || ch == ';' || ch == '\n' -> {
-                    if (depth == 0) {
-                        val part = current.toString().trim()
-                        if (part.isNotEmpty()) result.add(part)
-                        current.clear()
-                    } else {
-                        current.append(ch)
-                    }
-                }
-                else -> current.append(ch)
-            }
-        }
-        val tail = current.toString().trim()
-        if (tail.isNotEmpty()) result.add(tail)
-        return result
-    }
-
-    private fun extractParenChecklist(clause: String): List<String> {
-        val match = Regex("""\(([^)]+)\)""").find(clause) ?: return emptyList()
-        return match.groupValues[1]
-            .split(",", ";", " e ")
-            .map { it.trim().replaceFirstChar { ch -> ch.uppercase() } }
-            .filter { it.isNotEmpty() }
-    }
-
-    private fun cleanTitlePrefix(clause: String): String {
-        val withoutParens = clause
-            .replace(Regex("""\([^)]*\)"""), "")
-            .replace(Regex("""https?://\S+""", RegexOption.IGNORE_CASE), "")
-            .trim()
-        val stripped = withoutParens
-            .replace(Regex("""^(?:toda|todo|na|no)?\s*(?:segunda|terca|terça|quarta|quinta|sexta|sabado|sábado|domingo)(?:-feira)?\s*""", RegexOption.IGNORE_CASE), "")
-            .replace(Regex("""^(?:hoje|amanha|amanhã)\s*""", RegexOption.IGNORE_CASE), "")
-            .replace(Regex("""\b\d{1,2}[:h]\d{0,2}\b""", RegexOption.IGNORE_CASE), "")
-            .replace(Regex("""\s{2,}"""), " ")
-            .trim()
-            .trimStart('-', ':', ' ')
-        return stripped.replaceFirstChar { it.uppercase() }
-    }
-
-    private fun extractTime(norm: String): String? {
-        val match = Regex("""\b(\d{1,2})(?:[:h](\d{2})|h)\b""").find(norm) ?: return null
-        val hour = match.groupValues[1].toIntOrNull()?.coerceIn(0, 23) ?: return null
-        val min = match.groupValues[2].toIntOrNull()?.coerceIn(0, 59) ?: 0
-        return "%02d:%02d".format(hour, min)
-    }
-
-    private fun detectWeekday(norm: String): DayOfWeek? = when {
-        norm.contains("segunda") -> DayOfWeek.MONDAY
-        norm.contains("terca") -> DayOfWeek.TUESDAY
-        norm.contains("quarta") -> DayOfWeek.WEDNESDAY
-        norm.contains("quinta") -> DayOfWeek.THURSDAY
-        norm.contains("sexta") -> DayOfWeek.FRIDAY
-        norm.contains("sabado") -> DayOfWeek.SATURDAY
-        norm.contains("domingo") -> DayOfWeek.SUNDAY
-        else -> null
-    }
-
-    private fun resolveDateFromClause(norm: String, today: LocalDate): LocalDate {
-        if (norm.contains("amanha")) return today.plusDays(1)
-        if (norm.contains("hoje")) return today
-        val day = detectWeekday(norm)
-        return if (day != null) {
-            today.with(TemporalAdjusters.nextOrSame(day))
-        } else {
-            today
-        }
-    }
-
-    private fun parseAmountCents(raw: String): Long {
-        val normalized = raw.replace(",", ".")
-        val value = normalized.toDoubleOrNull() ?: return 0L
-        return kotlin.math.round(value * 100.0).toLong().coerceAtLeast(0L)
-    }
-
-    private fun normalizeText(input: String): String {
-        val nfd = Normalizer.normalize(input.lowercase(), Normalizer.Form.NFD)
-        return Regex("""\p{InCombiningDiacriticalMarks}+""").replace(nfd, "")
     }
 
     private fun isValidIsoDate(raw: String): Boolean =

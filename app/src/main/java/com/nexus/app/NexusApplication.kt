@@ -6,6 +6,7 @@ import com.nexus.app.data.ai.AndroidKeystoreAiKeyStore
 import com.nexus.app.data.ai.NexusAiService
 import com.nexus.app.data.ai.NexusGeminiClient
 import com.nexus.app.data.ai.SharedPrefsAiPreferencesStore
+import com.nexus.app.data.ai.appfunctions.NexusAppFunctionsHandler
 import com.nexus.app.data.backup.BackupManager
 import com.nexus.app.data.db.NexusDatabase
 import com.nexus.app.data.inbox.AndroidKeystoreInboxTokenStore
@@ -104,6 +105,10 @@ class AppContainer(application: Application) {
             geminiClient = geminiClient,
             preferencesStore = aiPreferencesStore
         )
+    }
+
+    val appFunctionsHandler: NexusAppFunctionsHandler by lazy {
+        NexusAppFunctionsHandler(aiService = nexusAiService)
     }
 }
 

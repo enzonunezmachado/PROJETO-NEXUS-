@@ -49,6 +49,14 @@ internal object NexusGeminiSchemas {
                 appendLine("Cartões de crédito cadastrados (apenas nomes; preencha creditCardName somente se o usuário citar um cartão e defina paymentMethod como CREDIT_CARD):")
                 appendLine(formattedCards)
             }
+            val memoryBlock = context.personalMemoryText.trim()
+            if (memoryBlock.isNotEmpty()) {
+                appendLine()
+                appendLine("Memória pessoal e preferências do usuário (use para interpretar apelidos, cartões, categorias, horários habituais e regras de classificação sem violar o responseSchema nem inventar registros):")
+                appendLine("<memoria_pessoal>")
+                appendLine(memoryBlock)
+                appendLine("</memoria_pessoal>")
+            }
             appendLine()
             appendLine("Regras rígidas:")
             appendLine("- Nunca invente registros que não estejam no pedido do usuário.")

@@ -17,7 +17,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.CircularProgressIndicator
@@ -39,11 +41,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nexus.app.data.ai.AiConnectionTestResult
 import com.nexus.app.data.ai.AiErrorKind
 import com.nexus.app.data.ai.AiException
 import com.nexus.app.data.ai.AiModelPreferences
+import com.nexus.app.data.ai.AiPersonalMemory
+import com.nexus.app.data.ai.NexusAiTabMode
+import com.nexus.app.ui.components.NexusGeminiSparkleIcon
 import com.nexus.app.ui.components.NexusGlassPill
 import com.nexus.app.ui.components.NexusGlassSurface
 import com.nexus.app.ui.theme.LocalNexusPalette
@@ -420,5 +426,150 @@ internal fun AiExampleChip(label: String, onClick: () -> Unit) {
             style = MaterialTheme.typography.labelMedium,
             color = palette.textPrimary
         )
+    }
+}
+
+@Composable
+internal fun AiExampleChipsRow(
+    isSmartInputMode: Boolean,
+    onSelectPrompt: (String) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        if (isSmartInputMode) {
+            AiExampleChip("Tarefa + Subtarefas") {
+                onSelectPrompt("Tarefa: finalizar relatório mensal até sexta (revisar planilhas, validar gráficos, enviar e-mail) prioridade alta")
+            }
+            AiExampleChip("Evento + Local") {
+                onSelectPrompt("Evento: jantar de aniversário sexta às 20h no Outback Shopping Morumbi (levar presente)")
+            }
+            AiExampleChip("Gasto + Cartão") {
+                onSelectPrompt("Gasto: R$ 84,50 no mercado hoje no cartão de crédito, categoria Alimentação")
+            }
+            AiExampleChip("Rotina Semanal") {
+                onSelectPrompt("Compromisso: toda quinta 07h corrida no parque (aquecimento 10min, 5km leve, alongamento)")
+            }
+        } else {
+            AiExampleChip("Gastos da semana") {
+                onSelectPrompt("Quanto gastei essa semana e em quais categorias?")
+            }
+            AiExampleChip("Livres sexta") {
+                onSelectPrompt("O que tenho livre na próxima sexta?")
+            }
+            AiExampleChip("Tarefas amanhã") {
+                onSelectPrompt("Quais tarefas vencem amanhã ou estão atrasadas?")
+            }
+            AiExampleChip("Agenda de hoje") {
+                onSelectPrompt("O que tenho na minha agenda hoje?")
+            }
+        }
+    }
+}
+
+@Composable
+internal fun AiSheetHeaderBar(
+    hasSavedKey: Boolean,
+    modelPrefs: AiModelPreferences,
+    personalMemory: AiPersonalMemory,
+    showApiKeyPanel: Boolean,
+    onOpenMemory: () -> Unit,
+    onToggleApiKeyPanel: () -> Unit
+) {
+    val palette = LocalNexusPalette.current
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        NexusGlassPill(selected = true, contentPadding = PaddingValues(8.dp)) {
+            NexusGeminiSparkleIcon(size = 18.dp, tint = palette.background)
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "NEXUS IA",
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = palette.textPrimary
+            )
+            Text(
+                text = if (hasSavedKey) {
+                    val modeTag = if (modelPrefs.autoSelectFlash) "auto" else "manual"
+                    "${modelPrefs.selectedModelId} ($modeTag)"
+                } else {
+                    "Modo offline · Configure sua chave"
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = palette.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        NexusGlassPill(
+            selected = personalMemory.isActive,
+            contentPadding = PaddingValues(horizontal = 9.dp, vertical = 6.dp),
+            onClick = onOpenMemory
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Description,
+                contentDescription = "Memória pessoal da IA",
+                tint = if (personalMemory.isActive) palette.background else palette.textPrimary,
+                modifier = Modifier.size(14.dp)
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(
+                text = if (personalMemory.isActive) "Memória (${personalMemory.lineCount}L)" else "Memória",
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = if (personalMemory.isActive) palette.background else palette.textPrimary
+            )
+        }
+        NexusGlassPill(
+            selected = showApiKeyPanel || hasSavedKey,
+            contentPadding = PaddingValues(horizontal = 9.dp, vertical = 6.dp),
+            onClick = onToggleApiKeyPanel
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Key,
+                contentDescription = "Configurar chave e modelo Gemini",
+                tint = if (showApiKeyPanel || hasSavedKey) palette.background else palette.textPrimary,
+                modifier = Modifier.size(14.dp)
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(
+                text = if (hasSavedKey) "Chave" else "API Key",
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = if (showApiKeyPanel || hasSavedKey) palette.background else palette.textPrimary
+            )
+        }
+    }
+}
+
+@Composable
+internal fun AiSheetModeTabs(
+    activeMode: NexusAiTabMode,
+    onSelectMode: (NexusAiTabMode) -> Unit
+) {
+    val palette = LocalNexusPalette.current
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        NexusAiTabMode.entries.forEach { mode ->
+            val isSelected = activeMode == mode
+            NexusGlassPill(
+                selected = isSelected,
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                onClick = { onSelectMode(mode) },
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(
+                    text = if (mode == NexusAiTabMode.SMART_INPUT) "Criar (Entrada)" else "Consultar (Privado)",
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = if (isSelected) palette.background else palette.textPrimary
+                )
+            }
+        }
     }
 }

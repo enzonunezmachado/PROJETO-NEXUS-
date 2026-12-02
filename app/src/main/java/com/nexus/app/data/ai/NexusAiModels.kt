@@ -111,8 +111,61 @@ data class AiCategoryHint(
 
 data class AiPromptContext(
     val categoryHints: List<AiCategoryHint> = emptyList(),
-    val creditCardNames: List<String> = emptyList()
+    val creditCardNames: List<String> = emptyList(),
+    val personalMemoryText: String = ""
 )
+
+data class AiPersonalMemory(
+    val enabled: Boolean = true,
+    val allowExternalAssistant: Boolean = false,
+    val content: String = ""
+) {
+    val lineCount: Int
+        get() = if (content.isBlank()) 0 else content.lines().size
+
+    val charCount: Int
+        get() = content.length
+
+    val isActive: Boolean
+        get() = enabled && content.isNotBlank()
+
+    fun effectiveContentForPrompt(): String {
+        if (!enabled || content.isBlank()) return ""
+        return sanitize(content)
+    }
+
+    companion object {
+        const val MAX_LINES = 800
+        const val MAX_CHARS = 32_000
+
+        fun sanitize(raw: String): String {
+            val normalizedNewlines = raw.replace("\r\n", "\n").replace("\r", "\n")
+            val clampedLines = normalizedNewlines.lines().take(MAX_LINES).joinToString("\n")
+            return if (clampedLines.length > MAX_CHARS) {
+                clampedLines.take(MAX_CHARS)
+            } else {
+                clampedLines
+            }
+        }
+
+        val SAMPLE_TEMPLATE = """
+            # Perfil e preferências (NEXUS IA)
+            - Idioma: português do Brasil, respostas curtas e diretas.
+            - Quando eu citar "cartão principal" ou "roxo", usar o cartão Nubank.
+            - Gastos de mercado, padaria e iFood vão na categoria Alimentação.
+            - Uber e gasolina vão na categoria Transporte.
+
+            # Regras de classificação
+            - Academia, dentista, médico, reuniões e aulas são sempre Compromissos.
+            - Shows, viagens, festas, aniversários e jogos são sempre Eventos.
+            - Lembretes de fazer/enviar/revisar/estudar são sempre Tarefas.
+
+            # Rotina e contexto pessoal
+            - Horário comercial padrão: 09:00 às 18:00.
+            - Evite sugerir horários livres antes das 08:00.
+        """.trimIndent()
+    }
+}
 
 @Serializable
 data class AiAvailableModel(

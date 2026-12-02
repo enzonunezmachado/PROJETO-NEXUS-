@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <capability android:name="actions.intent.OPEN_APP_FEATURE">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.nexus.app"
+            android:targetClass="com.nexus.app.MainActivity">
+            <parameter
+                android:name="feature"
+                android:key="nexus_ai_feature" />
+        </intent>
+    </capability>
+
+    <shortcut
+        android:shortcutId="nexus_ai_voice"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_ai_voice_short"
+        android:shortcutLongLabel="@string/shortcut_ai_voice_long">
+        <capability-binding android:key="actions.intent.OPEN_APP_FEATURE">
+            <parameter-binding
+                android:key="feature"
+                android:value="@array/shortcut_ai_voice_synonyms" />
+        </capability-binding>
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="nexus://ai/voice"
+            android:targetPackage="com.nexus.app"
+            android:targetClass="com.nexus.app.MainActivity" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="nexus_ai_create"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_ai_create_short"
+        android:shortcutLongLabel="@string/shortcut_ai_create_long">
+        <capability-binding android:key="actions.intent.OPEN_APP_FEATURE">
+            <parameter-binding
+                android:key="feature"
+                android:value="@array/shortcut_ai_create_synonyms" />
+        </capability-binding>
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="nexus://ai/create"
+            android:targetPackage="com.nexus.app"
+            android:targetClass="com.nexus.app.MainActivity" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="nexus_ai_query"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_ai_query_short"
+        android:shortcutLongLabel="@string/shortcut_ai_query_long">
+        <capability-binding android:key="actions.intent.OPEN_APP_FEATURE">
+            <parameter-binding
+                android:key="feature"
+                android:value="@array/shortcut_ai_query_synonyms" />
+        </capability-binding>
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="nexus://ai/query?voice=true"
+            android:targetPackage="com.nexus.app"
+            android:targetClass="com.nexus.app.MainActivity" />
+    </shortcut>
+
+</shortcuts>

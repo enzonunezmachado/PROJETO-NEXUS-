@@ -6,7 +6,6 @@ import android.content.Intent
 import android.speech.RecognizerIntent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,7 +24,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Button
@@ -42,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,10 +62,10 @@ import com.nexus.app.data.ai.AiQueryOutcome
 import com.nexus.app.data.ai.NexusAiService
 import com.nexus.app.data.ai.NexusAiTabMode
 import com.nexus.app.data.ai.SmartInputPlan
+import com.nexus.app.data.ai.appfunctions.NexusAiLaunchRequest
 import com.nexus.app.data.db.entity.CategoryEntity
 import com.nexus.app.data.db.entity.CreditCardEntity
 import com.nexus.app.ui.components.NexusGeminiSparkleIcon
-import com.nexus.app.ui.components.NexusGlassPill
 import com.nexus.app.ui.theme.LocalNexusPalette
 import kotlinx.coroutines.launch
 
@@ -76,6 +75,7 @@ fun NexusAiSheet(
     aiService: NexusAiService,
     categories: List<CategoryEntity> = emptyList(),
     creditCards: List<CreditCardEntity> = emptyList(),
+    launchRequest: NexusAiLaunchRequest? = null,
     onDismiss: () -> Unit,
     onCreateTaskManual: () -> Unit,
     onCreateAppointmentManual: () -> Unit,
@@ -87,7 +87,9 @@ fun NexusAiSheet(
     val scope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    var activeMode by remember { mutableStateOf(NexusAiTabMode.SMART_INPUT) }
+    var activeMode by remember(launchRequest) {
+        mutableStateOf(launchRequest?.mode ?: NexusAiTabMode.SMART_INPUT)
+    }
 
     var hasSavedKey by remember { mutableStateOf(aiService.hasApiKey()) }
     var maskedKey by remember { mutableStateOf(aiService.maskedApiKey()) }
@@ -96,17 +98,23 @@ fun NexusAiSheet(
 
     var modelPrefs by remember { mutableStateOf(aiService.getModelPreferences()) }
     var discretionConfig by remember { mutableStateOf(aiService.getDiscretionConfig()) }
+    var personalMemory by remember { mutableStateOf(aiService.getPersonalMemory()) }
+    var showMemoryDialog by remember { mutableStateOf(false) }
+    var showInputGuideDialog by remember { mutableStateOf(false) }
 
     var isTestingConnection by remember { mutableStateOf(false) }
     var isRefreshingModels by remember { mutableStateOf(false) }
     var connectionTestResult by remember { mutableStateOf<AiConnectionTestResult?>(null) }
 
-    var promptText by remember { mutableStateOf("") }
+    var promptText by remember(launchRequest) {
+        mutableStateOf(launchRequest?.initialPrompt.orEmpty())
+    }
     var isBusy by remember { mutableStateOf(false) }
     var previewPlan by remember { mutableStateOf<SmartInputPlan?>(null) }
     var queryAnswer by remember { mutableStateOf<AiQueryAnswer?>(null) }
     var apiError by remember { mutableStateOf<AiException?>(null) }
     var canFallbackOnError by remember { mutableStateOf(false) }
+    var consumedAutoVoice by remember(launchRequest) { mutableStateOf(false) }
 
     val monochromeFilter = remember {
         ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
@@ -151,6 +159,13 @@ fun NexusAiSheet(
             voiceLauncher.launch(intent)
         } catch (_: ActivityNotFoundException) {
             onNotify("Reconhecimento de voz não disponível neste aparelho.")
+        }
+    }
+
+    LaunchedEffect(launchRequest) {
+        if (launchRequest?.autoStartVoice == true && !consumedAutoVoice) {
+            consumedAutoVoice = true
+            launchVoiceInput()
         }
     }
 
@@ -228,83 +243,26 @@ fun NexusAiSheet(
                     .padding(bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Cabeçalho + status dinâmico do modelo + API Key
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    NexusGlassPill(
-                        selected = true,
-                        contentPadding = PaddingValues(8.dp)
-                    ) {
-                        NexusGeminiSparkleIcon(size = 18.dp, tint = palette.background)
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "NEXUS IA",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = palette.textPrimary
-                        )
-                        Text(
-                            text = if (hasSavedKey) {
-                                val modeTag = if (modelPrefs.autoSelectFlash) "auto" else "manual"
-                                "${modelPrefs.selectedModelId} ($modeTag)"
-                            } else {
-                                "Modo offline · Configure sua chave Gemini"
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = palette.textSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    NexusGlassPill(
-                        selected = showApiKeyPanel || hasSavedKey,
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                        onClick = { showApiKeyPanel = !showApiKeyPanel }
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Key,
-                            contentDescription = "Configurar chave e modelo Gemini",
-                            tint = if (showApiKeyPanel || hasSavedKey) palette.background else palette.textPrimary,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = if (hasSavedKey) "Chave & Modelo" else "API Key",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = if (showApiKeyPanel || hasSavedKey) palette.background else palette.textPrimary
-                        )
-                    }
-                }
+                // Cabeçalho + status dinâmico do modelo + Memória + API Key
+                AiSheetHeaderBar(
+                    hasSavedKey = hasSavedKey,
+                    modelPrefs = modelPrefs,
+                    personalMemory = personalMemory,
+                    showApiKeyPanel = showApiKeyPanel,
+                    onOpenMemory = { showMemoryDialog = true },
+                    onToggleApiKeyPanel = { showApiKeyPanel = !showApiKeyPanel }
+                )
 
                 // Alternador de Modo: Criar (Entrada) | Consultar (Privado)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    NexusAiTabMode.entries.forEach { mode ->
-                        val isSelected = activeMode == mode
-                        NexusGlassPill(
-                            selected = isSelected,
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                            onClick = {
-                                if (activeMode != mode) {
-                                    activeMode = mode
-                                    apiError = null
-                                }
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(
-                                text = if (mode == NexusAiTabMode.SMART_INPUT) "Criar (Entrada)" else "Consultar (Privado)",
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = if (isSelected) palette.background else palette.textPrimary
-                            )
+                AiSheetModeTabs(
+                    activeMode = activeMode,
+                    onSelectMode = { mode ->
+                        if (activeMode != mode) {
+                            activeMode = mode
+                            apiError = null
                         }
                     }
-                }
+                )
 
                 if (showApiKeyPanel) {
                     AiApiKeyConfigCard(
@@ -396,54 +354,37 @@ fun NexusAiSheet(
                 }
 
                 // Chips de exemplo conforme o modo ativo
+                AiExampleChipsRow(
+                    isSmartInputMode = activeMode == NexusAiTabMode.SMART_INPUT,
+                    onSelectPrompt = { sample ->
+                        promptText = sample
+                        previewPlan = null
+                        queryAnswer = null
+                        apiError = null
+                    }
+                )
+
+                // Legenda discreta + bolinha "?" ensinando a separar múltiplos itens corretamente
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
+                    Text(
+                        text = if (activeMode == NexusAiTabMode.SMART_INPUT) {
+                            "Dica: 1 item por linha ou ';' · prefixos Tarefa:, Evento:, Gasto:"
+                        } else {
+                            "Consulta privada: apenas o recorte necessário sai do aparelho"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = palette.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
                     if (activeMode == NexusAiTabMode.SMART_INPUT) {
-                        AiExampleChip("Tarefa + Subtarefas") {
-                            promptText = "Amanhã 18h finalizar relatório mensal (revisar planilhas, validar gráficos, enviar por e-mail) prioridade alta"
-                            previewPlan = null
-                            apiError = null
-                        }
-                        AiExampleChip("Evento + Local") {
-                            promptText = "Sexta 20h jantar de aniversário no Outback Shopping Morumbi, levar presente"
-                            previewPlan = null
-                            apiError = null
-                        }
-                        AiExampleChip("Gasto + Cartão") {
-                            promptText = "Gastei R$ 84,50 no mercado hoje no cartão de crédito, categoria Alimentação"
-                            previewPlan = null
-                            apiError = null
-                        }
-                        AiExampleChip("Rotina Semanal") {
-                            promptText = "Toda quinta 07h corrida no parque (aquecimento 10min, 5km leve, alongamento)"
-                            previewPlan = null
-                            apiError = null
-                        }
-                    } else {
-                        AiExampleChip("Gastos da semana") {
-                            promptText = "Quanto gastei essa semana e em quais categorias?"
-                            queryAnswer = null
-                            apiError = null
-                        }
-                        AiExampleChip("Livres sexta") {
-                            promptText = "O que tenho livre na próxima sexta?"
-                            queryAnswer = null
-                            apiError = null
-                        }
-                        AiExampleChip("Tarefas amanhã") {
-                            promptText = "Quais tarefas vencem amanhã ou estão atrasadas?"
-                            queryAnswer = null
-                            apiError = null
-                        }
-                        AiExampleChip("Agenda de hoje") {
-                            promptText = "O que tenho na minha agenda hoje?"
-                            queryAnswer = null
-                            apiError = null
-                        }
+                        Spacer(modifier = Modifier.width(6.dp))
+                        AiGuideHelpDotButton(onClick = { showInputGuideDialog = true })
                     }
                 }
 
@@ -595,5 +536,36 @@ fun NexusAiSheet(
                 }
             }
         }
+    }
+
+    if (showInputGuideDialog) {
+        AiInputGuideDialog(
+            onDismiss = { showInputGuideDialog = false },
+            onInsertMultiItemExample = { example ->
+                activeMode = NexusAiTabMode.SMART_INPUT
+                promptText = example
+                previewPlan = null
+                queryAnswer = null
+                apiError = null
+            }
+        )
+    }
+
+    if (showMemoryDialog) {
+        AiPersonalMemoryDialog(
+            initialMemory = personalMemory,
+            onDismiss = { showMemoryDialog = false },
+            onSave = { updated ->
+                personalMemory = aiService.savePersonalMemory(updated)
+                onNotify(
+                    if (personalMemory.isActive) {
+                        "Memória pessoal salva (${personalMemory.lineCount} linhas)."
+                    } else {
+                        "Preferências da memória pessoal atualizadas."
+                    }
+                )
+            },
+            onNotify = onNotify
+        )
     }
 }

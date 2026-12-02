@@ -14,4 +14,33 @@
 
     <string name="widget_summary_name">NEXUS • Resumo</string>
     <string name="widget_summary_desc">Visão compacta integrada de tarefas, compromissos, eventos, finanças e metas.</string>
+
+    <string name="shortcut_ai_voice_short">Falar com IA</string>
+    <string name="shortcut_ai_voice_long">Lançar por voz no NEXUS IA</string>
+    <string name="shortcut_ai_create_short">Lançar com IA</string>
+    <string name="shortcut_ai_create_long">Abrir entrada inteligente NEXUS IA</string>
+    <string name="shortcut_ai_query_short">Perguntar à IA</string>
+    <string name="shortcut_ai_query_long">Consulta privada por voz no NEXUS IA</string>
+
+    <string-array name="shortcut_ai_voice_synonyms">
+        <item>IA</item>
+        <item>voz</item>
+        <item>falar com IA</item>
+        <item>lançar por voz</item>
+        <item>assistente</item>
+    </string-array>
+
+    <string-array name="shortcut_ai_create_synonyms">
+        <item>entrada inteligente</item>
+        <item>lançar com IA</item>
+        <item>criar com IA</item>
+        <item>novo lançamento IA</item>
+    </string-array>
+
+    <string-array name="shortcut_ai_query_synonyms">
+        <item>consultar IA</item>
+        <item>perguntar ao NEXUS</item>
+        <item>consulta privada</item>
+        <item>resumo com IA</item>
+    </string-array>
 </resources>

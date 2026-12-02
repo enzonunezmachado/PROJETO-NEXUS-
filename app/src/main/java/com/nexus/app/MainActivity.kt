@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nexus.app.data.ai.NexusAiService
+import com.nexus.app.data.ai.appfunctions.NexusAiLaunchRequest
 import com.nexus.app.data.db.entity.AppointmentEntity
 import com.nexus.app.data.db.entity.EventEntity
 import com.nexus.app.data.db.entity.TaskRecurrenceEntity
@@ -173,6 +174,7 @@ private fun NexusAppRoot(
         var currentTab by rememberSaveable { mutableStateOf(MainTab.HOME) }
         var financeHubSegment by rememberSaveable { mutableStateOf(FinanceHubSegment.PERSONAL) }
         var showGeminiSmartSheet by remember { mutableStateOf(false) }
+        var aiLaunchRequest by remember { mutableStateOf<NexusAiLaunchRequest?>(null) }
         var subRoute by remember { mutableStateOf<SubRoute>(SubRoute.None) }
         val subRouteStack = remember { mutableStateListOf<SubRoute>() }
         var activeDetail by remember { mutableStateOf<ActiveDetail>(ActiveDetail.None) }
@@ -302,6 +304,10 @@ private fun NexusAppRoot(
                 },
                 onOpenTransactionDetail = openTransactionDetail,
                 onOpenFinanceCards = openFinanceCards,
+                onOpenAiSheet = { request ->
+                    aiLaunchRequest = request
+                    showGeminiSmartSheet = true
+                },
                 onIntentConsumed = onIntentConsumed
             )
         }
@@ -337,7 +343,10 @@ private fun NexusAppRoot(
                     if (subRoute == SubRoute.None) {
                         NexusMainTopBar(
                             hasRoutineAttention = hasRoutineAttention,
-                            onOpenSmartInput = { showGeminiSmartSheet = true },
+                            onOpenSmartInput = {
+                                aiLaunchRequest = null
+                                showGeminiSmartSheet = true
+                            },
                             onOpenRoutineAssistant = { navigateToSubRoute(SubRoute.RoutineAssistant(0)) },
                             onOpenGlobalSearch = { navigateToSubRoute(SubRoute.GlobalSearch) },
                             onOpenMoreMenu = { navigateToSubRoute(SubRoute.MoreMenu) }
@@ -509,7 +518,11 @@ private fun NexusAppRoot(
                 aiService = aiService,
                 categories = categories,
                 creditCards = cardsWithStatements.map { it.card },
-                onDismiss = { showGeminiSmartSheet = false },
+                launchRequest = aiLaunchRequest,
+                onDismiss = {
+                    showGeminiSmartSheet = false
+                    aiLaunchRequest = null
+                },
                 onCreateTaskManual = { openTaskEditor(null, null) },
                 onCreateAppointmentManual = { openAppointmentEditor(null) },
                 onCreateEventManual = { openEventEditor(null) },

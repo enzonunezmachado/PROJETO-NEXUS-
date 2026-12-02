@@ -1,6 +1,8 @@
 package com.nexus.app.ui.navigation
 
 import android.content.Intent
+import com.nexus.app.data.ai.appfunctions.NexusAiDeepLink
+import com.nexus.app.data.ai.appfunctions.NexusAiLaunchRequest
 import com.nexus.app.domain.model.ReminderSourceType
 import com.nexus.app.notifications.NexusNotificationScheduler
 import com.nexus.app.ui.screens.finance.FinanceHubSegment
@@ -20,8 +22,18 @@ internal fun handleIncomingNexusIntent(
     onOpenTransactionEditor: (String) -> Unit,
     onOpenTransactionDetail: (String) -> Unit,
     onOpenFinanceCards: () -> Unit,
+    onOpenAiSheet: (NexusAiLaunchRequest) -> Unit = {},
     onIntentConsumed: () -> Unit
 ) {
+    val aiDeepLink = NexusAiDeepLink.parse(intent.data)
+    if (aiDeepLink != null) {
+        navigateToSubRoute(SubRoute.None)
+        onClearEditor()
+        onOpenAiSheet(aiDeepLink)
+        onIntentConsumed()
+        return
+    }
+
     val openRoutine = intent.getBooleanExtra(NexusNotificationScheduler.EXTRA_OPEN_ROUTINE, false)
     val openInbox = intent.getBooleanExtra(NexusNotificationScheduler.EXTRA_OPEN_INBOX, false)
     val marketAssetCode = intent.getStringExtra(NexusNotificationScheduler.EXTRA_MARKET_ASSET_CODE)
