@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DashboardCustomize
 import androidx.compose.material3.Icon
@@ -24,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -47,9 +49,16 @@ internal fun GreetingBlock(
     onCustomize: () -> Unit
 ) {
     val palette = LocalNexusPalette.current
+    val softScrimColor = if (palette.isDark) {
+        Color.Black.copy(alpha = 0.44f)
+    } else {
+        palette.background.copy(alpha = 0.62f)
+    }
+    val softSecondaryText = palette.textPrimary.copy(alpha = 0.78f)
+
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(2.dp)
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -82,11 +91,18 @@ internal fun GreetingBlock(
             }
         }
         if (showDate) {
-            Text(
-                text = formattedDate,
-                style = MaterialTheme.typography.bodyMedium,
-                color = palette.textSecondary
-            )
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(softScrimColor)
+                    .padding(horizontal = 8.dp, vertical = 3.dp)
+            ) {
+                Text(
+                    text = formattedDate,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = softSecondaryText
+                )
+            }
         }
         if (quoteSelection != null && quoteSelection.quote != null) {
             Spacer(modifier = Modifier.height(2.dp))
@@ -113,13 +129,21 @@ internal fun InlineHeaderQuoteText(
             append(" — ${quote.author}")
         }
     }
+    val softScrimColor = if (palette.isDark) {
+        Color.Black.copy(alpha = 0.44f)
+    } else {
+        palette.background.copy(alpha = 0.62f)
+    }
+    val softQuoteColor = palette.textPrimary.copy(alpha = 0.78f)
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(IntrinsicSize.Min)
+            .clip(RoundedCornerShape(12.dp))
+            .background(softScrimColor)
             .nexusTactileClickable(onClick = onClick)
-            .padding(vertical = 3.dp),
+            .padding(horizontal = 10.dp, vertical = 7.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -128,7 +152,7 @@ internal fun InlineHeaderQuoteText(
                 .width(2.dp)
                 .fillMaxHeight()
                 .clip(CircleShape)
-                .background(palette.textSecondary.copy(alpha = 0.35f))
+                .background(palette.textPrimary.copy(alpha = 0.28f))
         )
         Text(
             text = text,
@@ -137,7 +161,7 @@ internal fun InlineHeaderQuoteText(
                 lineHeight = 18.sp,
                 fontStyle = FontStyle.Italic
             ),
-            color = palette.textSecondary,
+            color = softQuoteColor,
             maxLines = 3,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
