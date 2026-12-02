@@ -81,7 +81,7 @@ internal fun AiGuideHelpDotButton(
             modifier = Modifier
                 .size(19.dp)
                 .clip(CircleShape)
-                .background(palette.surfaceMuted.copy(alpha = 0.65f))
+                .background(palette.surfaceElevated.copy(alpha = 0.85f))
                 .border(1.dp, palette.border.copy(alpha = 0.9f), CircleShape),
             contentAlignment = Alignment.Center
         ) {
@@ -223,7 +223,7 @@ private fun GuideDomainItem(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(palette.surfaceMuted.copy(alpha = 0.45f))
+            .background(palette.surfaceElevated.copy(alpha = 0.75f))
             .border(1.dp, palette.border.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp)

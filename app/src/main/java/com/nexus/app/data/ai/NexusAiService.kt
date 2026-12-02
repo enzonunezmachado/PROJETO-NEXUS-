@@ -92,7 +92,7 @@ class NexusAiService(
         toolName: String,
         args: kotlinx.serialization.json.JsonObject,
         today: LocalDate = LocalDate.now()
-    ): NexusAiQueryTools.ToolExecutionResult = queryTools.execute(
+    ): LocalToolExecutionResult = queryTools.execute(
         toolName = toolName,
         args = args,
         today = today,
