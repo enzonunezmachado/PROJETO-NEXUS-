@@ -16,7 +16,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -456,9 +458,9 @@ fun NexusAmbientBackgroundLayer(
         }
     }
 
-    val breathProgress = if (!reducedMotion) {
+    val breathState: State<Float> = if (!reducedMotion) {
         val transition = rememberInfiniteTransition(label = "NexusBgAmbientBreath")
-        val animated by transition.animateFloat(
+        transition.animateFloat(
             initialValue = 0f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
@@ -467,20 +469,20 @@ fun NexusAmbientBackgroundLayer(
             ),
             label = "NexusBgAmbientPhase"
         )
-        animated
     } else {
-        0.5f
+        remember { mutableFloatStateOf(0.5f) }
     }
 
     val globalScale = visualPrefs.ambientGlowScale
     val monoForMonoCovers = visualPrefs.ambientGlowMonochromeForMonoCovers
-    val breathAlpha = 0.90f + breathProgress * 0.14f
 
     Canvas(modifier = modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height
         if (w <= 0f || h <= 0f) return@Canvas
 
+        val breathProgress = breathState.value
+        val breathAlpha = 0.90f + breathProgress * 0.14f
         val maxDim = max(w, h)
         val count = activeSources.size
         val driftX = (breathProgress - 0.5f) * w * 0.03f
@@ -590,9 +592,9 @@ fun EventAmbientGlowContainer(
         }
     }
 
-    val breathProgress = if (!reducedMotion) {
+    val breathState: State<Float> = if (!reducedMotion) {
         val transition = rememberInfiniteTransition(label = "AmbientGlowBreath")
-        val animated by transition.animateFloat(
+        transition.animateFloat(
             initialValue = 0f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
@@ -601,9 +603,8 @@ fun EventAmbientGlowContainer(
             ),
             label = "AmbientGlowPhase"
         )
-        animated
     } else {
-        0.5f
+        remember { mutableFloatStateOf(0.5f) }
     }
 
     val influence = (
@@ -611,7 +612,6 @@ fun EventAmbientGlowContainer(
             eventGlowBoost *
             effectivePalette.ambientPresence
         ).coerceIn(0.15f, 2.80f)
-    val breathAlpha = 0.86f + breathProgress * 0.18f
 
     Box(modifier = modifier) {
         Canvas(
@@ -621,6 +621,8 @@ fun EventAmbientGlowContainer(
             val h = size.height
             if (w <= 0f || h <= 0f) return@Canvas
 
+            val breathProgress = breathState.value
+            val breathAlpha = 0.86f + breathProgress * 0.18f
             val shiftX = (breathProgress - 0.5f) * w * 0.04f
             val shiftY = (0.5f - breathProgress) * h * 0.03f
 

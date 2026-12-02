@@ -1,39 +1,26 @@
 # 05 — Caderno Vivo de Ideias e Backlog (NEXUS)
 
 > **Finalidade:** Este é o único lugar oficial para guardar brainstorms, propostas de melhoria e ideias discutidas em linguagem natural com ChatGPT, Claude, Gemini ou Antigravity.
-> **Regra:** Não crie novos arquivos de proposta. Toda ideia nova deve ser adicionada aqui com resumo conciso e status.
+> **Regra:** Não crie novos arquivos dentro de `docs/`. Toda ideia nova deve ser adicionada aqui com resumo conciso e status.
 
 ---
 
-## 💡 1. Módulo de Lançamento Inteligente por IA (Smart Input)
-* **Conceito:** Uma aba ou botão flutuante com campo de texto e captura de áudio onde o usuário digita livremente ou fala (ex: *"Almoço no shopping R$ 45 no débito e lembrar de ligar pro mecânico amanhã às 14h"*).
-* **Mecanismo:** Chama a API do Gemini Flash com prompt de Structured Output gerando JSON compatível com `StructuredInputProcessor.kt`.
-* **Segurança:** Apresenta card de confirmação com os lançamentos detectados antes de salvar no banco.
-* **Status:** Prioridade Alta — aguardando implementação de tela.
+## ✅ 1. Entregas do Ciclo NEXUS 2.0 já Implementadas (`E0`..`E8`)
+* **Módulo de Lançamento Inteligente por IA (`GeminiSmartInputEngine.kt` + `GeminiSmartInputSheet.kt`):** Implementado com Gemini 2.5 Flash + Parser Local Offline e preview obrigatório antes de persistir no Room.
+* **Navegação Oficial NEXUS 2.0 (5 Destinos):** Consolidada com `Tarefas | Projetos`, `Agenda`, `Início`, `Finanças [Pessoal | Mercado]` e `Eventos` (`EventPosterCard`, capas locais/busca gratuita e `EventFullDetailScreen`), além de `PlanningScreen` acessível pela barra superior e `Tarefas`.
+* **Tema Claro & OLED + Monochrome Tactile Glass:** Paridade completa Dark/Light, `NexusFormComponents`, `MarketPulseStrip` e zero arquivos acima de 1.000 linhas em `app/src/main`.
 
 ---
 
-## 💡 2. Pesquisa e Planejamento com Google Search Grounding
-* **Conceito:** O assistente de IA pesquisa custos reais na internet (ex: *"Vou passar o fim de semana em Ubatuba, estime custos de pousada, gasolina e alimentação"*).
-* **Mecanismo:** Usa a capacidade nativa de Grounding da Gemini API para consultar dados públicos e sugerir orçamentos automáticos para a tela de Planos/Eventos.
-* **Status:** Em concepção.
+## 💡 2. Ciclo Futuro Aprovado para Análise (`PROPOSTA_REFORMULACAO_ANALITICA_HOME_E_LAYOUT_ADAPTATIVO.md`)
+* **Home ("Cockpit do Dia"):** Seleção unificada sem duplicação entre blocos, Modo Foco (dias urgentes) vs Modo Horizonte (dias tranquilos) e substituição do anel de tarefas do mês por métricas acionáveis.
+* **Finanças Pessoais Analíticas:** Novos gráficos claros conectados a decisões reais preservando a regra anti-dupla contagem.
+* **Layout Adaptativo (`WindowWidthSizeClass`):** `NexusNavigationRail` em telas largas/tablets evitando barra inferior esticada e sobreposição de rodapé.
+* **Status:** Proposta documentada na raiz para revisão **após** o encerramento integral do ciclo atual (CI/hardware `E8` e etapas de backup).
 
 ---
 
-## 💡 3. Termômetro de Comprometimento de Cartão de Crédito
-* **Conceito:** Na aba Dinheiro, uma barra visual mostra a porcentagem do salário ou teto mensal já comprometida com as faturas abertas dos cartões de crédito.
-* **Mecanismo:** Soma de parcelas do mês atual + compras já registradas na fatura aberta dividida pelo orçamento total configurado.
-* **Status:** Proposta de UX.
-
----
-
-## 💡 4. Refatoração da Barra de Navegação (As 5 Perguntas)
-* **Conceito:** Unificar Objetivos, Projetos e Eventos sob a aba **Planos**, transformando a barra inferior em `Hoje` · `Agenda` · `Tarefas` · `Planos` · `Dinheiro`.
-* **Mecanismo:** Criação do composable `PlansScreen.kt` com seletor de segmento superior (*Objetivos | Projetos | Eventos*).
-* **Status:** Em planejamento.
-
----
-
-## 📦 5. Ideias Arquivadas / Avaliações Futuras
-* **Tema Escuro OLED Puro:** Modo com preto `#000000` absoluto para economia de bateria em telas AMOLED.
-* **Sincronização P2P Local:** Sincronização via rede local Wi-Fi entre o app Android e um futuro aplicativo desktop sem passar por servidores proprietários.
+## 💡 3. Ideias e Evoluções Futuras (Backlog)
+* **Pesquisa e Planejamento com Google Search Grounding:** Estimativa automática de custos reais de viagens/eventos usando Search Grounding da Gemini API para sugerir orçamentos em `Finanças`/`Eventos`. *(Em concepção)*
+* **Termômetro de Comprometimento de Cartão de Crédito:** Barra visual mostrando percentual da renda/orçamento mensal comprometido pelas faturas abertas. *(Proposta de UX)*
+* **Sincronização P2P Local (Wi-Fi):** Sincronização direta ponto a ponto em rede local sem servidores proprietários. *(Avaliação futura)*

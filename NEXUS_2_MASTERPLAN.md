@@ -1,6 +1,8 @@
 # 🚀 NEXUS 2.0 — Masterplan Completo de Arquitetura, Redesign & Refatoração
 
 > **Propósito:** Documento-guia definitivo para a reformulação total do **NEXUS** como **Centro de Comando Pessoal sob Medida** (vibe *jovem empreendedor*, estética monocromática **Preto & Branco OLED + Real Glass + Halftone Orbit**, ergonomia tátil padrão iOS e arquitetura limpa modularizada).
+>
+> **Status Histórico (Atualizado em `2026-12-02`):** Este masterplan de visão foi executado por meio do plano unificado [`auditoria-ux/03_PLANO_UNICO_IMPLEMENTACAO.md`](./auditoria-ux/03_PLANO_UNICO_IMPLEMENTACAO.md) (`E0`..`E8`), encerrando todos os 19 monólitos `>= 1.000L` em `app/src/main`. O estado vivo atualizado fica em [`PASSAGEM_DE_BASTAO_NEXUS.md`](./PASSAGEM_DE_BASTAO_NEXUS.md) e [`docs/04_ESTADO_ATUAL_E_BUGS.md`](./docs/04_ESTADO_ATUAL_E_BUGS.md).
 
 ---
 

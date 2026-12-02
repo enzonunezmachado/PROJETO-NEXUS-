@@ -10,7 +10,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,6 +25,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -41,12 +41,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -177,9 +180,9 @@ fun NexusHalftoneSphere(
     val effectiveAnimate = animateBreathing && !reducedMotion
     val resolvedColor = dotColor ?: if (palette.isDark) Color.White else Color(0xFF121417)
 
-    val phase = if (effectiveAnimate) {
+    val phaseState: State<Float> = if (effectiveAnimate) {
         val transition = rememberInfiniteTransition(label = "HalftoneBreath")
-        val animatedPhase by transition.animateFloat(
+        transition.animateFloat(
             initialValue = 0f,
             targetValue = (2.0 * PI).toFloat(),
             animationSpec = infiniteRepeatable(
@@ -188,51 +191,77 @@ fun NexusHalftoneSphere(
             ),
             label = "HalftonePhase"
         )
-        animatedPhase
     } else {
-        0f
+        remember { mutableFloatStateOf(0f) }
     }
+    val isDark = palette.isDark
 
-    Canvas(modifier = modifier) {
-        val radius = size.minDimension / 2f
-        if (radius <= 0f) return@Canvas
-        val cx = size.width / 2f
-        val cy = size.height / 2f
-        val spacingPx = spacingDp.toPx().coerceAtLeast(4f)
-        val maxDotPx = maxDotRadiusDp.toPx()
-        val minDotPx = minDotRadiusDp.toPx()
-        val steps = (radius / spacingPx).toInt() + 1
+    Spacer(
+        modifier = modifier.drawWithCache {
+            val radius = size.minDimension / 2f
+            val spacingPx = spacingDp.toPx().coerceAtLeast(4f)
+            val maxDotPx = maxDotRadiusDp.toPx()
+            val minDotPx = minDotRadiusDp.toPx()
+            val baseAlpha = if (isDark) 0.92f else 0.55f
+            val maxAlpha = if (isDark) 0.96f else 0.62f
 
-        for (row in -steps..steps) {
-            val y = cy + row * spacingPx
-            val xOffset = if (row % 2 == 0) 0f else spacingPx * 0.5f
-            for (col in -steps..steps) {
-                val x = cx + col * spacingPx + xOffset
-                val dx = x - cx
+            if (radius <= 0f) {
+                return@drawWithCache onDrawBehind {}
+            }
+
+            val cx = size.width / 2f
+            val cy = size.height / 2f
+            val steps = (radius / spacingPx).toInt() + 1
+            val gridSpan = steps * 2 + 1
+            val capacity = gridSpan * gridSpan
+            val xs = FloatArray(capacity)
+            val ys = FloatArray(capacity)
+            val norms = FloatArray(capacity)
+            val f135 = FloatArray(capacity)
+            val f110 = FloatArray(capacity)
+            var count = 0
+
+            for (row in -steps..steps) {
+                val y = cy + row * spacingPx
+                val xOffset = if (row % 2 == 0) 0f else spacingPx * 0.5f
                 val dy = y - cy
-                val dist = sqrt(dx * dx + dy * dy)
-                val norm = dist / radius
-                if (norm < 1f) {
+                for (col in -steps..steps) {
+                    val x = cx + col * spacingPx + xOffset
+                    val dx = x - cx
+                    val dist = sqrt(dx * dx + dy * dy)
+                    val norm = dist / radius
+                    if (norm < 1f) {
+                        val falloff = (1f - norm).coerceIn(0f, 1f)
+                        xs[count] = x
+                        ys[count] = y
+                        norms[count] = norm
+                        f135[count] = falloff.toDouble().pow(1.35).toFloat()
+                        f110[count] = falloff.toDouble().pow(1.1).toFloat()
+                        count++
+                    }
+                }
+            }
+
+            onDrawBehind {
+                val phase = phaseState.value
+                for (i in 0 until count) {
                     val wave = if (effectiveAnimate) {
-                        sin((phase - norm * 4.4f).toDouble()).toFloat() * 0.085f
+                        sin((phase - norms[i] * 4.4f).toDouble()).toFloat() * 0.085f
                     } else {
                         0f
                     }
-                    val falloff = (1f - norm).coerceIn(0f, 1f)
-                    val factor = (falloff.toDouble().pow(1.35).toFloat() + wave).coerceIn(0f, 1.05f)
+                    val factor = (f135[i] + wave).coerceIn(0f, 1.05f)
                     val dotRadius = (minDotPx + (maxDotPx - minDotPx) * factor).coerceAtLeast(minDotPx)
-                    val baseAlpha = if (palette.isDark) 0.92f else 0.55f
-                    val alpha = (baseAlpha * falloff.toDouble().pow(1.1).toFloat() + wave * 0.35f)
-                        .coerceIn(0.03f, if (palette.isDark) 0.96f else 0.62f)
+                    val alpha = (baseAlpha * f110[i] + wave * 0.35f).coerceIn(0.03f, maxAlpha)
                     drawCircle(
                         color = resolvedColor.copy(alpha = alpha),
                         radius = dotRadius,
-                        center = Offset(x, y)
+                        center = Offset(xs[i], ys[i])
                     )
                 }
             }
         }
-    }
+    )
 }
 
 /**
@@ -378,21 +407,27 @@ fun NexusGeminiSparkleIcon(
     size: Dp = 18.dp,
     tint: Color = LocalNexusPalette.current.highlight
 ) {
-    Canvas(modifier = modifier.size(size)) {
-        val w = this.size.width
-        val h = this.size.height
-        val cx = w / 2f
-        val cy = h / 2f
-        val path = Path().apply {
-            moveTo(cx, 0f)
-            quadraticTo(cx, cy, w, cy)
-            quadraticTo(cx, cy, cx, h)
-            quadraticTo(cx, cy, 0f, cy)
-            quadraticTo(cx, cy, cx, 0f)
-            close()
-        }
-        drawPath(path = path, color = tint)
-    }
+    Spacer(
+        modifier = modifier
+            .size(size)
+            .drawWithCache {
+                val w = this.size.width
+                val h = this.size.height
+                val cx = w / 2f
+                val cy = h / 2f
+                val path = Path().apply {
+                    moveTo(cx, 0f)
+                    quadraticTo(cx, cy, w, cy)
+                    quadraticTo(cx, cy, cx, h)
+                    quadraticTo(cx, cy, 0f, cy)
+                    quadraticTo(cx, cy, cx, 0f)
+                    close()
+                }
+                onDrawBehind {
+                    drawPath(path = path, color = tint)
+                }
+            }
+    )
 }
 
 data class FloatingDockTabItem<T>(

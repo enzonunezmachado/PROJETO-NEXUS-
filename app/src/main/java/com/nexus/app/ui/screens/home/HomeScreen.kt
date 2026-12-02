@@ -89,7 +89,9 @@ fun HomeScreen(
     val personalization = snapshot.personalization
     val compact = personalization?.compactDashboardMode ?: false
     val verticalGap = if (compact) 8.dp else 12.dp
-    val enabledBlocks = snapshot.blocks.filter { it.enabled }.sortedBy { it.order }
+    val enabledBlocks = remember(snapshot.blocks) {
+        snapshot.blocks.filter { it.enabled }.sortedBy { it.order }
+    }
     val quoteBlockConfig = snapshot.blocks.firstOrNull { it.type == DashboardBlockType.DAILY_QUOTE }
     val greetingBlockConfig = snapshot.blocks.firstOrNull { it.type == DashboardBlockType.GREETING }
     val taskSummaryBlockConfig = enabledBlocks.firstOrNull { it.type == DashboardBlockType.TASK_SUMMARY }

@@ -1,35 +1,33 @@
-# 01 — Visão de Produto e Arquitetura de UX (NEXUS)
+# 01 — Visão de Produto e Arquitetura de UX (NEXUS 2.0)
 
 ## 1. A Visão Central
-O NEXUS não é apenas um gerenciador de tarefas nem um aplicativo financeiro isolado. É um **centro de comando pessoal para recuperação de contexto da vida** em pt-BR, 100% offline-first, sem login obrigatório e sem rastreamento.
+O NEXUS é um **centro de comando pessoal para recuperação de contexto da vida** em pt-BR, 100% offline-first, sem login obrigatório e sem rastreamento.
 
 Um mesmo fato da vida real se manifesta em múltiplas dimensões:
-* Uma viagem é um período na **Agenda**, um conjunto de preparativos em **Planos**, uma série de gastos em **Dinheiro** e ações diárias em **Tarefas**.
+* Uma viagem ou evento aparece na **Agenda**, organiza preparativos e compromissos em **Eventos** / **Tarefas**, e consolida seus custos em **Finanças**.
 
 ---
 
-## 2. A Arquitetura das 5 Perguntas (Destinos Principais)
-A navegação principal do NEXUS é estruturada nas 5 perguntas que o usuário faz ao longo do dia:
+## 2. Arquitetura Oficial de Navegação (NEXUS 2.0)
+A barra flutuante inferior (`NexusFloatingGlassDock`, somente ícones + botão orbital `+` à direita) conecta os **5 destinos principais**:
 
-| Destino | Pergunta Chave | Natureza | Conteúdo Principal |
-|---|---|---|---|
-| **1. HOJE** | *E agora?* | Orientação e Rituais | Saudação, Frase do Dia, "Agora e a Seguir", Lembretes Críticos ("Atenção"), Linha do tempo do dia, Briefing Matinal e Encerramento Noturno ("Revisão"). |
-| **2. AGENDA** | *Quando?* | Lente Temporal | Visões: Mês, Semana, Dia e Lista. Projeção unificada de Compromissos, Tarefas com data, Prazos de Projetos e Faturas de Cartão (com regra anti-duplicação: fatura aparece, compra isolada não). |
-| **3. TAREFAS** | *O que fazer?* | Ação e Execução | Visão Lista e Visão Quadro (Kanban). Filtros inteligentes: Hoje, Próximas, Atrasadas, Sem Prazo, Concluídas. Subtarefas com progresso independente por ocorrência. |
-| **4. PLANOS** | *Para quê e que ocasiões?* | Contêineres de Vida | **Unificação de 3 contêineres:**<br>• **Objetivos:** Intenções de longo prazo com progresso (Manual/Automático).<br>• **Projetos:** Entregas com começo, meio e fim.<br>• **Eventos:** Ocasiões datadas com checklists, local e custos vinculados. |
-| **5. DINHEIRO** | *Quanto?* | Domínio Financeiro | Visão consolidada: Saldo Declarado, Lançamentos (Receitas/Despesas), Cartões e Faturas, Parcelamentos, Empréstimos, Orçamentos e Metas Financeiras. Alternador de mundo: *[Meu Dinheiro | Mercado]* (12 ativos em cache). |
+| Destino (`MainTab`) | Foco | Conteúdo Principal |
+|---|---|---|
+| **1. TAREFAS (`TASKS`)** | *O que executar?* | Abas `Tarefas | Projetos`, pílula de `Objetivos` no topo (`PlanningScreen`), alternância de visualização (`Hoje`, `Próximas`, `Atrasadas`, `Todas`, `Concluídas`, `Kanban`), subtarefas e barra de filtros dedicada. |
+| **2. AGENDA (`AGENDA`)** | *Quando?* | Visões `Mês`, `Semana`, `Dia` e `Lista`. Projeção unificada pelo `AgendaEngine` de Compromissos, Tarefas com data, Eventos, Prazos de Projetos e Faturas de Cartão (regra anti-duplicação: fatura aparece, compra isolada no cartão não). |
+| **3. INÍCIO (`HOME`)** | *E agora?* | Saudação editorial + Frase Diária discreta, `MarketPulseStrip` em 1 linha, esfera Halftone no topo direito, "Agora e a Seguir", Alertas/Conflitos, Briefing Matinal / Revisão Noturna e blocos configuráveis. |
+| **4. FINANÇAS (`FINANCE`)** | *Quanto e onde investir?* | Divisão clara em dois mundos: **`Pessoal`** (`Resumo | Lançamentos | Controle` com Saldo Declarado, Cartões e Faturas, Parcelamentos, Recorrências, Empréstimos, Orçamentos editáveis/copiáveis e Metas) e **`Mercado`** (`Resumo`, `Acompanhamento`, `Alertas`, `Moedas`, `Criptomoedas`, `Índices`, `Ações` com Sparklines e gráficos históricos). |
+| **5. EVENTOS (`EVENTS`)** | *Que ocasiões e planos?* | `EventPosterCard` (com capa opcional + `EventAmbientGlowContainer` e difusão `NexusAmbientBackgroundLayer` no OLED), checklist de preparativos, ingressos e gastos vinculados. |
 
 ---
 
-## 3. Gestos Globais e Padrões de Interação
-1. **Botão (+) Flutuante Contextual:**
-   * **Toque rápido:** Cria o registro natural da tela atual (na Agenda cria Compromisso; em Tarefas cria Tarefa; em Dinheiro cria Lançamento; em Planos abre o seletor de contêiner).
-   * **Toque longo:** Menu rápido completo: Tarefa, Compromisso, Gasto, Evento, Projeto ou Objetivo.
-2. **Barra Superior Unificada:**
-   * Símbolo **N** (abre a Central: Configurações, Backup, Diagnósticos, Biblioteca de Frases e Widgets).
-   * Título da tela atual.
-   * Ícone da **Busca Global** (pesquisa unificada em todas as 28 tabelas).
-3. **Linguagem das Conexões:**
-   * **Chip de Origem:** Quando um item aparece fora do seu domínio (ex: uma tarefa de projeto na Agenda), um chip indica a origem (*"Projeto: Reforma"*).
-   * **Faixa de Conexões:** Na ficha de cada registro, mostra os vínculos com verbos claros: *parte de*, *custa*, *prepara*, *vence em*.
-   * **Forma antes da cor:** Identidade visual sóbria, elegante e monocromática no Dark/Light Theme. Cor reservada para atrasos, alertas e confirmações.
+## 3. Gestos Globais, Páginas Imersivas e Design System
+1. **Botão Orbital Flutuante (`+`):**
+   * **Toque:** abre `QuickAddChooserSheet` (grid adaptativa em telas largas) para criar diretamente Tarefa, Compromisso, Lançamento, Evento, Projeto ou Objetivo.
+2. **Barra Superior (`NexusTopBar`):**
+   * **Wordmark `N-1`** preservada à esquerda + atalhos Glass circulares à direita: **✦ Smart Input (Gemini / Offline)**, **Sino do Assistente de Rotina**, **Busca Global** (pesquisa nas 28 tabelas Room) e **Menu (`•••` / `MoreScreen`)** com acesso a Configurações, Backup/Mesclagem, NEXUS-INBOX, Diagnósticos, Biblioteca de Frases, Widgets e Planejamento/Objetivos.
+3. **Páginas Inteiras Imersivas & Fichas de Leitura:**
+   * Detalhes de **Tarefa** (`TaskFullDetailScreen`), **Evento** (`EventFullDetailScreen`), **Objetivo** (`GoalFullDetailScreen`), **Lançamento** (`TransactionFullDetailScreen`) e **Ativo de Mercado** (`MarketAssetDetailScreen`) abrem em tela dedicada separando consulta de edição.
+4. **Identidade & Governança ("Monochrome Tactile Glass + Halftone Orbit"):**
+   * Preto OLED (`#050505` / `#050506`) com paridade integral em `LightPalette` (`NexusTheme.kt`), superfícies translúcidas (`NexusGlassSurface`, `NexusCard`, `NexusFormSheet`, `NexusDialog`, `NexusSwitch`, `NexusSnackbar`), `tnum` para valores numéricos, alvos táteis `>= 48dp` e respeito estrito a `isReducedMotionEnabled()`.
+   * Regras permanentes de governança visual estão documentadas em `auditoria-ux/04_GOVERNANCA_DESIGN_SYSTEM_E_DOCS.md`.
