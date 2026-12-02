@@ -105,8 +105,15 @@ internal object NexusOfflineSmartParserHelpers {
     }
 
     fun extractTimeRange(norm: String): Pair<String, String?>? {
-        val rangeRegex = Regex("""(?:das\s+|de\s+)?(\d{1,2})(?:[:h](\d{2})|h)?\s*(?:as|ate|-|a)\s*(\d{1,2})(?:[:h](\d{2})|h)\b""")
-        val rangeMatch = rangeRegex.find(norm)
+        // Ex.: "das 14h as 15h30", "das 14 as 16h", "14:00 - 15:30", "14h as 16h"
+        // Nunca confunde datas como "dia 20/12 as 20h" ou "dia 15 as 19h" com intervalo de horário.
+        val prefixedRangeRegex = Regex(
+            """\b(?:das|de)\s+(\d{1,2})(?!/)(?:[:h](\d{2})|h)?(?:\s*-\s*|\s+(?:as|ate|a)\s+)(\d{1,2})(?:[:h](\d{2})|h)\b"""
+        )
+        val explicitStartRangeRegex = Regex(
+            """\b(\d{1,2})(?:[:h](\d{2})|h)(?:\s*-\s*|\s+(?:as|ate|a)\s+)(\d{1,2})(?:[:h](\d{2})|h)\b"""
+        )
+        val rangeMatch = prefixedRangeRegex.find(norm) ?: explicitStartRangeRegex.find(norm)
         if (rangeMatch != null) {
             val h1 = rangeMatch.groupValues[1].toIntOrNull()
             val m1 = rangeMatch.groupValues[2].toIntOrNull() ?: 0
@@ -279,10 +286,11 @@ internal object NexusOfflineSmartParserHelpers {
             .replace(Regex("""https?://\S+""", RegexOption.IGNORE_CASE), "")
             .replace(Regex("""^(?:toda|todo|todas|todos|na|no|proxima|próxima|proximo|próximo)?\s*(?:segunda|terca|terça|quarta|quinta|sexta|sabado|sábado|domingo)(?:-feira)?\s*""", RegexOption.IGNORE_CASE), "")
             .replace(Regex("""^(?:hoje|amanha|amanhã|depois de amanha|depois de amanhã)\s*""", RegexOption.IGNORE_CASE), "")
-            .replace(Regex("""\b(?:das\s+|de\s+)?\d{1,2}(?:[:h]\d{2}|h)?\s*(?:as|às|ate|até|-|a)\s*\d{1,2}(?:[:h]\d{2}|h)\b""", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("""\b(?:das|de)\s+\d{1,2}(?!/)(?:[:h]\d{2}|h)?(?:\s*-\s*|\s+(?:as|às|ate|até|a)\s+)\d{1,2}(?:[:h]\d{2}|h)\b""", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("""\b\d{1,2}(?:[:h]\d{2}|h)(?:\s*-\s*|\s+(?:as|às|ate|até|a)\s+)\d{1,2}(?:[:h]\d{2}|h)\b""", RegexOption.IGNORE_CASE), "")
             .replace(Regex("""\b(?:as|às)\s*\d{1,2}(?:[:h]\d{2}|h)\b""", RegexOption.IGNORE_CASE), "")
             .replace(Regex("""\b\d{1,2}[:h]\d{0,2}\b""", RegexOption.IGNORE_CASE), "")
-            .replace(Regex("""\b(?:dia\s+\d{1,2}|\d{1,2}/\d{1,2}(?:/\d{2,4})?)\b""", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("""\b(?:dia\s+\d{1,2}/\d{1,2}(?:/\d{2,4})?|dia\s+\d{1,2}|\d{1,2}/\d{1,2}(?:/\d{2,4})?)\b""", RegexOption.IGNORE_CASE), "")
             .replace(Regex("""\b(?:toda|todo)\s+(?:segunda|terca|terça|quarta|quinta|sexta|sabado|sábado|domingo)(?:-feira)?\b""", RegexOption.IGNORE_CASE), "")
             .replace(Regex("""\b(?:hoje|amanha|amanhã|depois de amanha|depois de amanhã)\b""", RegexOption.IGNORE_CASE), "")
         if (removeLocation) {
