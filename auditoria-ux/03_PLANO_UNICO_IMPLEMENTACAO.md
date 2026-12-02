@@ -1,7 +1,7 @@
 # 03 — Plano Único Integrado de Implementação (Auditoria UX + Desenvolvimento + Lote 4 Modular)
 
 > **Princípio da Seção 7.3 (`METODOLOGIA DE UX.md`):** Não existem dois planos concorrentes. Este é o **plano único de execução** do NEXUS, unificando:
-> 1. Correções críticas de segurança, UX, formulários e Design System (`AUD-01`..`AUD-22`).
+> 1. Correções críticas de segurança, UX, formulários e Design System (`AUD-01`..`AUD-26`, calibradas com as 221 capturas retrato de `NEXUS_ANALISE_VISUAL/`).
 > 2. Dívidas técnicas abertas da engenharia base (`INT-01`, `INT-03`, código morto).
 > 3. **Frente D — Lote 4 Modular** (fatiamento controlado dos 19 arquivos > 1.000 linhas sem misturar com reformulação visual/funcional).
 > 4. **Frente E — Otimização e Polimento em Hardware Real**.
@@ -32,13 +32,13 @@
 
 - **Identificador e Nome:** `E0` — Fundação Compartilhada de UI, Segurança Destrutiva e Higiene de Código
 - **Objetivo:** Criar as primitivas Glass de entrada/seleção/filtro/diálogo que faltam no Design System, eliminar o bug `Blocker` do filtro da Agenda, fechar todas as brechas de exclusão sem confirmação e validação silenciosa, e remover `1.024` linhas de código morto.
-- **Problemas Resolvidos:** `AUD-01`, `AUD-02`, `AUD-03`, `AUD-05` (fundação), `AUD-19` (botões em alertas/lançamentos), `AUD-21`.
+- **Problemas Resolvidos:** `AUD-01`, `AUD-02`, `AUD-03`, `AUD-05` (fundação), `AUD-19` (botões em alertas/lançamentos), `AUD-21`, **`AUD-24`** (Snackbar Glass global), **`AUD-26`** (`NexusSwitch` base).
 - **Funcionalidades e Arquivos Afetados:**
   - *Novo:* `app/src/main/java/com/nexus/app/ui/components/NexusFormComponents.kt`
   - *Editados:* `NexusComponents.kt`, `AgendaScreen.kt` (`AgendaFilterBottomSheet`), `TasksAndProjectsScreen.kt` (`TasksFilterBottomSheet` + imports), `FinanceScreen.kt` (`FinanceFilterBottomSheet`, `TransactionRowCard`, exclusões sem confirmação + remoção das 433L mortas `L2174-2607`), `FinanceEditors.kt` (validações + confirmação ao excluir cartão), `MarketAlertSheetsAndCards.kt` (confirmação + alvo `48dp` + espaço `8dp`), `PlanningGoalsScreen.kt` (confirmação ao excluir marco), `MainActivity.kt` (remover import morto `L120`).
   - *Removido:* `app/src/main/java/com/nexus/app/ui/screens/EntityDetailSheet.kt` (591 linhas com 0 callers).
 - **Tarefas Específicas:**
-  1. Criar `NexusFormComponents.kt` com: `NexusFormSheet` (`ModalBottomSheet` com `skipPartiallyExpanded = true`, `verticalScroll`, `imePadding`, suporte Dark/Light e largura `widthIn(max = 640.dp)`), `NexusFilterBottomSheet`, `NexusDialog` (superfície Glass `RoundedCornerShape(24.dp)` + hairline `1.dp`), `NexusTextField` (estilo unificado com `isError` + `supportingText`), `NexusSelectField` (campo clicável + seletor limpo) e `NexusPrimaryButton` (`heightIn(min = 48.dp)`, `RoundedCornerShape(16.dp)`).
+  1. Criar `NexusFormComponents.kt` com: `NexusFormSheet` (`ModalBottomSheet` com `skipPartiallyExpanded = true`, `verticalScroll`, `imePadding`, suporte Dark/Light e largura `widthIn(max = 640.dp)`), `NexusFilterBottomSheet`, `NexusDialog` (superfície Glass `RoundedCornerShape(24.dp)` + hairline `1.dp`), `NexusTextField` (estilo unificado com `isError` + `supportingText`), `NexusSelectField` (campo clicável + seletor limpo), `NexusPrimaryButton` (`heightIn(min = 48.dp)`, `RoundedCornerShape(16.dp)`), **`NexusSnackbar`** (substituindo o Snackbar branco estourado no `MainActivity.kt` com espaçamento seguro acima do Dock) e **`NexusSwitch`** (calibrado para OLED).
   2. Atualizar `ConfirmDangerDialog`, `ConfirmDiscardChangesDialog`, `ReminderLeadTimeSelector` (para `NexusGlassPill`), `NexusDatePickerDialog` e `NexusTimePickerDialog` em `NexusComponents.kt` para adotarem o acabamento Glass.
   3. Migrar `AgendaFilterBottomSheet`, `TasksFilterBottomSheet` e `FinanceFilterBottomSheet` para `NexusFilterBottomSheet`, liberando filtro por categoria na Agenda mesmo quando `Tipo = Tudo`.
   4. Adicionar `ConfirmDangerDialog` antes de excluir: orçamento, meta financeira, empréstimo, parcelamento, regra recorrente, cartão de crédito, alerta de mercado e marco de objetivo.
@@ -112,7 +112,7 @@
 
 - **Identificador e Nome:** `E3` — Editores Glass de Objetivos/Marcos + Cadastro Rápido Direto + Fatiamento de `PlanningGoalsScreen.kt`
 - **Objetivo:** Eliminar os `AlertDialog` genéricos de Objetivos/Marcos/Evolução, corrigir o fluxo indireto do Cadastro Rápido para criar objetivos diretamente, remover o texto demo fixo de `GeminiSmartInputSheet` e fatiar `PlanningGoalsScreen.kt` (1.565L).
-- **Problemas Resolvidos:** `AUD-04`, `AUD-10` (Marcos & Objetivos), `AUD-12`, `AUD-13` + **Lote 4 Modular item #13** (`PlanningGoalsScreen.kt`).
+- **Problemas Resolvidos:** `AUD-04`, `AUD-10` (Marcos & Objetivos), `AUD-12`, `AUD-13`, **`AUD-23`** (`FilterChip` roxo em Objetivos) + **Lote 4 Modular item #13** (`PlanningGoalsScreen.kt`).
 - **Funcionalidades e Arquivos Afetados:**
   - `PlanningGoalsScreen.kt` → fatiado em `ui/screens/planning/`: `PlanningGoalsScreen.kt`, `GoalFullDetailScreen.kt`, `GoalAndMilestoneEditors.kt`.
   - `EntityEditors.kt` (extrair `QuickAddChooserSheet.kt` para `ui/screens/editors/`), `MainActivity.kt` (`ActiveEditor.PersonalGoalEditor`), `GeminiSmartInputSheet.kt`.
@@ -163,7 +163,7 @@
 
 - **Identificador e Nome:** `E5` — Reorganização Funcional de Finanças + Fatiamento de `FinanceScreen.kt` e `FinanceEditors.kt`
 - **Objetivo:** Aplicar a reorganização aprovada das sub-abas financeiras (Cartões e Orçamentos mais claros e úteis), retirar o log técnico `auditHistory` do fluxo do usuário, padronizar todos os 9 editores financeiros no padrão Glass e fatiar `FinanceScreen.kt` (2.174L após `E0`) e `FinanceEditors.kt` (1.723L).
-- **Problemas Resolvidos:** `AUD-15`, `AUD-05` (`FinanceEditors.kt`) + **Lote 4 Modular itens #4 e #11** (`FinanceScreen.kt`, `FinanceEditors.kt`).
+- **Problemas Resolvidos:** `AUD-15`, `AUD-05` (`FinanceEditors.kt`), **`AUD-23`** (`SegmentedButton` roxo em `RecurringRuleEditorSheet`), **`AUD-26`** (`Switch` em `Parcelas/Recorrentes`) + **Lote 4 Modular itens #4 e #11** (`FinanceScreen.kt`, `FinanceEditors.kt`).
 - **Funcionalidades e Arquivos Afetados:**
   - `FinanceScreen.kt` → fatiado em `ui/screens/finance/`: `FinanceScreen.kt`, `FinanceOverviewTab.kt`, `FinanceTransactionsTab.kt`, `FinanceCardsAndRecurringSection.kt`, `FinancePlanningTab.kt`, `FinanceFilterSheet.kt`.
   - `FinanceEditors.kt` → fatiado em `ui/screens/finance/editors/`: `TransactionEditorSheet.kt`, `CreditCardEditorSheet.kt`, `InstallmentAndRecurringEditors.kt`, `LoanAndBalanceEditors.kt`, `BudgetAndGoalEditors.kt`.
@@ -189,7 +189,7 @@
 
 - **Identificador e Nome:** `E6` — Polimento Transversal de UI + Fatiamento dos Monólitos de UI Restantes
 - **Objetivo:** Corrigir os problemas de contraste/Tema Claro/performance visual (`AUD-16`..`AUD-20`, `AUD-22`), modernizar os 3 grandes editores restantes (`TaskEditorSheet`, `AppointmentEditorSheet`, `EventEditorSheet`) e concluir o fatiamento de todos os arquivos > 1.000 linhas da **camada de UI**.
-- **Problemas Resolvidos:** `AUD-05` (editores restantes + últimos 2 `FilterChip` em `EntityEditors`), `AUD-16`, `AUD-17`, `AUD-18`, `AUD-20`, `AUD-22` + **Lote 4 Modular itens #2, #5, #8, #15, #16, #19** (`EntityEditors.kt`, `MoreSettingsBackupDiagnosticsScreens.kt`, `MainActivity.kt`, `EventsScreen.kt`, `HomeScreen.kt`, `RoutineAssistantScreen.kt`).
+- **Problemas Resolvidos:** `AUD-05` (editores restantes + últimos 2 `FilterChip` em `EntityEditors`), `AUD-16`, `AUD-17`, `AUD-18`, `AUD-20`, `AUD-22`, **`AUD-25`** (deduplicar `Próximo compromisso` × `Compromissos de hoje` no `Início`), **`AUD-26`** (`NexusSwitch` em Rotina/Dashboard/Configurações) + **Lote 4 Modular itens #2, #5, #8, #15, #16, #19** (`EntityEditors.kt`, `MoreSettingsBackupDiagnosticsScreens.kt`, `MainActivity.kt`, `EventsScreen.kt`, `HomeScreen.kt`, `RoutineAssistantScreen.kt`).
 - **Funcionalidades e Arquivos Afetados:**
   - `NexusGlassDesignSystem.kt` (`NexusHalftoneSphere` com `isReducedMotionEnabled()` + cache de pontos + `maxAlpha`).
   - `HomeScreen.kt` → `ui/screens/home/`: `HomeScreen.kt`, `HomeHeaderAndPulse.kt`, `HomeFinanceCharts.kt`, `HomeCompactCards.kt` (corrigir contraste `HomeMarketPulseStrip` + pill de personalização).

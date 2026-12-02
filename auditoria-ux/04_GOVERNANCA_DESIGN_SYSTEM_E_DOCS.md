@@ -23,7 +23,10 @@
 - **Seletores:**
   - `2 a 4` opções exclusivas curtas → **`NexusGlassSegmentedControl`** (nunca `FilterChip` ou `OutlinedButton`).
   - `5+` opções ou seleção múltipla → **`NexusGlassPill`** em `FlowRow` dentro de `NexusFilterBottomSheet` ou **`NexusSelectField`** (substituindo `OutlinedButton` + `DropdownMenu` stock).
-  - **Proibido** introduzir novos `FilterChip`, `OutlinedButton(RoundedCornerShape(10.dp))` ou `DropdownMenu` genéricos.
+  - **Proibido** introduzir novos `FilterChip`, `SegmentedButton` com cor Material 3 padrão (roxo-lavanda), `OutlinedButton(RoundedCornerShape(10.dp))` ou `DropdownMenu` genéricos.
+- **Feedback e Toggles (`NexusSnackbar`, `NexusSwitch`):**
+  - **Snackbars:** nunca usar barra retangular branca estourada sobre OLED; usar cápsula Glass escura elevada (`RoundedCornerShape(18.dp)`, borda hairline `1.dp`, padding inferior acima do Floating Dock).
+  - **Switches:** usar `NexusSwitch` calibrado para OLED (sem blocos brancos pesados dominando listas densas de Configurações/Recorrências/Notificações).
 
 ### 1.3 Anatomia Unificada de Cards (Tarefa, Projeto, Objetivo e Marco)
 Embora cada entidade possua **símbolo próprio** para reconhecimento imediato, todas compartilham a **mesma estrutura**:

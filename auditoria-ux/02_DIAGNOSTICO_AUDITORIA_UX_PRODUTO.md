@@ -1,7 +1,7 @@
 # 02 — Diagnóstico Consolidado de Auditoria (UX, Product Design, Design System e Arquitetura)
 
-> **Data:** `2026-12-01` · **Modo:** Somente leitura (nenhuma linha de código alterada).
-> **Fontes de Evidência:** Inspeção integral de código-fonte (`app/src/main/java/com/nexus/app/ui/**`), navegação e dumps no emulador **MEmu (`127.0.0.1:21503`, `1280×720`)** com base real populada (`nexus_local.db`, perfil Gabriel), critérios das 12 skills locais `Antigravity-UX-Skills` e consultas offline à base `ui-ux-pro-max` (`--stack jetpack-compose`, `--domain ux`, `--domain chart` e `references/pro-rules.md`).
+> **Data:** `2026-12-01` (calibrado com gravação retrato completa) · **Modo:** Somente leitura (nenhuma linha de código alterada).
+> **Fontes de Evidência:** Inspeção integral de código-fonte (`app/src/main/java/com/nexus/app/ui/**`), navegação e dumps no emulador **MEmu (`127.0.0.1:21503`, paisagem `1280×720`)**, análise visual das **221 capturas retrato (`720×1280`, `09:53`)** em [`NEXUS_ANALISE_VISUAL/ANALISE.md`](../NEXUS_ANALISE_VISUAL/ANALISE.md), critérios das 12 skills locais `Antigravity-UX-Skills` e consultas offline à base `ui-ux-pro-max` (`--stack jetpack-compose`, `--domain ux`, `--domain chart` e `references/pro-rules.md`).
 
 ---
 
@@ -19,14 +19,16 @@ Antes de apontar defeitos, estes pilares têm alta qualidade real e **não devem
 
 ---
 
-## 2. Resumo Executivo dos Achados (22 Problemas Consolidados)
+## 2. Resumo Executivo dos Achados (26 Problemas Consolidados)
 
 | Gravidade | Quantidade | IDs |
 |---|---:|---|
-| **Blocker** | 1 | `AUD-02` (filtro da Agenda cortado e botão `Aplicar` inacessível em paisagem/telas baixas) |
-| **High** | 10 | `AUD-01`, `AUD-03`, `AUD-04`, `AUD-05`, `AUD-06`, `AUD-07`, `AUD-08`, `AUD-11`, `AUD-12`, `AUD-14` |
-| **Medium** | 9 | `AUD-09`, `AUD-10`, `AUD-13`, `AUD-15`, `AUD-16`, `AUD-17`, `AUD-18`, `AUD-19`, `AUD-20` |
-| **Polish** | 2 | `AUD-21`, `AUD-22` |
+| **Blocker** | 1 | `AUD-02` (filtro da Agenda cortado e botão `Aplicar` inacessível em paisagem/telas baixas; em retrato `201–203` aparece mas sem scroll nem padronização Glass) |
+| **High** | 11 | `AUD-01`, `AUD-03`, `AUD-04`, `AUD-05`, `AUD-06`, `AUD-07`, `AUD-08`, `AUD-11`, `AUD-12`, `AUD-14`, **`AUD-23`** |
+| **Medium** | 11 | `AUD-09`, `AUD-10`, `AUD-13`, `AUD-15`, `AUD-16`, `AUD-17`, `AUD-18`, `AUD-19`, `AUD-20`, **`AUD-24`**, **`AUD-25`** |
+| **Polish** | 3 | `AUD-21`, `AUD-22`, **`AUD-26`** |
+
+> **Calibração com o vídeo retrato (`NEXUS_ANALISE_VISUAL/`):** A gravação de 9m53s em retrato (`720×1280`, Tema Escuro) confirmou ao vivo `AUD-04` (`040–041`, `210`, `212–213`, `215–217`), `AUD-05` (`051–052`, `071`, `073`, `079`, `083`, `087`, `107–110`, `111`, `130`, `152`, `187–189`, `205–206`), `AUD-06` (`174`, `186`, `190`), `AUD-08` (`032–035`, `207`), `AUD-12` (`066`), `AUD-13` (`043`), `AUD-14` (`004–005`, `022`, `068`), `AUD-15` (`006–008`, `016–021`, `076–078`) e `AUD-17` (`001`, `171`, `221`), além de revelar 4 novos defeitos visuais (`AUD-23`..`AUD-26`). Confirmou também a boa qualidade em retrato de `TransactionFullDetailScreen` (`185`), `EventFullDetailScreen` (`025`, `194`), `GoalFullDetailScreen` (`211`), `FinanceFilterBottomSheet` (`097–098`) e `TransactionEditorSheet` (`106–110`). `AUD-01` e `AUD-18` permanecem comprovados em código (o vídeo foi gravado apenas em Tema Escuro).
 
 ---
 
@@ -333,6 +335,50 @@ Antes de apontar defeitos, estes pilares têm alta qualidade real e **não devem
 - **Solução recomendada:** Revisar microcopy das telas principais e garantir `contentDescription` em todos os controles sem texto visível durante cada etapa correspondente.
 - **Dependências / Riscos técnicos:** Zero risco.
 - **Outros componentes afetados:** `EntityEditors.kt`, `MoreSettingsBackupDiagnosticsScreens.kt`, `NexusComponents.kt`.
+
+---
+
+### Bloco VIII — Novos Achados Confirmados na Gravação Retrato (`NEXUS_ANALISE_VISUAL/`)
+
+#### `AUD-23` — Vazamento de cores roxo-lavanda Material 3 padrão em `SegmentedButton` e `FilterChip`
+- **Tela / Componente:** `FinanceEditors.kt` (`RecurringRuleEditorSheet`), `PlanningGoalsScreen.kt` (`PersonalGoalEditorDialog`).
+- **Evidência observada *(Comprovado em vídeo retrato `NEXUS_ANALISE_VISUAL/capturas/`)***: `084_03m30s.png` e `085_03m33s.png` mostram o controle `Receita | ✓ Despesa` (`SegmentedButton`) preenchido em **roxo-lavanda Material 3 padrão**; `040_01m36s.png`, `041_01m38s.png` e `216_09m34s.png` mostram `FilterChip` selecionados em **roxo-lavanda** (além de cortar `"Concl..."` no diálogo estreito).
+- **Explicação:** Controles Material 3 usados sem customização de `colorScheme` ou sem substituição por `NexusGlassSegmentedControl`/`NexusGlassPill` vazam a paleta padrão lilás do Material You sobre o preto OLED monocromático.
+- **Impacto para o usuário:** Quebra visual imediata da identidade autoral monocromática do NEXUS ao criar recorrências ou objetivos.
+- **Gravidade / Prioridade:** **High** · **P0/P1**
+- **Solução recomendada:** Substituir `SegmentedButton` de `RecurringRuleEditorSheet` e `FilterChip` de `PersonalGoalEditorDialog` por `NexusGlassSegmentedControl` / `NexusGlassPill`.
+- **Dependências / Riscos técnicos:** Nenhum; já coberto na `E3` (Objetivos) e `E5` (Finanças) com suporte da base `E0`.
+- **Outros componentes afetados:** Qualquer outro `FilterChip` remanescente (`EntityEditors`, `MarketHistoryChart`, `MarketAlertSheetsAndCards`).
+
+#### `AUD-24` — Snackbars brancos sólidos de alto brilho sobre fundo OLED e colados ao Floating Dock
+- **Tela / Componente:** `MainActivity.kt` (`SnackbarHost` / `Snackbar` padrão Material 3).
+- **Evidência observada *(Comprovado em vídeo retrato `NEXUS_ANALISE_VISUAL/capturas/`)***: `090_03m47s.png`, `093_03m53s.png`, `118_05m06s.png`, `122_05m24s.png`, `135_06m06s.png`, `168_07m28s.png`, `211_09m17s.png` e `219_09m44s.png` mostram uma faixa retangular branca estourada que destoa do acabamento Glass escuro e, em telas com Dock (`090`, `093`, `118`), fica visualmente colada ao topo da barra flutuante.
+- **Explicação:** O `SnackbarHost` usa o estilo padrão de alto contraste do Material 3 sem adaptação à superfície Glass do NEXUS nem margem vertical acima do Dock.
+- **Impacto para o usuário:** Flash visual agressivo no tema escuro OLED a cada ação salva/excluída e sensação de colisão com o Dock inferior.
+- **Gravidade / Prioridade:** **Medium** · **P1**
+- **Solução recomendada:** Criar `NexusSnackbar` (cápsula `RoundedCornerShape(18.dp)`, superfície escura elevada `#18181C` com borda hairline branca `18%` em Dark Mode e superfície coerente em Light Mode, texto nítido `textPrimary`, padding inferior seguro acima do Dock).
+- **Dependências / Riscos técnicos:** Zero risco; mudança centralizada em `NexusFormComponents.kt` / `MainActivity.kt` na `E0`.
+- **Outros componentes afetados:** Todas as confirmações via `snackbarHostState` do app.
+
+#### `AUD-25` — Repetição imediata do 1º compromisso entre `Próximo compromisso` e `Compromissos de hoje` no `Início`
+- **Tela / Componente:** `HomeScreen.kt`.
+- **Evidência observada *(Comprovado em vídeo retrato `NEXUS_ANALISE_VISUAL/capturas/`)***: Em `001_00m00s.png`, `171_07m36s.png` e `221_09m50s.png`, o bloco `Próximo compromisso` exibe o mesmo compromisso (`Entrega Galaxy S23 — Cliente Bruno` ou `Compra de insumos na Santa Ifigênia`) que volta a aparecer imediatamente no bloco `Compromissos de hoje` logo abaixo.
+- **Explicação:** No Lote 4 Visual, a deduplicação (`dedupeByIdExcluding`) foi aplicada entre tarefas atrasadas e `Prioridades de hoje`, mas não entre `Próximo compromisso` e `Compromissos de hoje`.
+- **Impacto para o usuário:** Ocupa espaço vertical precioso no topo do Dashboard com informação duplicada.
+- **Gravidade / Prioridade:** **Medium** · **P1**
+- **Solução recomendada:** Deduplicar o compromisso já exibido em `Próximo compromisso` da lista `Compromissos de hoje` (ou unificar os dois blocos quando o próximo compromisso já é de hoje).
+- **Dependências / Riscos técnicos:** Baixo risco; adicionar teste unitário cobrindo a deduplicação em `NexusVisualAndBackupTest.kt`.
+- **Outros componentes afetados:** `HomeScreen.kt` (Etapa `E6`).
+
+#### `AUD-26` — Switches Material 3 brancos grandes e contrastados demais em listas densas
+- **Tela / Componente:** `FinanceScreen.kt` (`Parcelas/Recorrentes`), `RoutineAssistantScreen.kt` (`Notificações`), `DashboardCustomizationAndQuotesScreens.kt`, `MoreSettingsBackupDiagnosticsScreens.kt` (`Configurações`).
+- **Evidência observada *(Comprovado em vídeo retrato `NEXUS_ANALISE_VISUAL/capturas/`)***: Em `017_00m32s.png`, `051_02m01s.png`, `122_05m24s.png` e `142_06m29s.png`, pilhas de 5 a 9 `Switch` padrão Material 3 formam blocos brancos pesados que dominam a atenção visual sobre o texto dos itens.
+- **Explicação:** O `Switch` default do Material 3 no Dark Mode usa track branco sólido quando ligado, criando ruído visual em listas com muitos toggles.
+- **Impacto para o usuário:** Hierarquia visual invertida em telas de configuração e listas de recorrências (os toggles chamam mais atenção do que os títulos).
+- **Gravidade / Prioridade:** **Polish** · **P2**
+- **Solução recomendada:** Criar wrapper leve `NexusSwitch` (em `NexusFormComponents.kt` na `E0`) com trilha calibrada para OLED (`checkedTrackColor` sutil ou `highlight.copy(alpha = 0.24f)` com `checkedThumbColor = palette.highlight`, mantendo contraste claro ligado vs. desligado em Dark e Light).
+- **Dependências / Riscos técnicos:** Baixo risco; aplicação gradual nas telas tocadas em `E5` e `E6`.
+- **Outros componentes afetados:** Todas as telas com `Switch` em lista.
 
 ---
 

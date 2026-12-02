@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NEXUS — Galeria Visual de Análise (221 capturas)</title>
+<style>
+  :root {
+    --bg: #050506;
+    --surface: #0f0f12;
+    --surface-2: #17171c;
+    --border: rgba(255,255,255,0.12);
+    --text: #f2f2f4;
+    --muted: #9a9aa6;
+    --accent: #ffffff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+  }
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: rgba(5,5,6,0.9);
+    backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 20px;
+  }
+  .top-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    max-width: 1440px;
+    margin: 0 auto 10px auto;
+  }
+  h1 { margin: 0; font-size: 18px; letter-spacing: 0.04em; }
+  .stats { font-size: 13px; color: var(--muted); }
+  .controls {
+    max-width: 1440px;
+    margin: 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  .pill {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: 0.15s;
+  }
+  .pill:hover { border-color: rgba(255,255,255,0.35); }
+  .pill.active { background: var(--accent); color: #050506; font-weight: 600; border-color: transparent; }
+  #search {
+    margin-left: auto;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 7px 12px;
+    border-radius: 999px;
+    font-size: 13px;
+    min-width: 220px;
+  }
+  main {
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 20px;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 16px;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    cursor: pointer;
+    transition: transform 0.15s, border-color 0.15s;
+    display: flex;
+    flex-direction: column;
+  }
+  .card:hover { transform: translateY(-2px); border-color: rgba(255,255,255,0.3); }
+  .thumb-wrap {
+    aspect-ratio: 9 / 16;
+    background: #000;
+    overflow: hidden;
+    position: relative;
+  }
+  .thumb-wrap img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .badge-time {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    background: rgba(5,5,6,0.82);
+    border: 1px solid rgba(255,255,255,0.2);
+    color: #fff;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+  }
+  .badge-mod {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    background: rgba(255,255,255,0.14);
+    backdrop-filter: blur(8px);
+    color: #fff;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 10px;
+  }
+  .meta {
+    padding: 10px 12px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .meta strong {
+    display: block;
+    color: var(--text);
+    font-size: 12px;
+    margin-bottom: 3px;
+  }
+  .lightbox {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    background: rgba(0,0,0,0.92);
+    backdrop-filter: blur(10px);
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .lightbox.open { display: flex; }
+  .lb-inner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    max-width: 96vw;
+    max-height: 94vh;
+    gap: 10px;
+  }
+  .lb-inner img {
+    max-height: 82vh;
+    max-width: 90vw;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+  }
+  .lb-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 13px;
+    color: var(--text);
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .lb-btn {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 6px 14px;
+    border-radius: 999px;
+    cursor: pointer;
+    font-size: 12px;
+  }
+  .lb-btn:hover { border-color: #fff; }
+</style>
+</head>
+<body>
+<header>
+  <div class="top-row">
+    <h1>NEXUS — Galeria de Análise Visual</h1>
+    <div class="stats" id="stats">
+      Vídeo 20261201131325.mp4 · 720×1280 · 09:53 · 221 capturas selecionadas (de 532 extraídas)
+    </div>
+  </div>
+  <div class="controls" id="filters">
+    <button class="pill active" data-mod="Todas">Todas</button><button class="pill" data-mod="Início">Início</button><button class="pill" data-mod="Mercado">Mercado</button><button class="pill" data-mod="Finanças">Finanças</button><button class="pill" data-mod="Eventos">Eventos</button><button class="pill" data-mod="Tarefas & Projetos">Tarefas & Projetos</button><button class="pill" data-mod="Objetivos">Objetivos</button><button class="pill" data-mod="IA & Rotina">IA & Rotina</button><button class="pill" data-mod="Mais & Config">Mais & Config</button><button class="pill" data-mod="Agenda">Agenda</button>
+    <input type="search" id="search" placeholder="Filtrar por tela, número ou tempo..." />
+  </div>
+</header>
+<main>
+  <div class="grid" id="grid"></div>
+</main>
+
+<div class="lightbox" id="lightbox">
+  <div class="lb-inner">
+    <img id="lb-img" src="" alt="" />
+    <div class="lb-bar">
+      <button class="lb-btn" id="lb-prev">← Anterior</button>
+      <span id="lb-caption"></span>
+      <button class="lb-btn" id="lb-next">Próxima →</button>
+      <button class="lb-btn" id="lb-close">Fechar (Esc)</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const ITEMS = [{"index": 1, "filename": "001_00m00s.png", "timestamp_sec": 0.0, "timestamp_label": "00:00", "size_bytes": 386147, "module": "Início", "label": "Início — Dashboard completo (Saudação, Market Pulse, Compromissos, Tarefas, Objetivos)"}, {"index": 2, "filename": "002_00m01s.png", "timestamp_sec": 1.47, "timestamp_label": "00:01", "size_bytes": 352049, "module": "Início", "label": "Início — Dashboard completo (Saudação, Market Pulse, Compromissos, Tarefas, Objetivos)"}, {"index": 3, "filename": "003_00m05s.png", "timestamp_sec": 5.3, "timestamp_label": "00:05", "size_bytes": 349190, "module": "Início", "label": "Início — Dashboard completo (Saudação, Market Pulse, Compromissos, Tarefas, Objetivos)"}, {"index": 4, "filename": "004_00m08s.png", "timestamp_sec": 8.7, "timestamp_label": "00:08", "size_bytes": 326575, "module": "Mercado", "label": "Finanças → Mercado (Destaques e Acompanhamento)"}, {"index": 5, "filename": "005_00m10s.png", "timestamp_sec": 10.93, "timestamp_label": "00:10", "size_bytes": 339487, "module": "Mercado", "label": "Finanças → Mercado (Destaques e Acompanhamento)"}, {"index": 6, "filename": "006_00m12s.png", "timestamp_sec": 12.43, "timestamp_label": "00:12", "size_bytes": 267785, "module": "Finanças", "label": "Finanças → Orçamentos/Metas, Empréstimos e Histórico"}, {"index": 7, "filename": "007_00m14s.png", "timestamp_sec": 14.47, "timestamp_label": "00:14", "size_bytes": 301927, "module": "Finanças", "label": "Finanças → Orçamentos/Metas, Empréstimos e Histórico"}, {"index": 8, "filename": "008_00m16s.png", "timestamp_sec": 16.1, "timestamp_label": "00:16", "size_bytes": 333129, "module": "Finanças", "label": "Finanças → Orçamentos/Metas, Empréstimos e Histórico"}, {"index": 9, "filename": "009_00m17s.png", "timestamp_sec": 17.7, "timestamp_label": "00:17", "size_bytes": 276690, "module": "Finanças", "label": "Finanças → Resumo (Saldo, Ações, Donut, Orçamentos)"}, {"index": 10, "filename": "010_00m19s.png", "timestamp_sec": 19.07, "timestamp_label": "00:19", "size_bytes": 295644, "module": "Finanças", "label": "Finanças → Resumo (Saldo, Ações, Donut, Orçamentos)"}, {"index": 11, "filename": "011_00m20s.png", "timestamp_sec": 20.47, "timestamp_label": "00:20", "size_bytes": 338913, "module": "Finanças", "label": "Finanças → Resumo (Saldo, Ações, Donut, Orçamentos)"}, {"index": 12, "filename": "012_00m22s.png", "timestamp_sec": 22.3, "timestamp_label": "00:22", "size_bytes": 347225, "module": "Finanças", "label": "Finanças → Lançamentos (101 registros)"}, {"index": 13, "filename": "013_00m23s.png", "timestamp_sec": 23.63, "timestamp_label": "00:23", "size_bytes": 357443, "module": "Finanças", "label": "Finanças → Lançamentos (101 registros)"}, {"index": 14, "filename": "014_00m26s.png", "timestamp_sec": 26.43, "timestamp_label": "00:26", "size_bytes": 382283, "module": "Finanças", "label": "Finanças → Lançamentos (101 registros)"}, {"index": 15, "filename": "015_00m27s.png", "timestamp_sec": 27.7, "timestamp_label": "00:27", "size_bytes": 360952, "module": "Finanças", "label": "Finanças → Lançamentos (101 registros)"}, {"index": 16, "filename": "016_00m31s.png", "timestamp_sec": 31.03, "timestamp_label": "00:31", "size_bytes": 313294, "module": "Finanças", "label": "Finanças → Cartões e Faturas"}, {"index": 17, "filename": "017_00m32s.png", "timestamp_sec": 32.6, "timestamp_label": "00:32", "size_bytes": 309267, "module": "Finanças", "label": "Finanças → Parcelas e Recorrentes"}, {"index": 18, "filename": "018_00m35s.png", "timestamp_sec": 35.53, "timestamp_label": "00:35", "size_bytes": 269331, "module": "Finanças", "label": "Finanças → Orçamentos, Metas e Histórico"}, {"index": 19, "filename": "019_00m37s.png", "timestamp_sec": 37.33, "timestamp_label": "00:37", "size_bytes": 285228, "module": "Finanças", "label": "Finanças → Orçamentos, Metas e Histórico"}, {"index": 20, "filename": "020_00m39s.png", "timestamp_sec": 39.43, "timestamp_label": "00:39", "size_bytes": 331519, "module": "Finanças", "label": "Finanças → Orçamentos, Metas e Histórico"}, {"index": 21, "filename": "021_00m41s.png", "timestamp_sec": 41.53, "timestamp_label": "00:41", "size_bytes": 322286, "module": "Finanças", "label": "Finanças → Orçamentos, Metas e Histórico"}, {"index": 22, "filename": "022_00m43s.png", "timestamp_sec": 43.5, "timestamp_label": "00:43", "size_bytes": 340653, "module": "Mercado", "label": "Finanças → Mercado (Destaques, Acompanhamento, Moedas, Cripto)"}, {"index": 23, "filename": "023_00m45s.png", "timestamp_sec": 45.53, "timestamp_label": "00:45", "size_bytes": 316580, "module": "Mercado", "label": "Finanças → Mercado (Destaques, Acompanhamento, Moedas, Cripto)"}, {"index": 24, "filename": "024_00m50s.png", "timestamp_sec": 50.53, "timestamp_label": "00:50", "size_bytes": 262932, "module": "Eventos", "label": "Eventos → Próximos"}, {"index": 25, "filename": "025_00m52s.png", "timestamp_sec": 52.03, "timestamp_label": "00:52", "size_bytes": 205158, "module": "Eventos", "label": "Eventos → Detalhe imersivo (Almoço de Aniversário da Mãe)"}, {"index": 26, "filename": "026_00m54s.png", "timestamp_sec": 54.67, "timestamp_label": "00:54", "size_bytes": 263146, "module": "Eventos", "label": "Eventos → Próximos, Ingresso pendente (vazio) e Todos"}, {"index": 27, "filename": "027_00m56s.png", "timestamp_sec": 56.27, "timestamp_label": "00:56", "size_bytes": 168605, "module": "Eventos", "label": "Eventos → Próximos, Ingresso pendente (vazio) e Todos"}, {"index": 28, "filename": "028_00m57s.png", "timestamp_sec": 57.73, "timestamp_label": "00:57", "size_bytes": 295623, "module": "Eventos", "label": "Eventos → Próximos, Ingresso pendente (vazio) e Todos"}, {"index": 29, "filename": "029_01m00s.png", "timestamp_sec": 60.57, "timestamp_label": "01:00", "size_bytes": 337803, "module": "Eventos", "label": "Transição Eventos → Tarefas"}, {"index": 30, "filename": "030_01m03s.png", "timestamp_sec": 63.23, "timestamp_label": "01:03", "size_bytes": 186279, "module": "Tarefas & Projetos", "label": "Tarefas → Hoje e Todas"}, {"index": 31, "filename": "031_01m06s.png", "timestamp_sec": 66.1, "timestamp_label": "01:06", "size_bytes": 359496, "module": "Tarefas & Projetos", "label": "Tarefas → Hoje e Todas"}, {"index": 32, "filename": "032_01m08s.png", "timestamp_sec": 68.8, "timestamp_label": "01:08", "size_bytes": 323152, "module": "Tarefas & Projetos", "label": "Tarefas → Kanban (Não iniciada, Em andamento, Bloqueada, Concluída)"}, {"index": 33, "filename": "033_01m12s.png", "timestamp_sec": 72.0, "timestamp_label": "01:12", "size_bytes": 295374, "module": "Tarefas & Projetos", "label": "Tarefas → Kanban (Não iniciada, Em andamento, Bloqueada, Concluída)"}, {"index": 34, "filename": "034_01m13s.png", "timestamp_sec": 73.8, "timestamp_label": "01:13", "size_bytes": 279659, "module": "Tarefas & Projetos", "label": "Tarefas → Kanban (Não iniciada, Em andamento, Bloqueada, Concluída)"}, {"index": 35, "filename": "035_01m16s.png", "timestamp_sec": 76.8, "timestamp_label": "01:16", "size_bytes": 385177, "module": "Tarefas & Projetos", "label": "Tarefas → Kanban (Não iniciada, Em andamento, Bloqueada, Concluída)"}, {"index": 36, "filename": "036_01m18s.png", "timestamp_sec": 78.0, "timestamp_label": "01:18", "size_bytes": 364645, "module": "Tarefas & Projetos", "label": "Tarefas → Projetos"}, {"index": 37, "filename": "037_01m20s.png", "timestamp_sec": 80.4, "timestamp_label": "01:20", "size_bytes": 352618, "module": "Tarefas & Projetos", "label": "Tarefas → Projetos"}, {"index": 38, "filename": "038_01m22s.png", "timestamp_sec": 82.1, "timestamp_label": "01:22", "size_bytes": 351166, "module": "Objetivos", "label": "Planejamento e Objetivos — Lista"}, {"index": 39, "filename": "039_01m27s.png", "timestamp_sec": 87.0, "timestamp_label": "01:27", "size_bytes": 173397, "module": "Objetivos", "label": "Planejamento e Objetivos — Lista"}, {"index": 40, "filename": "040_01m36s.png", "timestamp_sec": 96.53, "timestamp_label": "01:36", "size_bytes": 137846, "module": "Objetivos", "label": "Planejamento e Objetivos → Novo objetivo pessoal (AlertDialog)"}, {"index": 41, "filename": "041_01m38s.png", "timestamp_sec": 98.03, "timestamp_label": "01:38", "size_bytes": 189553, "module": "Objetivos", "label": "Planejamento e Objetivos → Novo objetivo pessoal (AlertDialog)"}, {"index": 42, "filename": "042_01m39s.png", "timestamp_sec": 99.3, "timestamp_label": "01:39", "size_bytes": 388220, "module": "Objetivos", "label": "Planejamento e Objetivos — Filtro por categoria"}, {"index": 43, "filename": "043_01m44s.png", "timestamp_sec": 104.6, "timestamp_label": "01:44", "size_bytes": 347533, "module": "IA & Rotina", "label": "Gemini Smart Input (✦ IA) — Entrada e preview offline"}, {"index": 44, "filename": "044_01m47s.png", "timestamp_sec": 107.97, "timestamp_label": "01:47", "size_bytes": 277533, "module": "IA & Rotina", "label": "Gemini Smart Input (✦ IA) — Entrada e preview offline"}, {"index": 45, "filename": "045_01m49s.png", "timestamp_sec": 109.63, "timestamp_label": "01:49", "size_bytes": 266051, "module": "IA & Rotina", "label": "Gemini Smart Input (✦ IA) — Entrada e preview offline"}, {"index": 46, "filename": "046_01m51s.png", "timestamp_sec": 111.33, "timestamp_label": "01:51", "size_bytes": 425036, "module": "IA & Rotina", "label": "Gemini Smart Input — Confirmação salva"}, {"index": 47, "filename": "047_01m53s.png", "timestamp_sec": 113.33, "timestamp_label": "01:53", "size_bytes": 316605, "module": "IA & Rotina", "label": "Assistente de Rotina — Briefing Diário e Revisão Noturna"}, {"index": 48, "filename": "048_01m56s.png", "timestamp_sec": 116.13, "timestamp_label": "01:56", "size_bytes": 343836, "module": "IA & Rotina", "label": "Assistente de Rotina — Briefing Diário e Revisão Noturna"}, {"index": 49, "filename": "049_01m57s.png", "timestamp_sec": 117.87, "timestamp_label": "01:57", "size_bytes": 361646, "module": "IA & Rotina", "label": "Assistente de Rotina — Briefing Diário e Revisão Noturna"}, {"index": 50, "filename": "050_02m00s.png", "timestamp_sec": 120.03, "timestamp_label": "02:00", "size_bytes": 259770, "module": "IA & Rotina", "label": "Assistente de Rotina — Briefing Diário e Revisão Noturna"}, {"index": 51, "filename": "051_02m01s.png", "timestamp_sec": 121.5, "timestamp_label": "02:01", "size_bytes": 221351, "module": "IA & Rotina", "label": "Assistente de Rotina — Notificações e Fila de Lembretes"}, {"index": 52, "filename": "052_02m02s.png", "timestamp_sec": 122.93, "timestamp_label": "02:02", "size_bytes": 298261, "module": "IA & Rotina", "label": "Assistente de Rotina — Notificações e Fila de Lembretes"}, {"index": 53, "filename": "053_02m04s.png", "timestamp_sec": 124.4, "timestamp_label": "02:04", "size_bytes": 268598, "module": "IA & Rotina", "label": "Assistente de Rotina — Notificações e Fila de Lembretes"}, {"index": 54, "filename": "054_02m06s.png", "timestamp_sec": 126.03, "timestamp_label": "02:06", "size_bytes": 300627, "module": "IA & Rotina", "label": "Assistente de Rotina — Notificações e Fila de Lembretes"}, {"index": 55, "filename": "055_02m07s.png", "timestamp_sec": 127.3, "timestamp_label": "02:07", "size_bytes": 314561, "module": "IA & Rotina", "label": "Assistente de Rotina — Notificações e Fila de Lembretes"}, {"index": 56, "filename": "056_02m09s.png", "timestamp_sec": 129.3, "timestamp_label": "02:09", "size_bytes": 390603, "module": "Mais & Config", "label": "Pesquisa Global (Tarefas e Lançamentos financeiros)"}, {"index": 57, "filename": "057_02m11s.png", "timestamp_sec": 131.53, "timestamp_label": "02:11", "size_bytes": 85303, "module": "Mais & Config", "label": "Pesquisa Global (Tarefas e Lançamentos financeiros)"}, {"index": 58, "filename": "058_02m14s.png", "timestamp_sec": 134.77, "timestamp_label": "02:14", "size_bytes": 118483, "module": "Mais & Config", "label": "Pesquisa Global (Tarefas e Lançamentos financeiros)"}, {"index": 59, "filename": "059_02m16s.png", "timestamp_sec": 136.03, "timestamp_label": "02:16", "size_bytes": 244385, "module": "Mais & Config", "label": "Pesquisa Global (Tarefas e Lançamentos financeiros)"}, {"index": 60, "filename": "060_02m22s.png", "timestamp_sec": 142.4, "timestamp_label": "02:22", "size_bytes": 349183, "module": "Mais & Config", "label": "Pesquisa Global (Tarefas e Lançamentos financeiros)"}, {"index": 61, "filename": "061_02m23s.png", "timestamp_sec": 143.9, "timestamp_label": "02:23", "size_bytes": 366845, "module": "Mais & Config", "label": "Pesquisa Global (Tarefas e Lançamentos financeiros)"}, {"index": 62, "filename": "062_02m25s.png", "timestamp_sec": 145.6, "timestamp_label": "02:25", "size_bytes": 382527, "module": "Mais & Config", "label": "Pesquisa Global (Tarefas e Lançamentos financeiros)"}, {"index": 63, "filename": "063_02m27s.png", "timestamp_sec": 147.07, "timestamp_label": "02:27", "size_bytes": 440744, "module": "Mais & Config", "label": "Pesquisa Global (Tarefas e Lançamentos financeiros)"}, {"index": 64, "filename": "064_02m28s.png", "timestamp_sec": 148.83, "timestamp_label": "02:28", "size_bytes": 398884, "module": "Mais & Config", "label": "Pesquisa Global (Tarefas e Lançamentos financeiros)"}, {"index": 65, "filename": "065_02m33s.png", "timestamp_sec": 153.67, "timestamp_label": "02:33", "size_bytes": 401339, "module": "Tarefas & Projetos", "label": "Cadastro Rápido (QuickAddChooserSheet) sobre Tarefas/Projetos"}, {"index": 66, "filename": "066_02m41s.png", "timestamp_sec": 161.67, "timestamp_label": "02:41", "size_bytes": 315047, "module": "Tarefas & Projetos", "label": "Cadastro Rápido (QuickAddChooserSheet) sobre Tarefas/Projetos"}, {"index": 67, "filename": "067_02m46s.png", "timestamp_sec": 166.2, "timestamp_label": "02:46", "size_bytes": 407548, "module": "Tarefas & Projetos", "label": "Cadastro Rápido (QuickAddChooserSheet) sobre Tarefas/Projetos"}, {"index": 68, "filename": "068_02m48s.png", "timestamp_sec": 168.8, "timestamp_label": "02:48", "size_bytes": 280788, "module": "Mercado", "label": "Finanças → Mercado (Ações e Todos)"}, {"index": 69, "filename": "069_02m54s.png", "timestamp_sec": 174.2, "timestamp_label": "02:54", "size_bytes": 319556, "module": "Mercado", "label": "Finanças → Mercado (Ações e Todos)"}, {"index": 70, "filename": "070_02m55s.png", "timestamp_sec": 175.4, "timestamp_label": "02:55", "size_bytes": 263396, "module": "Finanças", "label": "Finanças → Orçamentos, Definir orçamento e Nova meta financeira"}, {"index": 71, "filename": "071_02m58s.png", "timestamp_sec": 178.33, "timestamp_label": "02:58", "size_bytes": 275262, "module": "Finanças", "label": "Finanças → Orçamentos, Definir orçamento e Nova meta financeira"}, {"index": 72, "filename": "072_03m01s.png", "timestamp_sec": 181.23, "timestamp_label": "03:01", "size_bytes": 293150, "module": "Finanças", "label": "Finanças → Orçamentos, Definir orçamento e Nova meta financeira"}, {"index": 73, "filename": "073_03m04s.png", "timestamp_sec": 184.07, "timestamp_label": "03:04", "size_bytes": 251027, "module": "Finanças", "label": "Finanças → Orçamentos, Definir orçamento e Nova meta financeira"}, {"index": 74, "filename": "074_03m05s.png", "timestamp_sec": 185.77, "timestamp_label": "03:05", "size_bytes": 225363, "module": "Finanças", "label": "Finanças → Orçamentos, Definir orçamento e Nova meta financeira"}, {"index": 75, "filename": "075_03m07s.png", "timestamp_sec": 187.43, "timestamp_label": "03:07", "size_bytes": 315829, "module": "Finanças", "label": "Finanças → Orçamentos, Definir orçamento e Nova meta financeira"}, {"index": 76, "filename": "076_03m09s.png", "timestamp_sec": 189.0, "timestamp_label": "03:09", "size_bytes": 247931, "module": "Finanças", "label": "Finanças → Orçamentos/Metas e Histórico"}, {"index": 77, "filename": "077_03m10s.png", "timestamp_sec": 190.33, "timestamp_label": "03:10", "size_bytes": 262303, "module": "Finanças", "label": "Finanças → Orçamentos/Metas e Histórico"}, {"index": 78, "filename": "078_03m13s.png", "timestamp_sec": 193.0, "timestamp_label": "03:13", "size_bytes": 326619, "module": "Finanças", "label": "Finanças → Orçamentos/Metas e Histórico"}, {"index": 79, "filename": "079_03m14s.png", "timestamp_sec": 194.7, "timestamp_label": "03:14", "size_bytes": 164645, "module": "Finanças", "label": "Finanças → Novo empréstimo / dívida"}, {"index": 80, "filename": "080_03m20s.png", "timestamp_sec": 200.37, "timestamp_label": "03:20", "size_bytes": 160053, "module": "Finanças", "label": "Finanças → Novo empréstimo / dívida"}, {"index": 81, "filename": "081_03m21s.png", "timestamp_sec": 201.87, "timestamp_label": "03:21", "size_bytes": 307324, "module": "Finanças", "label": "Finanças → Parcelas/Recorrentes, Nova parcela e Nova recorrência"}, {"index": 82, "filename": "082_03m25s.png", "timestamp_sec": 205.33, "timestamp_label": "03:25", "size_bytes": 322989, "module": "Finanças", "label": "Finanças → Parcelas/Recorrentes, Nova parcela e Nova recorrência"}, {"index": 83, "filename": "083_03m28s.png", "timestamp_sec": 208.33, "timestamp_label": "03:28", "size_bytes": 220005, "module": "Finanças", "label": "Finanças → Parcelas/Recorrentes, Nova parcela e Nova recorrência"}, {"index": 84, "filename": "084_03m31s.png", "timestamp_sec": 211.13, "timestamp_label": "03:31", "size_bytes": 158026, "module": "Finanças", "label": "Finanças → Parcelas/Recorrentes, Nova parcela e Nova recorrência"}, {"index": 85, "filename": "085_03m33s.png", "timestamp_sec": 213.63, "timestamp_label": "03:33", "size_bytes": 139508, "module": "Finanças", "label": "Finanças → Parcelas/Recorrentes, Nova parcela e Nova recorrência"}, {"index": 86, "filename": "086_03m35s.png", "timestamp_sec": 215.87, "timestamp_label": "03:35", "size_bytes": 324256, "module": "Finanças", "label": "Finanças → Parcelas/Recorrentes, Nova parcela e Nova recorrência"}, {"index": 87, "filename": "087_03m38s.png", "timestamp_sec": 218.17, "timestamp_label": "03:38", "size_bytes": 171291, "module": "Finanças", "label": "Finanças → Cartões, Novo/Editar cartão e Quitação de fatura"}, {"index": 88, "filename": "088_03m39s.png", "timestamp_sec": 219.63, "timestamp_label": "03:39", "size_bytes": 158536, "module": "Finanças", "label": "Finanças → Cartões, Novo/Editar cartão e Quitação de fatura"}, {"index": 89, "filename": "089_03m42s.png", "timestamp_sec": 222.4, "timestamp_label": "03:42", "size_bytes": 331294, "module": "Finanças", "label": "Finanças → Cartões, Novo/Editar cartão e Quitação de fatura"}, {"index": 90, "filename": "090_03m45s.png", "timestamp_sec": 225.07, "timestamp_label": "03:45", "size_bytes": 346507, "module": "Finanças", "label": "Finanças → Cartões, Novo/Editar cartão e Quitação de fatura"}, {"index": 91, "filename": "091_03m49s.png", "timestamp_sec": 229.13, "timestamp_label": "03:49", "size_bytes": 333267, "module": "Finanças", "label": "Finanças → Cartões, Novo/Editar cartão e Quitação de fatura"}, {"index": 92, "filename": "092_03m51s.png", "timestamp_sec": 231.83, "timestamp_label": "03:51", "size_bytes": 204378, "module": "Finanças", "label": "Finanças → Cartões, Novo/Editar cartão e Quitação de fatura"}, {"index": 93, "filename": "093_03m53s.png", "timestamp_sec": 233.57, "timestamp_label": "03:53", "size_bytes": 357066, "module": "Finanças", "label": "Finanças → Lançamentos (Snackbar fatura quitada)"}, {"index": 94, "filename": "094_03m56s.png", "timestamp_sec": 236.03, "timestamp_label": "03:56", "size_bytes": 323881, "module": "Finanças", "label": "Finanças → Cartões e Editar cartão (Inter Student)"}, {"index": 95, "filename": "095_03m57s.png", "timestamp_sec": 237.47, "timestamp_label": "03:57", "size_bytes": 325374, "module": "Finanças", "label": "Finanças → Cartões e Editar cartão (Inter Student)"}, {"index": 96, "filename": "096_03m58s.png", "timestamp_sec": 238.8, "timestamp_label": "03:58", "size_bytes": 189569, "module": "Finanças", "label": "Finanças → Cartões e Editar cartão (Inter Student)"}, {"index": 97, "filename": "097_04m01s.png", "timestamp_sec": 241.37, "timestamp_label": "04:01", "size_bytes": 316763, "module": "Finanças", "label": "Finanças → Filtrar lançamentos, Exportar CSV (SAF) e Lista"}, {"index": 98, "filename": "098_04m03s.png", "timestamp_sec": 243.0, "timestamp_label": "04:03", "size_bytes": 253407, "module": "Finanças", "label": "Finanças → Filtrar lançamentos, Exportar CSV (SAF) e Lista"}, {"index": 99, "filename": "099_04m04s.png", "timestamp_sec": 244.9, "timestamp_label": "04:04", "size_bytes": 236646, "module": "Finanças", "label": "Finanças → Filtrar lançamentos, Exportar CSV (SAF) e Lista"}, {"index": 100, "filename": "100_04m07s.png", "timestamp_sec": 247.17, "timestamp_label": "04:07", "size_bytes": 109204, "module": "Finanças", "label": "Finanças → Filtrar lançamentos, Exportar CSV (SAF) e Lista"}, {"index": 101, "filename": "101_04m09s.png", "timestamp_sec": 249.67, "timestamp_label": "04:09", "size_bytes": 364717, "module": "Finanças", "label": "Finanças → Filtrar lançamentos, Exportar CSV (SAF) e Lista"}, {"index": 102, "filename": "102_04m11s.png", "timestamp_sec": 251.0, "timestamp_label": "04:11", "size_bytes": 351148, "module": "Finanças", "label": "Finanças → Filtrar lançamentos, Exportar CSV (SAF) e Lista"}, {"index": 103, "filename": "103_04m13s.png", "timestamp_sec": 253.07, "timestamp_label": "04:13", "size_bytes": 403957, "module": "Mercado", "label": "Finanças → Mercado (Todos)"}, {"index": 104, "filename": "104_04m14s.png", "timestamp_sec": 254.67, "timestamp_label": "04:14", "size_bytes": 326316, "module": "Mercado", "label": "Finanças → Mercado (Todos)"}, {"index": 105, "filename": "105_04m17s.png", "timestamp_sec": 257.87, "timestamp_label": "04:17", "size_bytes": 286182, "module": "Finanças", "label": "Finanças → Resumo"}, {"index": 106, "filename": "106_04m29s.png", "timestamp_sec": 269.87, "timestamp_label": "04:29", "size_bytes": 171483, "module": "Finanças", "label": "Finanças → Novo lançamento (TransactionEditorSheet)"}, {"index": 107, "filename": "107_04m31s.png", "timestamp_sec": 271.47, "timestamp_label": "04:31", "size_bytes": 156191, "module": "Finanças", "label": "Finanças → Novo lançamento (TransactionEditorSheet)"}, {"index": 108, "filename": "108_04m32s.png", "timestamp_sec": 272.87, "timestamp_label": "04:32", "size_bytes": 165717, "module": "Finanças", "label": "Finanças → Novo lançamento (TransactionEditorSheet)"}, {"index": 109, "filename": "109_04m36s.png", "timestamp_sec": 276.43, "timestamp_label": "04:36", "size_bytes": 158147, "module": "Finanças", "label": "Finanças → Novo lançamento (TransactionEditorSheet)"}, {"index": 110, "filename": "110_04m37s.png", "timestamp_sec": 277.8, "timestamp_label": "04:37", "size_bytes": 150566, "module": "Finanças", "label": "Finanças → Novo lançamento (TransactionEditorSheet)"}, {"index": 111, "filename": "111_04m42s.png", "timestamp_sec": 282.8, "timestamp_label": "04:42", "size_bytes": 214174, "module": "Finanças", "label": "Finanças → Saldo atual informado (AlertDialog)"}, {"index": 112, "filename": "112_04m44s.png", "timestamp_sec": 284.07, "timestamp_label": "04:44", "size_bytes": 281583, "module": "Finanças", "label": "Finanças → Resumo (Donut, Comparativo 6m, Previsão 30d, Orçamentos)"}, {"index": 113, "filename": "113_04m45s.png", "timestamp_sec": 285.93, "timestamp_label": "04:45", "size_bytes": 266170, "module": "Finanças", "label": "Finanças → Resumo (Donut, Comparativo 6m, Previsão 30d, Orçamentos)"}, {"index": 114, "filename": "114_04m47s.png", "timestamp_sec": 287.4, "timestamp_label": "04:47", "size_bytes": 275694, "module": "Finanças", "label": "Finanças → Resumo (Donut, Comparativo 6m, Previsão 30d, Orçamentos)"}, {"index": 115, "filename": "115_04m49s.png", "timestamp_sec": 289.47, "timestamp_label": "04:49", "size_bytes": 321937, "module": "Finanças", "label": "Finanças → Resumo (Donut, Comparativo 6m, Previsão 30d, Orçamentos)"}, {"index": 116, "filename": "116_04m58s.png", "timestamp_sec": 298.13, "timestamp_label": "04:58", "size_bytes": 347078, "module": "Finanças", "label": "Finanças → Resumo (Donut, Comparativo 6m, Previsão 30d, Orçamentos)"}, {"index": 117, "filename": "117_05m02s.png", "timestamp_sec": 302.13, "timestamp_label": "05:02", "size_bytes": 285977, "module": "Finanças", "label": "Finanças → Resumo (Donut, Comparativo 6m, Previsão 30d, Orçamentos)"}, {"index": 118, "filename": "118_05m06s.png", "timestamp_sec": 306.7, "timestamp_label": "05:06", "size_bytes": 322139, "module": "Finanças", "label": "Finanças → Resumo (Donut, Comparativo 6m, Previsão 30d, Orçamentos)"}, {"index": 119, "filename": "119_05m10s.png", "timestamp_sec": 310.9, "timestamp_label": "05:10", "size_bytes": 317150, "module": "Finanças", "label": "Finanças → Resumo (Donut, Comparativo 6m, Previsão 30d, Orçamentos)"}, {"index": 120, "filename": "120_05m15s.png", "timestamp_sec": 315.57, "timestamp_label": "05:15", "size_bytes": 268121, "module": "Finanças", "label": "Finanças → Resumo (Donut, Comparativo 6m, Previsão 30d, Orçamentos)"}, {"index": 121, "filename": "121_05m21s.png", "timestamp_sec": 321.53, "timestamp_label": "05:21", "size_bytes": 301859, "module": "Mais & Config", "label": "Menu Mais"}, {"index": 122, "filename": "122_05m24s.png", "timestamp_sec": 324.93, "timestamp_label": "05:24", "size_bytes": 312083, "module": "Mais & Config", "label": "Personalizar Dashboard (Monocromático → Toques sutis)"}, {"index": 123, "filename": "123_05m26s.png", "timestamp_sec": 326.3, "timestamp_label": "05:26", "size_bytes": 296268, "module": "Mais & Config", "label": "Personalizar Dashboard (Monocromático → Toques sutis)"}, {"index": 124, "filename": "124_05m30s.png", "timestamp_sec": 330.87, "timestamp_label": "05:30", "size_bytes": 319514, "module": "Mais & Config", "label": "Personalizar Dashboard (Monocromático → Toques sutis)"}, {"index": 125, "filename": "125_05m33s.png", "timestamp_sec": 333.0, "timestamp_label": "05:33", "size_bytes": 287624, "module": "Mais & Config", "label": "Personalizar Dashboard (Monocromático → Toques sutis)"}, {"index": 126, "filename": "126_05m37s.png", "timestamp_sec": 337.8, "timestamp_label": "05:37", "size_bytes": 316627, "module": "Mais & Config", "label": "Personalizar Dashboard (Monocromático → Toques sutis)"}, {"index": 127, "filename": "127_05m39s.png", "timestamp_sec": 339.17, "timestamp_label": "05:39", "size_bytes": 281554, "module": "Mais & Config", "label": "Personalizar Dashboard (Monocromático → Toques sutis)"}, {"index": 128, "filename": "128_05m41s.png", "timestamp_sec": 341.07, "timestamp_label": "05:41", "size_bytes": 247225, "module": "Mais & Config", "label": "Personalizar Dashboard (Monocromático → Toques sutis)"}, {"index": 129, "filename": "129_05m45s.png", "timestamp_sec": 345.03, "timestamp_label": "05:45", "size_bytes": 283567, "module": "Mais & Config", "label": "Biblioteca de Frases + Nova/Editar frase (AlertDialog)"}, {"index": 130, "filename": "130_05m49s.png", "timestamp_sec": 349.03, "timestamp_label": "05:49", "size_bytes": 186832, "module": "Mais & Config", "label": "Biblioteca de Frases + Nova/Editar frase (AlertDialog)"}, {"index": 131, "filename": "131_05m51s.png", "timestamp_sec": 351.77, "timestamp_label": "05:51", "size_bytes": 289792, "module": "Mais & Config", "label": "Biblioteca de Frases + Nova/Editar frase (AlertDialog)"}, {"index": 132, "filename": "132_05m53s.png", "timestamp_sec": 353.97, "timestamp_label": "05:53", "size_bytes": 302090, "module": "Mais & Config", "label": "Biblioteca de Frases + Nova/Editar frase (AlertDialog)"}, {"index": 133, "filename": "133_05m58s.png", "timestamp_sec": 358.23, "timestamp_label": "05:58", "size_bytes": 302274, "module": "Mais & Config", "label": "Widgets da Tela Inicial (4 widgets Glance)"}, {"index": 134, "filename": "134_06m02s.png", "timestamp_sec": 362.33, "timestamp_label": "06:02", "size_bytes": 342619, "module": "Mais & Config", "label": "Widgets da Tela Inicial (4 widgets Glance)"}, {"index": 135, "filename": "135_06m06s.png", "timestamp_sec": 366.33, "timestamp_label": "06:06", "size_bytes": 325925, "module": "Mais & Config", "label": "Widgets da Tela Inicial (4 widgets Glance)"}, {"index": 136, "filename": "136_06m13s.png", "timestamp_sec": 373.3, "timestamp_label": "06:13", "size_bytes": 314648, "module": "Mais & Config", "label": "Menu Mais e Pesquisa Global"}, {"index": 137, "filename": "137_06m14s.png", "timestamp_sec": 374.97, "timestamp_label": "06:14", "size_bytes": 321700, "module": "Mais & Config", "label": "Menu Mais e Pesquisa Global"}, {"index": 138, "filename": "138_06m20s.png", "timestamp_sec": 380.17, "timestamp_label": "06:20", "size_bytes": 394254, "module": "Mais & Config", "label": "Menu Mais e Pesquisa Global"}, {"index": 139, "filename": "139_06m22s.png", "timestamp_sec": 382.4, "timestamp_label": "06:22", "size_bytes": 234802, "module": "Mais & Config", "label": "Menu Mais e Pesquisa Global"}, {"index": 140, "filename": "140_06m23s.png", "timestamp_sec": 383.77, "timestamp_label": "06:23", "size_bytes": 332657, "module": "Mais & Config", "label": "Menu Mais e Pesquisa Global"}, {"index": 141, "filename": "141_06m27s.png", "timestamp_sec": 387.6, "timestamp_label": "06:27", "size_bytes": 311509, "module": "Mais & Config", "label": "Personalizar Dashboard"}, {"index": 142, "filename": "142_06m29s.png", "timestamp_sec": 389.77, "timestamp_label": "06:29", "size_bytes": 267986, "module": "Mais & Config", "label": "Configurações (Tema, Ambient Glow, Saudação, Data, Moeda)"}, {"index": 143, "filename": "143_06m31s.png", "timestamp_sec": 391.4, "timestamp_label": "06:31", "size_bytes": 283207, "module": "Mais & Config", "label": "Configurações (Tema, Ambient Glow, Saudação, Data, Moeda)"}, {"index": 144, "filename": "144_06m33s.png", "timestamp_sec": 393.37, "timestamp_label": "06:33", "size_bytes": 227770, "module": "Mais & Config", "label": "Configurações (Tema, Ambient Glow, Saudação, Data, Moeda)"}, {"index": 145, "filename": "145_06m34s.png", "timestamp_sec": 394.87, "timestamp_label": "06:34", "size_bytes": 234958, "module": "Mais & Config", "label": "Configurações (Tema, Ambient Glow, Saudação, Data, Moeda)"}, {"index": 146, "filename": "146_06m37s.png", "timestamp_sec": 397.1, "timestamp_label": "06:37", "size_bytes": 245506, "module": "Mais & Config", "label": "Configurações (Tema, Ambient Glow, Saudação, Data, Moeda)"}, {"index": 147, "filename": "147_06m38s.png", "timestamp_sec": 398.4, "timestamp_label": "06:38", "size_bytes": 236337, "module": "Mais & Config", "label": "Configurações (Tema, Ambient Glow, Saudação, Data, Moeda)"}, {"index": 148, "filename": "148_06m40s.png", "timestamp_sec": 400.53, "timestamp_label": "06:40", "size_bytes": 254528, "module": "IA & Rotina", "label": "Assistente de Rotina → Notificações"}, {"index": 149, "filename": "149_06m42s.png", "timestamp_sec": 402.13, "timestamp_label": "06:42", "size_bytes": 270605, "module": "Mais & Config", "label": "Configurações → Categorias e Nova categoria (AlertDialog)"}, {"index": 150, "filename": "150_06m43s.png", "timestamp_sec": 403.6, "timestamp_label": "06:43", "size_bytes": 290315, "module": "Mais & Config", "label": "Configurações → Categorias e Nova categoria (AlertDialog)"}, {"index": 151, "filename": "151_06m45s.png", "timestamp_sec": 405.0, "timestamp_label": "06:45", "size_bytes": 216371, "module": "Mais & Config", "label": "Configurações → Categorias e Nova categoria (AlertDialog)"}, {"index": 152, "filename": "152_06m50s.png", "timestamp_sec": 410.0, "timestamp_label": "06:50", "size_bytes": 173499, "module": "Mais & Config", "label": "Configurações → Categorias e Nova categoria (AlertDialog)"}, {"index": 153, "filename": "153_06m54s.png", "timestamp_sec": 414.0, "timestamp_label": "06:54", "size_bytes": 230410, "module": "Mais & Config", "label": "Configurações → Categorias e Nova categoria (AlertDialog)"}, {"index": 154, "filename": "154_06m57s.png", "timestamp_sec": 417.1, "timestamp_label": "06:57", "size_bytes": 279820, "module": "Mais & Config", "label": "Backup e Restauração (JSON v9 + SAF) e Menu Mais"}, {"index": 155, "filename": "155_06m58s.png", "timestamp_sec": 418.9, "timestamp_label": "06:58", "size_bytes": 293541, "module": "Mais & Config", "label": "Backup e Restauração (JSON v9 + SAF) e Menu Mais"}, {"index": 156, "filename": "156_07m00s.png", "timestamp_sec": 420.83, "timestamp_label": "07:00", "size_bytes": 99141, "module": "Mais & Config", "label": "Backup e Restauração (JSON v9 + SAF) e Menu Mais"}, {"index": 157, "filename": "157_07m02s.png", "timestamp_sec": 422.17, "timestamp_label": "07:02", "size_bytes": 269068, "module": "Mais & Config", "label": "Backup e Restauração (JSON v9 + SAF) e Menu Mais"}, {"index": 158, "filename": "158_07m07s.png", "timestamp_sec": 427.9, "timestamp_label": "07:07", "size_bytes": 299709, "module": "Mais & Config", "label": "Backup e Restauração (JSON v9 + SAF) e Menu Mais"}, {"index": 159, "filename": "159_07m09s.png", "timestamp_sec": 429.1, "timestamp_label": "07:09", "size_bytes": 332042, "module": "Mais & Config", "label": "Backup e Restauração (JSON v9 + SAF) e Menu Mais"}, {"index": 160, "filename": "160_07m10s.png", "timestamp_sec": 430.8, "timestamp_label": "07:10", "size_bytes": 281064, "module": "Mais & Config", "label": "Backup e Restauração (JSON v9 + SAF) e Menu Mais"}, {"index": 161, "filename": "161_07m12s.png", "timestamp_sec": 432.3, "timestamp_label": "07:12", "size_bytes": 299941, "module": "Mais & Config", "label": "NEXUS-INBOX (Ponte ChatGPT / GitHub) e Menu Mais"}, {"index": 162, "filename": "162_07m13s.png", "timestamp_sec": 433.93, "timestamp_label": "07:13", "size_bytes": 229009, "module": "Mais & Config", "label": "NEXUS-INBOX (Ponte ChatGPT / GitHub) e Menu Mais"}, {"index": 163, "filename": "163_07m15s.png", "timestamp_sec": 435.7, "timestamp_label": "07:15", "size_bytes": 223850, "module": "Mais & Config", "label": "NEXUS-INBOX (Ponte ChatGPT / GitHub) e Menu Mais"}, {"index": 164, "filename": "164_07m18s.png", "timestamp_sec": 438.03, "timestamp_label": "07:18", "size_bytes": 247793, "module": "Mais & Config", "label": "NEXUS-INBOX (Ponte ChatGPT / GitHub) e Menu Mais"}, {"index": 165, "filename": "165_07m21s.png", "timestamp_sec": 441.57, "timestamp_label": "07:21", "size_bytes": 293858, "module": "Mais & Config", "label": "NEXUS-INBOX (Ponte ChatGPT / GitHub) e Menu Mais"}, {"index": 166, "filename": "166_07m23s.png", "timestamp_sec": 443.27, "timestamp_label": "07:23", "size_bytes": 233897, "module": "Mais & Config", "label": "Diagnóstico (Room v9, 28 tabelas, 0 erros)"}, {"index": 167, "filename": "167_07m27s.png", "timestamp_sec": 447.37, "timestamp_label": "07:27", "size_bytes": 260055, "module": "Mais & Config", "label": "Diagnóstico (Room v9, 28 tabelas, 0 erros)"}, {"index": 168, "filename": "168_07m28s.png", "timestamp_sec": 448.93, "timestamp_label": "07:28", "size_bytes": 298790, "module": "Mais & Config", "label": "Diagnóstico (Room v9, 28 tabelas, 0 erros)"}, {"index": 169, "filename": "169_07m30s.png", "timestamp_sec": 450.53, "timestamp_label": "07:30", "size_bytes": 283858, "module": "Finanças", "label": "Finanças → Resumo e Transição"}, {"index": 170, "filename": "170_07m32s.png", "timestamp_sec": 452.37, "timestamp_label": "07:32", "size_bytes": 351535, "module": "Finanças", "label": "Finanças → Resumo e Transição"}, {"index": 171, "filename": "171_07m36s.png", "timestamp_sec": 456.27, "timestamp_label": "07:36", "size_bytes": 313703, "module": "Início", "label": "Início — Dashboard com Toques sutis"}, {"index": 172, "filename": "172_07m37s.png", "timestamp_sec": 457.97, "timestamp_label": "07:37", "size_bytes": 378967, "module": "Agenda", "label": "Agenda — Lista, Filtrar Agenda, Mês e Semana"}, {"index": 173, "filename": "173_07m39s.png", "timestamp_sec": 459.63, "timestamp_label": "07:39", "size_bytes": 417940, "module": "Agenda", "label": "Agenda — Lista, Filtrar Agenda, Mês e Semana"}, {"index": 174, "filename": "174_07m42s.png", "timestamp_sec": 462.2, "timestamp_label": "07:42", "size_bytes": 398013, "module": "Agenda", "label": "Agenda — Lista, Filtrar Agenda, Mês e Semana"}, {"index": 175, "filename": "175_07m43s.png", "timestamp_sec": 463.67, "timestamp_label": "07:43", "size_bytes": 372588, "module": "Agenda", "label": "Agenda — Lista, Filtrar Agenda, Mês e Semana"}, {"index": 176, "filename": "176_07m46s.png", "timestamp_sec": 466.53, "timestamp_label": "07:46", "size_bytes": 251479, "module": "Agenda", "label": "Agenda — Lista, Filtrar Agenda, Mês e Semana"}, {"index": 177, "filename": "177_07m48s.png", "timestamp_sec": 468.13, "timestamp_label": "07:48", "size_bytes": 361516, "module": "Agenda", "label": "Agenda — Lista, Filtrar Agenda, Mês e Semana"}, {"index": 178, "filename": "178_07m50s.png", "timestamp_sec": 470.13, "timestamp_label": "07:50", "size_bytes": 226871, "module": "Agenda", "label": "Agenda — Lista, Filtrar Agenda, Mês e Semana"}, {"index": 179, "filename": "179_07m51s.png", "timestamp_sec": 471.47, "timestamp_label": "07:51", "size_bytes": 195111, "module": "Agenda", "label": "Agenda — Lista, Filtrar Agenda, Mês e Semana"}, {"index": 180, "filename": "180_07m52s.png", "timestamp_sec": 472.97, "timestamp_label": "07:52", "size_bytes": 170196, "module": "Agenda", "label": "Agenda — Lista, Filtrar Agenda, Mês e Semana"}, {"index": 181, "filename": "181_07m54s.png", "timestamp_sec": 474.63, "timestamp_label": "07:54", "size_bytes": 132278, "module": "Agenda", "label": "Agenda — Dia e Mês (Nov/Dez 2026)"}, {"index": 182, "filename": "182_07m56s.png", "timestamp_sec": 476.23, "timestamp_label": "07:56", "size_bytes": 182107, "module": "Agenda", "label": "Agenda — Dia e Mês (Nov/Dez 2026)"}, {"index": 183, "filename": "183_07m58s.png", "timestamp_sec": 478.87, "timestamp_label": "07:58", "size_bytes": 192056, "module": "Agenda", "label": "Agenda — Dia e Mês (Nov/Dez 2026)"}, {"index": 184, "filename": "184_08m01s.png", "timestamp_sec": 481.33, "timestamp_label": "08:01", "size_bytes": 233364, "module": "Agenda", "label": "Agenda — Dia e Mês (Nov/Dez 2026)"}, {"index": 185, "filename": "185_08m03s.png", "timestamp_sec": 483.63, "timestamp_label": "08:03", "size_bytes": 182913, "module": "Finanças", "label": "Detalhe imersivo de Lançamento (+R$ 720,00)"}, {"index": 186, "filename": "186_08m05s.png", "timestamp_sec": 485.17, "timestamp_label": "08:05", "size_bytes": 312611, "module": "Agenda", "label": "Agenda (01/12 com barras amarelas) e Detalhes do compromisso"}, {"index": 187, "filename": "187_08m13s.png", "timestamp_sec": 493.47, "timestamp_label": "08:13", "size_bytes": 198204, "module": "Agenda", "label": "Agenda (01/12 com barras amarelas) e Detalhes do compromisso"}, {"index": 188, "filename": "188_08m14s.png", "timestamp_sec": 494.7, "timestamp_label": "08:14", "size_bytes": 178784, "module": "Agenda", "label": "Agenda (01/12 com barras amarelas) e Detalhes do compromisso"}, {"index": 189, "filename": "189_08m16s.png", "timestamp_sec": 496.03, "timestamp_label": "08:16", "size_bytes": 186172, "module": "Agenda", "label": "Agenda (01/12 com barras amarelas) e Detalhes do compromisso"}, {"index": 190, "filename": "190_08m21s.png", "timestamp_sec": 501.1, "timestamp_label": "08:21", "size_bytes": 336084, "module": "Agenda", "label": "Agenda (01/12 com barras amarelas) e Detalhes do compromisso"}, {"index": 191, "filename": "191_08m22s.png", "timestamp_sec": 502.77, "timestamp_label": "08:22", "size_bytes": 226102, "module": "Agenda", "label": "Agenda — Mês (02/12 e 03/12)"}, {"index": 192, "filename": "192_08m24s.png", "timestamp_sec": 504.67, "timestamp_label": "08:24", "size_bytes": 230923, "module": "Agenda", "label": "Agenda — Mês (02/12 e 03/12)"}, {"index": 193, "filename": "193_08m26s.png", "timestamp_sec": 506.0, "timestamp_label": "08:26", "size_bytes": 342159, "module": "Agenda", "label": "Agenda — Mês (02/12 e 03/12)"}, {"index": 194, "filename": "194_08m27s.png", "timestamp_sec": 507.3, "timestamp_label": "08:27", "size_bytes": 210094, "module": "Eventos", "label": "Detalhe imersivo de Evento (aberto pela Agenda)"}, {"index": 195, "filename": "195_08m28s.png", "timestamp_sec": 508.73, "timestamp_label": "08:28", "size_bytes": 329734, "module": "Agenda", "label": "Agenda — Dia/Lista e Filtrar Agenda (com categorias)"}, {"index": 196, "filename": "196_08m30s.png", "timestamp_sec": 510.53, "timestamp_label": "08:30", "size_bytes": 211105, "module": "Agenda", "label": "Agenda — Dia/Lista e Filtrar Agenda (com categorias)"}, {"index": 197, "filename": "197_08m32s.png", "timestamp_sec": 512.27, "timestamp_label": "08:32", "size_bytes": 331598, "module": "Agenda", "label": "Agenda — Dia/Lista e Filtrar Agenda (com categorias)"}, {"index": 198, "filename": "198_08m36s.png", "timestamp_sec": 516.53, "timestamp_label": "08:36", "size_bytes": 343351, "module": "Agenda", "label": "Agenda — Dia/Lista e Filtrar Agenda (com categorias)"}, {"index": 199, "filename": "199_08m39s.png", "timestamp_sec": 519.83, "timestamp_label": "08:39", "size_bytes": 354767, "module": "Agenda", "label": "Agenda — Dia/Lista e Filtrar Agenda (com categorias)"}, {"index": 200, "filename": "200_08m42s.png", "timestamp_sec": 522.4, "timestamp_label": "08:42", "size_bytes": 379040, "module": "Agenda", "label": "Agenda — Dia/Lista e Filtrar Agenda (com categorias)"}, {"index": 201, "filename": "201_08m47s.png", "timestamp_sec": 527.33, "timestamp_label": "08:47", "size_bytes": 222677, "module": "Agenda", "label": "Agenda — Dia/Lista e Filtrar Agenda (com categorias)"}, {"index": 202, "filename": "202_08m52s.png", "timestamp_sec": 532.17, "timestamp_label": "08:52", "size_bytes": 204125, "module": "Agenda", "label": "Agenda — Dia/Lista e Filtrar Agenda (com categorias)"}, {"index": 203, "filename": "203_08m54s.png", "timestamp_sec": 534.4, "timestamp_label": "08:54", "size_bytes": 221436, "module": "Agenda", "label": "Agenda — Dia/Lista e Filtrar Agenda (com categorias)"}, {"index": 204, "filename": "204_08m56s.png", "timestamp_sec": 536.73, "timestamp_label": "08:56", "size_bytes": 387322, "module": "Tarefas & Projetos", "label": "Tarefas → Projetos e Editar projeto (ProjectEditorSheet)"}, {"index": 205, "filename": "205_08m59s.png", "timestamp_sec": 539.33, "timestamp_label": "08:59", "size_bytes": 226756, "module": "Tarefas & Projetos", "label": "Tarefas → Projetos e Editar projeto (ProjectEditorSheet)"}, {"index": 206, "filename": "206_09m00s.png", "timestamp_sec": 540.77, "timestamp_label": "09:00", "size_bytes": 222035, "module": "Tarefas & Projetos", "label": "Tarefas → Projetos e Editar projeto (ProjectEditorSheet)"}, {"index": 207, "filename": "207_09m03s.png", "timestamp_sec": 543.2, "timestamp_label": "09:03", "size_bytes": 337335, "module": "Tarefas & Projetos", "label": "Tarefas → Kanban e Concluídas"}, {"index": 208, "filename": "208_09m06s.png", "timestamp_sec": 546.37, "timestamp_label": "09:06", "size_bytes": 231288, "module": "Tarefas & Projetos", "label": "Tarefas → Kanban e Concluídas"}, {"index": 209, "filename": "209_09m11s.png", "timestamp_sec": 551.1, "timestamp_label": "09:11", "size_bytes": 192772, "module": "Objetivos", "label": "Objetivos → Detalhe imersivo, Evolução, Marco, Vínculo, Editar e Excluir"}, {"index": 210, "filename": "210_09m14s.png", "timestamp_sec": 554.67, "timestamp_label": "09:14", "size_bytes": 307851, "module": "Objetivos", "label": "Objetivos → Detalhe imersivo, Evolução, Marco, Vínculo, Editar e Excluir"}, {"index": 211, "filename": "211_09m19s.png", "timestamp_sec": 559.83, "timestamp_label": "09:19", "size_bytes": 296386, "module": "Objetivos", "label": "Objetivos → Detalhe imersivo, Evolução, Marco, Vínculo, Editar e Excluir"}, {"index": 212, "filename": "212_09m25s.png", "timestamp_sec": 565.0, "timestamp_label": "09:25", "size_bytes": 187387, "module": "Objetivos", "label": "Objetivos → Detalhe imersivo, Evolução, Marco, Vínculo, Editar e Excluir"}, {"index": 213, "filename": "213_09m27s.png", "timestamp_sec": 567.67, "timestamp_label": "09:27", "size_bytes": 297419, "module": "Objetivos", "label": "Objetivos → Detalhe imersivo, Evolução, Marco, Vínculo, Editar e Excluir"}, {"index": 214, "filename": "214_09m28s.png", "timestamp_sec": 568.87, "timestamp_label": "09:28", "size_bytes": 283938, "module": "Objetivos", "label": "Objetivos → Detalhe imersivo, Evolução, Marco, Vínculo, Editar e Excluir"}, {"index": 215, "filename": "215_09m30s.png", "timestamp_sec": 570.23, "timestamp_label": "09:30", "size_bytes": 326564, "module": "Objetivos", "label": "Objetivos → Detalhe imersivo, Evolução, Marco, Vínculo, Editar e Excluir"}, {"index": 216, "filename": "216_09m34s.png", "timestamp_sec": 574.23, "timestamp_label": "09:34", "size_bytes": 236163, "module": "Objetivos", "label": "Objetivos → Detalhe imersivo, Evolução, Marco, Vínculo, Editar e Excluir"}, {"index": 217, "filename": "217_09m37s.png", "timestamp_sec": 577.23, "timestamp_label": "09:37", "size_bytes": 192632, "module": "Objetivos", "label": "Objetivos → Detalhe imersivo, Evolução, Marco, Vínculo, Editar e Excluir"}, {"index": 218, "filename": "218_09m42s.png", "timestamp_sec": 582.43, "timestamp_label": "09:42", "size_bytes": 189393, "module": "Objetivos", "label": "Objetivos → Detalhe imersivo, Evolução, Marco, Vínculo, Editar e Excluir"}, {"index": 219, "filename": "219_09m44s.png", "timestamp_sec": 584.53, "timestamp_label": "09:44", "size_bytes": 244877, "module": "Objetivos", "label": "Objetivos → Detalhe imersivo, Evolução, Marco, Vínculo, Editar e Excluir"}, {"index": 220, "filename": "220_09m48s.png", "timestamp_sec": 588.53, "timestamp_label": "09:48", "size_bytes": 238255, "module": "Tarefas & Projetos", "label": "Tarefas → Concluídas"}, {"index": 221, "filename": "221_09m50s.png", "timestamp_sec": 590.03, "timestamp_label": "09:50", "size_bytes": 375726, "module": "Início", "label": "Início — Retorno final ao Dashboard"}];
+let activeMod = "Todas";
+let query = "";
+let filtered = ITEMS;
+let currentIdx = 0;
+
+const grid = document.getElementById("grid");
+const stats = document.getElementById("stats");
+const lb = document.getElementById("lightbox");
+const lbImg = document.getElementById("lb-img");
+const lbCap = document.getElementById("lb-caption");
+
+function render() {
+  const q = query.trim().toLowerCase();
+  filtered = ITEMS.filter(it => {
+    const okMod = activeMod === "Todas" || it.module === activeMod;
+    const okQ = !q ||
+      it.filename.toLowerCase().includes(q) ||
+      it.label.toLowerCase().includes(q) ||
+      it.module.toLowerCase().includes(q) ||
+      it.timestamp_label.includes(q);
+    return okMod && okQ;
+  });
+  stats.textContent = `Exibindo ${filtered.length} de ${ITEMS.length} capturas · 720×1280 · 09:53`;
+  grid.innerHTML = filtered.map((it, idx) => `
+    <article class="card" onclick="openLb(${idx})">
+      <div class="thumb-wrap">
+        <img loading="lazy" src="capturas/${it.filename}" alt="#${it.index} ${it.label}" />
+        <span class="badge-time">#${String(it.index).padStart(3,'0')} · ${it.timestamp_label}</span>
+        <span class="badge-mod">${it.module}</span>
+      </div>
+      <div class="meta">
+        <strong>${it.filename}</strong>
+        ${it.label}
+      </div>
+    </article>
+  `).join("");
+}
+
+function openLb(idx) {
+  currentIdx = idx;
+  const it = filtered[currentIdx];
+  if (!it) return;
+  lbImg.src = "capturas/" + it.filename;
+  lbCap.textContent = `#${String(it.index).padStart(3,'0')} · ${it.timestamp_label} · [${it.module}] ${it.label} (${it.filename})`;
+  lb.classList.add("open");
+}
+function stepLb(delta) {
+  if (!filtered.length) return;
+  currentIdx = (currentIdx + delta + filtered.length) % filtered.length;
+  openLb(currentIdx);
+}
+document.getElementById("lb-prev").onclick = () => stepLb(-1);
+document.getElementById("lb-next").onclick = () => stepLb(1);
+document.getElementById("lb-close").onclick = () => lb.classList.remove("open");
+lb.onclick = (e) => { if (e.target === lb) lb.classList.remove("open"); };
+document.addEventListener("keydown", (e) => {
+  if (!lb.classList.contains("open")) return;
+  if (e.key === "Escape") lb.classList.remove("open");
+  if (e.key === "ArrowLeft") stepLb(-1);
+  if (e.key === "ArrowRight") stepLb(1);
+});
+
+document.querySelectorAll(".pill").forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll(".pill").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    activeMod = btn.dataset.mod;
+    render();
+  };
+});
+document.getElementById("search").oninput = (e) => {
+  query = e.target.value;
+  render();
+};
+render();
+</script>
+</body>
+</html>
