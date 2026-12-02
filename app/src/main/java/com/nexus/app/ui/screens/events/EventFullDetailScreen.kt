@@ -3,9 +3,7 @@ package com.nexus.app.ui.screens.events
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,7 +15,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -31,16 +28,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ConfirmationNumber
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -53,16 +45,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
@@ -71,7 +65,9 @@ import com.nexus.app.core.DateTimeUtils
 import com.nexus.app.data.db.entity.ScheduleChecklistItemEntity
 import com.nexus.app.domain.model.EventWithDetails
 import com.nexus.app.domain.model.RecurringEditScope
+import com.nexus.app.ui.components.AmbientLightSource
 import com.nexus.app.ui.components.ConfirmDangerDialog
+import com.nexus.app.ui.components.NexusAmbientBackgroundLayer
 import com.nexus.app.ui.components.NexusGlassPill
 import com.nexus.app.ui.components.NexusGlassSurface
 import com.nexus.app.ui.components.NexusHalftoneSphere
@@ -128,6 +124,29 @@ fun EventFullDetailScreen(
         .filter { it.isNotBlank() }
         .joinToString(" · ")
     val heroPillTint = if (hasCover || palette.isDark) Color.White else palette.textPrimary
+    val ambientSources = remember(
+        ev.id,
+        ev.coverUri,
+        ev.name,
+        locationLine,
+        ev.coverTintMonochrome,
+        framing.glowBoost
+    ) {
+        val uri = ev.coverUri?.trim().orEmpty()
+        if (uri.isEmpty()) {
+            emptyList()
+        } else {
+            listOf(
+                AmbientLightSource(
+                    id = ev.id,
+                    coverUri = uri,
+                    fallbackTitle = "${ev.name} $locationLine",
+                    isMonochrome = ev.coverTintMonochrome,
+                    intensityBoost = framing.glowBoost
+                )
+            )
+        }
+    }
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -135,6 +154,11 @@ fun EventFullDetailScreen(
         contentColor = palette.textPrimary
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
+            NexusAmbientBackgroundLayer(
+                sources = ambientSources,
+                modifier = Modifier.fillMaxSize()
+            )
+
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -162,6 +186,19 @@ fun EventFullDetailScreen(
                                 .graphicsLayer {
                                     scaleX = framing.scale
                                     scaleY = framing.scale
+                                    compositingStrategy = CompositingStrategy.Offscreen
+                                }
+                                .drawWithContent {
+                                    drawContent()
+                                    drawRect(
+                                        brush = Brush.verticalGradient(
+                                            0.0f to Color.Black,
+                                            0.56f to Color.Black,
+                                            0.84f to Color.Black.copy(alpha = 0.36f),
+                                            1.0f to Color.Transparent
+                                        ),
+                                        blendMode = BlendMode.DstIn
+                                    )
                                 }
                         )
                         Box(
@@ -169,9 +206,11 @@ fun EventFullDetailScreen(
                                 .fillMaxSize()
                                 .background(
                                     Brush.verticalGradient(
-                                        0.0f to Color.Black.copy(alpha = 0.28f),
-                                        0.55f to palette.background.copy(alpha = 0.72f),
-                                        1.0f to palette.background
+                                        0.0f to Color.Black.copy(alpha = 0.32f),
+                                        0.38f to Color.Transparent,
+                                        0.62f to Color.Transparent,
+                                        0.86f to palette.background.copy(alpha = if (palette.isDark) 0.42f else 0.34f),
+                                        1.0f to Color.Transparent
                                     )
                                 )
                         )
@@ -188,109 +227,128 @@ fun EventFullDetailScreen(
                         )
                     }
 
-                    Row(
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .statusBarsPadding()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                            .statusBarsPadding(),
+                        contentAlignment = Alignment.Center
                     ) {
-                        NexusGlassPill(
-                            contentPadding = PaddingValues(horizontal = 13.dp, vertical = 8.dp),
-                            onClick = onBack
+                        Row(
+                            modifier = Modifier
+                                .widthIn(max = 840.dp)
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                                contentDescription = "Voltar",
-                                tint = heroPillTint,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Eventos",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = heroPillTint
-                            )
-                        }
-
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             NexusGlassPill(
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                                onClick = { showCoverPicker = true }
+                                contentPadding = PaddingValues(horizontal = 13.dp, vertical = 8.dp),
+                                onClick = onBack
                             ) {
                                 Icon(
-                                    imageVector = Icons.Outlined.Image,
-                                    contentDescription = "Capa",
+                                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                                    contentDescription = "Voltar",
                                     tint = heroPillTint,
                                     modifier = Modifier.size(16.dp)
                                 )
-                                Spacer(modifier = Modifier.width(5.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = if (hasCover) "Capa" else "+ Capa",
+                                    text = "Eventos",
                                     style = MaterialTheme.typography.labelLarge,
                                     color = heroPillTint
                                 )
                             }
-                            NexusGlassPill(
-                                contentPadding = PaddingValues(horizontal = 13.dp, vertical = 8.dp),
-                                onClick = { onEdit(ev.id) }
-                            ) {
-                                Text(
-                                    text = "Editar",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = heroPillTint
-                                )
+
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                NexusGlassPill(
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                    onClick = { showCoverPicker = true }
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Image,
+                                        contentDescription = "Capa",
+                                        tint = heroPillTint,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(5.dp))
+                                    Text(
+                                        text = if (hasCover) "Capa" else "+ Capa",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = heroPillTint
+                                    )
+                                }
+                                NexusGlassPill(
+                                    contentPadding = PaddingValues(horizontal = 13.dp, vertical = 8.dp),
+                                    onClick = { onEdit(ev.id) }
+                                ) {
+                                    Text(
+                                        text = "Editar",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = heroPillTint
+                                    )
+                                }
                             }
                         }
                     }
 
-                    Column(
+                    Box(
                         modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth(),
+                        contentAlignment = Alignment.BottomCenter
                     ) {
-                        val kickerParts = buildList {
-                            item.category?.let { add(it.name.uppercase()) }
-                            add(ev.eventStatus.label.uppercase())
-                        }
-                        Text(
-                            text = kickerParts.joinToString(" · "),
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = palette.textSecondary
-                        )
-                        Text(
-                            text = ev.name,
-                            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                            color = palette.textPrimary
-                        )
-                        if (locationLine.isNotBlank()) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = Icons.Outlined.LocationOn,
-                                    contentDescription = null,
-                                    tint = palette.textSecondary,
-                                    modifier = Modifier.size(15.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = locationLine,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = palette.textSecondary
-                                )
+                        Column(
+                            modifier = Modifier
+                                .widthIn(max = 760.dp)
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            val kickerParts = buildList {
+                                item.category?.let { add(it.name.uppercase()) }
+                                add(ev.eventStatus.label.uppercase())
+                            }
+                            Text(
+                                text = kickerParts.joinToString(" · "),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = palette.textSecondary
+                            )
+                            Text(
+                                text = ev.name,
+                                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                                color = palette.textPrimary
+                            )
+                            if (locationLine.isNotBlank()) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.LocationOn,
+                                        contentDescription = null,
+                                        tint = palette.textSecondary,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = locationLine,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = palette.textSecondary
+                                    )
+                                }
                             }
                         }
                     }
                 }
 
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.TopCenter
                 ) {
+                    Column(
+                        modifier = Modifier
+                            .widthIn(max = 760.dp)
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -361,6 +419,19 @@ fun EventFullDetailScreen(
                         }
                     }
 
+                    if (locationLine.isNotBlank()) {
+                        EventLocationMiniMapCard(
+                            eventName = ev.name,
+                            locationName = ev.locationName,
+                            address = ev.address,
+                            city = ev.city,
+                            state = ev.state,
+                            coverUri = ev.coverUri,
+                            isMonochromeCover = ev.coverTintMonochrome,
+                            eventGlowBoost = framing.glowBoost
+                        )
+                    }
+
                     if (checklistItems.isNotEmpty()) {
                         val doneCount = checklistItems.count { it.isCompleted }
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -417,105 +488,17 @@ fun EventFullDetailScreen(
                             Text(ev.notes, style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary)
                         }
                     }
-                }
-            }
-
-            val dockBrush = remember(palette.isDark) {
-                if (palette.isDark) {
-                    Brush.verticalGradient(
-                        listOf(
-                            Color(0xFF202024).copy(alpha = 0.88f),
-                            Color(0xFF0C0C0E).copy(alpha = 0.94f)
-                        )
-                    )
-                } else {
-                    Brush.verticalGradient(
-                        listOf(
-                            Color.White.copy(alpha = 0.94f),
-                            Color(0xFFE3E6EB).copy(alpha = 0.96f)
-                        )
-                    )
-                }
-            }
-            val dockBorderBrush = remember(palette.isDark) {
-                if (palette.isDark) {
-                    Brush.verticalGradient(
-                        listOf(
-                            Color.White.copy(alpha = 0.24f),
-                            Color.White.copy(alpha = 0.08f)
-                        )
-                    )
-                } else {
-                    Brush.verticalGradient(
-                        listOf(
-                            Color.White,
-                            Color(0xFFB0B6BF).copy(alpha = 0.65f)
-                        )
-                    )
-                }
-            }
-            val primaryButtonContentColor = if (palette.isDark) palette.background else Color.White
-            val pillContentColor = if (palette.isDark) Color.White else palette.textPrimary
-
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Row(
-                    modifier = Modifier
-                        .widthIn(max = 520.dp)
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(30.dp))
-                        .background(dockBrush, RoundedCornerShape(30.dp))
-                        .border(BorderStroke(1.dp, dockBorderBrush), RoundedCornerShape(30.dp))
-                        .padding(horizontal = 8.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Button(
-                        onClick = { showCoverPicker = true },
-                        shape = RoundedCornerShape(22.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = palette.highlight,
-                            contentColor = primaryButtonContentColor
-                        ),
-                        modifier = Modifier.weight(1f).height(48.dp)
-                    ) {
-                        Icon(Icons.Outlined.Image, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(if (hasCover) "Trocar Capa" else "Adicionar Capa", fontWeight = FontWeight.SemiBold)
-                    }
-
-                    NexusGlassPill(
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                        onClick = { onEdit(ev.id) }
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Edit,
-                            contentDescription = null,
-                            tint = pillContentColor,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(5.dp))
-                        Text("Editar", style = MaterialTheme.typography.labelLarge, color = pillContentColor)
-                    }
-
-                    IconButton(
-                        onClick = { showDeleteConfirm = true },
-                        modifier = Modifier.size(48.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.DeleteOutline,
-                            contentDescription = "Excluir evento",
-                            tint = palette.danger
-                        )
                     }
                 }
             }
+
+            EventDetailBottomDock(
+                hasCover = hasCover,
+                onChangeCover = { showCoverPicker = true },
+                onEdit = { onEdit(ev.id) },
+                onRequestDelete = { showDeleteConfirm = true },
+                modifier = Modifier.align(Alignment.BottomCenter)
+            )
         }
     }
 
@@ -544,39 +527,6 @@ fun EventFullDetailScreen(
                 onBack()
             },
             onDismiss = { showDeleteConfirm = false }
-        )
-    }
-}
-
-@Composable
-private fun EventGlassMetricTile(
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier
-) {
-    val palette = LocalNexusPalette.current
-    NexusGlassSurface(
-        modifier = modifier,
-        shape = RoundedCornerShape(18.dp),
-        elevated = true,
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 11.dp)
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = palette.textSecondary,
-            maxLines = 1
-        )
-        Spacer(modifier = Modifier.height(3.dp))
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleSmall.copy(
-                fontWeight = FontWeight.Bold,
-                fontFeatureSettings = "tnum"
-            ),
-            color = palette.textPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
         )
     }
 }

@@ -50,7 +50,7 @@ internal fun GreetingBlock(
 ) {
     val palette = LocalNexusPalette.current
     val softScrimColor = if (palette.isDark) {
-        Color.Black.copy(alpha = 0.44f)
+        Color.Black.copy(alpha = 0.58f)
     } else {
         palette.background.copy(alpha = 0.62f)
     }
@@ -130,7 +130,7 @@ internal fun InlineHeaderQuoteText(
         }
     }
     val softScrimColor = if (palette.isDark) {
-        Color.Black.copy(alpha = 0.44f)
+        Color.Black.copy(alpha = 0.58f)
     } else {
         palette.background.copy(alpha = 0.62f)
     }
