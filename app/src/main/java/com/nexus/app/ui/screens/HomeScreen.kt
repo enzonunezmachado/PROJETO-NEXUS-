@@ -84,6 +84,7 @@ import com.nexus.app.ui.components.NexusHalftoneSphere
 import com.nexus.app.ui.components.SectionHeader
 import com.nexus.app.ui.components.TaskRowCard
 import com.nexus.app.ui.components.nexusTactileClickable
+import com.nexus.app.ui.screens.planning.PersonalGoalCard
 import com.nexus.app.ui.components.charts.BarGroupChart
 import com.nexus.app.ui.components.charts.BarGroupEntry
 import com.nexus.app.ui.components.charts.DonutChart

@@ -12,11 +12,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -30,6 +32,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -66,7 +69,6 @@ import com.nexus.app.data.ai.SmartPlanSource
 import com.nexus.app.ui.components.NexusGeminiSparkleIcon
 import com.nexus.app.ui.components.NexusGlassPill
 import com.nexus.app.ui.components.NexusGlassSurface
-import com.nexus.app.ui.components.nexusTactileClickable
 import com.nexus.app.ui.theme.LocalNexusPalette
 import kotlinx.coroutines.launch
 
@@ -89,11 +91,7 @@ fun GeminiSmartInputSheet(
     var apiKeyDraft by remember { mutableStateOf(savedApiKey) }
     var showApiKeyPanel by remember { mutableStateOf(false) }
 
-    var promptText by remember {
-        mutableStateOf(
-            "Segunda treino de peito (Supino Inclinado, Crucifixo, Elevação Lateral, Tríceps Corda), terça costas, quarta perna, corridinha recorrente toda quinta 07h."
-        )
-    }
+    var promptText by remember { mutableStateOf("") }
     var isAnalyzing by remember { mutableStateOf(false) }
     var previewPlan by remember { mutableStateOf<SmartInputPlan?>(null) }
 
@@ -104,17 +102,25 @@ fun GeminiSmartInputSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        sheetMaxWidth = 640.dp,
         containerColor = if (palette.isDark) Color(0xFF0E0E10) else palette.surface,
         contentColor = palette.textPrimary
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+        Box(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.TopCenter
         ) {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 640.dp)
+                    .fillMaxWidth()
+                    .imePadding()
+                    .navigationBarsPadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
             // Cabeçalho + botão de configuração de chave Gemini
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -279,7 +285,7 @@ fun GeminiSmartInputSheet(
                 },
                 minLines = 3,
                 maxLines = 5,
-                placeholder = { Text("Descreva seu compromisso, treino, evento ou gasto...") },
+                placeholder = { Text("Ex.: Segunda treino de peito, quinta corrida 07h, ou gastei R$ 45 no mercado") },
                 shape = RoundedCornerShape(20.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = palette.highlight.copy(alpha = 0.6f),
@@ -388,21 +394,23 @@ fun GeminiSmartInputSheet(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Icon(
-                                    imageVector = if (appt.selected) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
-                                    contentDescription = "Selecionar",
-                                    tint = if (appt.selected) palette.positive else palette.textSecondary,
-                                    modifier = Modifier
-                                        .size(22.dp)
-                                        .clip(CircleShape)
-                                        .nexusTactileClickable {
-                                            previewPlan = plan.copy(
-                                                appointments = plan.appointments.map {
-                                                    if (it.id == appt.id) it.copy(selected = !it.selected) else it
-                                                }
-                                            )
-                                        }
-                                )
+                                IconButton(
+                                    onClick = {
+                                        previewPlan = plan.copy(
+                                            appointments = plan.appointments.map {
+                                                if (it.id == appt.id) it.copy(selected = !it.selected) else it
+                                            }
+                                        )
+                                    },
+                                    modifier = Modifier.size(48.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (appt.selected) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
+                                        contentDescription = "Selecionar",
+                                        tint = if (appt.selected) palette.positive else palette.textSecondary,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
                                 Column(modifier = Modifier.weight(1f)) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
@@ -471,21 +479,23 @@ fun GeminiSmartInputSheet(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Icon(
-                                    imageVector = if (ev.selected) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
-                                    contentDescription = "Selecionar",
-                                    tint = if (ev.selected) palette.positive else palette.textSecondary,
-                                    modifier = Modifier
-                                        .size(22.dp)
-                                        .clip(CircleShape)
-                                        .nexusTactileClickable {
-                                            previewPlan = plan.copy(
-                                                events = plan.events.map {
-                                                    if (it.id == ev.id) it.copy(selected = !it.selected) else it
-                                                }
-                                            )
-                                        }
-                                )
+                                IconButton(
+                                    onClick = {
+                                        previewPlan = plan.copy(
+                                            events = plan.events.map {
+                                                if (it.id == ev.id) it.copy(selected = !it.selected) else it
+                                            }
+                                        )
+                                    },
+                                    modifier = Modifier.size(48.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (ev.selected) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
+                                        contentDescription = "Selecionar",
+                                        tint = if (ev.selected) palette.positive else palette.textSecondary,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = "EVENTO · ${ev.dateIso} · ${ev.startTime}",
@@ -584,21 +594,23 @@ fun GeminiSmartInputSheet(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Icon(
-                                    imageVector = if (task.selected) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
-                                    contentDescription = "Selecionar",
-                                    tint = if (task.selected) palette.positive else palette.textSecondary,
-                                    modifier = Modifier
-                                        .size(22.dp)
-                                        .clip(CircleShape)
-                                        .nexusTactileClickable {
-                                            previewPlan = plan.copy(
-                                                tasks = plan.tasks.map {
-                                                    if (it.id == task.id) it.copy(selected = !it.selected) else it
-                                                }
-                                            )
-                                        }
-                                )
+                                IconButton(
+                                    onClick = {
+                                        previewPlan = plan.copy(
+                                            tasks = plan.tasks.map {
+                                                if (it.id == task.id) it.copy(selected = !it.selected) else it
+                                            }
+                                        )
+                                    },
+                                    modifier = Modifier.size(48.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (task.selected) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
+                                        contentDescription = "Selecionar",
+                                        tint = if (task.selected) palette.positive else palette.textSecondary,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = buildString {
@@ -656,21 +668,23 @@ fun GeminiSmartInputSheet(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Icon(
-                                    imageVector = if (tx.selected) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
-                                    contentDescription = "Selecionar",
-                                    tint = if (tx.selected) palette.positive else palette.textSecondary,
-                                    modifier = Modifier
-                                        .size(22.dp)
-                                        .clip(CircleShape)
-                                        .nexusTactileClickable {
-                                            previewPlan = plan.copy(
-                                                transactions = plan.transactions.map {
-                                                    if (it.id == tx.id) it.copy(selected = !it.selected) else it
-                                                }
-                                            )
-                                        }
-                                )
+                                IconButton(
+                                    onClick = {
+                                        previewPlan = plan.copy(
+                                            transactions = plan.transactions.map {
+                                                if (it.id == tx.id) it.copy(selected = !it.selected) else it
+                                            }
+                                        )
+                                    },
+                                    modifier = Modifier.size(48.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (tx.selected) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
+                                        contentDescription = "Selecionar",
+                                        tint = if (tx.selected) palette.positive else palette.textSecondary,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
                                 Column(modifier = Modifier.weight(1f)) {
                                     val prefix = if (tx.type == "INCOME") "+" else "-"
                                     Text(
@@ -753,6 +767,7 @@ fun GeminiSmartInputSheet(
                 ) {
                     Text("+ Evento", color = palette.textPrimary, style = MaterialTheme.typography.labelMedium)
                 }
+            }
             }
         }
     }

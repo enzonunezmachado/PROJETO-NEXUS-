@@ -139,9 +139,6 @@ import com.nexus.app.ui.screens.MarketAssetDetailScreen
 import com.nexus.app.ui.screens.MarketScreen
 import com.nexus.app.ui.screens.MoreScreen
 import com.nexus.app.ui.screens.NexusInboxScreen
-import com.nexus.app.ui.screens.PlanningGoalsScreen
-import com.nexus.app.ui.screens.ProjectEditorSheet
-import com.nexus.app.ui.screens.QuickAddChooserSheet
 import com.nexus.app.ui.screens.QuoteLibraryScreen
 import com.nexus.app.ui.screens.RecurringRuleEditorSheet
 import com.nexus.app.ui.screens.RoutineAssistantScreen
@@ -150,6 +147,10 @@ import com.nexus.app.ui.screens.TaskEditorSheet
 import com.nexus.app.ui.screens.TasksAndProjectsScreen
 import com.nexus.app.ui.screens.TransactionEditorSheet
 import com.nexus.app.ui.screens.WidgetsHubScreen
+import com.nexus.app.ui.screens.editors.ProjectEditorSheet
+import com.nexus.app.ui.screens.editors.QuickAddChooserSheet
+import com.nexus.app.ui.screens.planning.PersonalGoalEditorSheet
+import com.nexus.app.ui.screens.planning.PlanningGoalsScreen
 import com.nexus.app.ui.theme.LocalNexusPalette
 import com.nexus.app.ui.theme.NexusTheme
 import com.nexus.app.ui.theme.NexusVisualPreferencesStore
@@ -239,6 +240,7 @@ sealed interface ActiveEditor {
     data object DeclaredBalance : ActiveEditor
     data object BudgetEditor : ActiveEditor
     data class FinancialGoalEditor(val goal: FinancialGoalEntity?) : ActiveEditor
+    data class PersonalGoalEditor(val goalId: String?) : ActiveEditor
 }
 
 class MainActivity : ComponentActivity() {
@@ -1367,8 +1369,7 @@ private fun NexusAppRoot(
                     activeEditor = ActiveEditor.TransactionEditor(null, initialType = TransactionType.EXPENSE)
                 },
                 onSelectNewGoal = {
-                    activeEditor = ActiveEditor.None
-                    navigateToSubRoute(SubRoute.Planning(null))
+                    activeEditor = ActiveEditor.PersonalGoalEditor(null)
                 }
             )
             is ActiveEditor.TaskEditor -> {
@@ -1829,6 +1830,31 @@ private fun NexusAppRoot(
                             currentAmountCents = current,
                             deadlineAt = deadlineAt,
                             categoryId = editor.goal?.categoryId,
+                            notes = notes,
+                            onSaved = { activeEditor = ActiveEditor.None }
+                        )
+                    },
+                    onDirtyStateChange = { activeEditorDirty = it }
+                )
+            }
+            is ActiveEditor.PersonalGoalEditor -> {
+                val existingGoal = editor.goalId?.let { id ->
+                    allPersonalGoals.firstOrNull { it.goal.id == id }?.goal
+                }
+                PersonalGoalEditorSheet(
+                    existing = existingGoal,
+                    categories = categories,
+                    onDismiss = { activeEditor = ActiveEditor.None },
+                    onSave = { id, title, desc, catId, targetAt, status, mode, manualPct, notes ->
+                        viewModel.savePersonalGoal(
+                            id = id,
+                            title = title,
+                            description = desc,
+                            categoryId = catId,
+                            targetDateAt = targetAt,
+                            status = status,
+                            progressMode = mode,
+                            manualProgressPercent = manualPct,
                             notes = notes,
                             onSaved = { activeEditor = ActiveEditor.None }
                         )
