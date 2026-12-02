@@ -111,7 +111,6 @@ internal fun NexusEditorOverlayHost(
                     )
                 },
                 onToggleComplete = viewModel::toggleTaskCompletion,
-                onToggleSubtask = viewModel::toggleSubtask,
                 onOpenEvent = onOpenEventEditor,
                 onRegisterExpense = { id, title, desc, projId, catId, evId, goalId, prio, st, dueAt, hasTime, notes, subs, reminderMins, recDraft, editScope ->
                     viewModel.saveTask(

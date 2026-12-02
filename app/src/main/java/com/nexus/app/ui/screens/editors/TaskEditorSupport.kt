@@ -118,6 +118,23 @@ internal fun buildTaskEditorInitialState(
     )
 }
 
+internal fun hasTaskChecklistStructureChanged(
+    initialSubtasks: List<Triple<String?, String, Boolean>>,
+    draftSubtasks: List<Triple<String?, String, Boolean>>,
+    newSubtaskText: String
+): Boolean {
+    val initSignature = initialSubtasks.map { it.second.trim() }
+    val currentSignature = draftSubtasks.map { it.second.trim() } +
+        listOfNotNull(newSubtaskText.trim().takeIf { it.isNotEmpty() })
+    return currentSignature != initSignature
+}
+
+internal fun hasTaskChecklistDraftChanges(
+    initialSubtasks: List<Triple<String?, String, Boolean>>,
+    draftSubtasks: List<Triple<String?, String, Boolean>>,
+    newSubtaskText: String
+): Boolean = draftSubtasks != initialSubtasks || newSubtaskText.isNotBlank()
+
 @Composable
 internal fun TaskLinkedExpensesCard(
     linkedTransactions: List<TransactionEntity>,

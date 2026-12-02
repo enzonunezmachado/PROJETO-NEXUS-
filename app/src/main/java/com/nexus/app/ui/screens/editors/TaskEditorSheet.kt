@@ -24,7 +24,6 @@ import androidx.compose.ui.unit.dp
 import com.nexus.app.core.DateTimeUtils
 import com.nexus.app.data.db.entity.CategoryEntity
 import com.nexus.app.data.db.entity.ReminderEntity
-import com.nexus.app.data.db.entity.SubtaskEntity
 import com.nexus.app.domain.model.EventWithDetails
 import com.nexus.app.domain.model.PersonalGoalWithDetails
 import com.nexus.app.domain.model.ProjectWithProgress
@@ -78,7 +77,6 @@ fun TaskEditorSheet(
         recurringEditScope: RecurringEditScope
     ) -> Unit,
     onToggleComplete: (String) -> Unit,
-    @Suppress("UNUSED_PARAMETER") onToggleSubtask: (SubtaskEntity) -> Unit,
     onOpenEvent: (String) -> Unit,
     onRegisterExpense: (
         taskId: String?,
@@ -144,12 +142,34 @@ fun TaskEditorSheet(
     var hasDueTime by remember(taskKey) { mutableStateOf(init.hasDueTime) }
     var dueTime by remember(taskKey) { mutableStateOf(init.dueTime) }
 
+    var checklistInitialized by remember(taskKey) { mutableStateOf(false) }
+    var initialChecklistSnapshot by remember(taskKey) {
+        mutableStateOf(init.subtasks)
+    }
     val draftSubtasks = remember(taskKey) {
         mutableStateListOf<Triple<String?, String, Boolean>>().apply {
             addAll(init.subtasks)
         }
     }
-    var newSubtaskText by remember { mutableStateOf("") }
+    var newSubtaskText by remember(taskKey) { mutableStateOf("") }
+
+    LaunchedEffect(taskKey, existingTask?.subtasks) {
+        val mapped = existingTask?.subtasks
+            ?.sortedBy { it.sortOrder }
+            ?.map { Triple<String?, String, Boolean>(it.id, it.title, it.isCompleted) }
+            .orEmpty()
+        val userEditedChecklist = hasTaskChecklistDraftChanges(
+            initialSubtasks = initialChecklistSnapshot,
+            draftSubtasks = draftSubtasks.toList(),
+            newSubtaskText = newSubtaskText
+        )
+        if (!checklistInitialized || (!userEditedChecklist && mapped != initialChecklistSnapshot)) {
+            initialChecklistSnapshot = mapped
+            draftSubtasks.clear()
+            draftSubtasks.addAll(mapped)
+            checklistInitialized = true
+        }
+    }
 
     var recurrenceFrequency by remember(taskKey, activeRecurrenceId, activeRecurrenceUpdatedAt) {
         mutableStateOf(init.recFrequency)
@@ -213,10 +233,11 @@ fun TaskEditorSheet(
                 (recurrenceEndMode == "COUNT" && maxOccurrencesText.trim() != init.maxOccurrencesText)
             ))
 
-    val initChecklistSignature = init.subtasks.map { it.second.trim() }
-    val currentChecklistSignature = draftSubtasks.map { it.second.trim() } +
-        listOfNotNull(newSubtaskText.trim().takeIf { it.isNotEmpty() })
-    val checklistStructureChanged = currentChecklistSignature != initChecklistSignature
+    val checklistStructureChanged = hasTaskChecklistStructureChanged(
+        initialSubtasks = initialChecklistSnapshot,
+        draftSubtasks = draftSubtasks.toList(),
+        newSubtaskText = newSubtaskText
+    )
 
     val templateFieldsChanged = title != init.title ||
         description != init.description ||
@@ -234,8 +255,11 @@ fun TaskEditorSheet(
 
     val hasUnsavedChanges = templateFieldsChanged ||
         status != init.status ||
-        draftSubtasks.toList() != init.subtasks ||
-        newSubtaskText.isNotBlank() ||
+        hasTaskChecklistDraftChanges(
+            initialSubtasks = initialChecklistSnapshot,
+            draftSubtasks = draftSubtasks.toList(),
+            newSubtaskText = newSubtaskText
+        ) ||
         recurrenceRuleChanged
 
     fun buildRecurrenceDraft(): TaskRecurrenceDraft? = buildTaskRecurrenceDraft(
@@ -494,7 +518,7 @@ fun TaskEditorSheet(
                 onRegisterExpense(
                     task.id, title, description, projectId, categoryId, eventId, goalId,
                     priority, status, buildDueEpoch(), hasDueTime, notes,
-                    draftSubtasks.toList(), null, buildRecurrenceDraft(), RecurringEditScope.THIS_OCCURRENCE_ONLY
+                    buildFinalSubtasks(), null, buildRecurrenceDraft(), RecurringEditScope.THIS_OCCURRENCE_ONLY
                 )
             },
             onOpenTransaction = onOpenTransaction

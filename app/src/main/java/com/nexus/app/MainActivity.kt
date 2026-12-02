@@ -50,7 +50,6 @@ import com.nexus.app.ui.navigation.NexusMainTabHost
 import com.nexus.app.ui.navigation.NexusMainTopBar
 import com.nexus.app.ui.navigation.NexusSubRouteHost
 import com.nexus.app.ui.navigation.SubRoute
-import com.nexus.app.ui.navigation.buildVirtualRecurringEvents
 import com.nexus.app.ui.navigation.handleIncomingNexusIntent
 import com.nexus.app.ui.navigation.launchAppointmentEditor
 import com.nexus.app.ui.navigation.launchEventDetail
@@ -119,7 +118,7 @@ private fun NexusAppRoot(
     val allProjects by viewModel.allProjects.collectAsStateWithLifecycle()
     val allEvents by viewModel.allEvents.collectAsStateWithLifecycle()
     val taskRecurrences by viewModel.taskRecurrences.collectAsStateWithLifecycle()
-    val allAgendaItems by viewModel.allAgendaItems.collectAsStateWithLifecycle()
+    val virtualRecurringEvents by viewModel.virtualRecurringEvents.collectAsStateWithLifecycle()
     val agendaOccurrences by viewModel.agendaOccurrences.collectAsStateWithLifecycle()
     val allScheduleChecklists by viewModel.allScheduleChecklists.collectAsStateWithLifecycle()
     val agendaFilter by viewModel.agendaFilter.collectAsStateWithLifecycle()
@@ -180,10 +179,6 @@ private fun NexusAppRoot(
         var loadedEventRecurrence by remember { mutableStateOf<TaskRecurrenceEntity?>(null) }
         var activeEditorDirty by remember { mutableStateOf(false) }
         var showEditorDiscardDialog by remember { mutableStateOf(false) }
-
-        val virtualRecurringEvents = remember(allAgendaItems, cardsWithStatements) {
-            buildVirtualRecurringEvents(allAgendaItems, cardsWithStatements)
-        }
 
         val navigateToSubRoute: (SubRoute) -> Unit = { target ->
             if (target == SubRoute.None) {
