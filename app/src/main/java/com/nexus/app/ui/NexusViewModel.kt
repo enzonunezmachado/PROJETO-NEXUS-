@@ -137,6 +137,7 @@ data class TasksFilterState(
     val statusFilter: TaskStatus? = null,
     val priorityFilter: TaskPriority? = null,
     val projectFilterId: String? = null,
+    val kanbanIncludeHistory: Boolean = false,
     val searchQuery: String = ""
 )
 
@@ -386,7 +387,8 @@ class NexusViewModel(
                             dueDate.isAfter(today) &&
                             !dueDate.isAfter(upcomingHorizon)
                     TasksTabMode.OVERDUE -> NexusRepository.isTaskOverdue(t, now, today)
-                    TasksTabMode.ALL, TasksTabMode.KANBAN, TasksTabMode.PROJECTS -> true
+                    TasksTabMode.ALL, TasksTabMode.PROJECTS -> true
+                    TasksTabMode.KANBAN -> TaskRules.isIncludedInKanban(t, filter.kanbanIncludeHistory, now)
                     TasksTabMode.COMPLETED -> t.status == TaskStatus.COMPLETED
                 }
                 val matchesStatus = filter.statusFilter == null || t.status == filter.statusFilter
@@ -514,6 +516,10 @@ class NexusViewModel(
         _tasksFilter.value = _tasksFilter.value.copy(projectFilterId = projectId)
     }
 
+    fun setKanbanIncludeHistory(include: Boolean) {
+        _tasksFilter.value = _tasksFilter.value.copy(kanbanIncludeHistory = include)
+    }
+
     fun setTasksSearchQuery(query: String) {
         _tasksFilter.value = _tasksFilter.value.copy(searchQuery = query)
     }
@@ -523,6 +529,7 @@ class NexusViewModel(
             statusFilter = null,
             priorityFilter = null,
             projectFilterId = null,
+            kanbanIncludeHistory = false,
             searchQuery = ""
         )
     }

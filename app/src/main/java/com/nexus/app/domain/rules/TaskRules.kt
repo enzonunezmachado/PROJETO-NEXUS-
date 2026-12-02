@@ -2,6 +2,7 @@ package com.nexus.app.domain.rules
 
 import com.nexus.app.core.DateTimeUtils
 import com.nexus.app.data.db.entity.TaskEntity
+import com.nexus.app.domain.model.TaskStatus
 import com.nexus.app.domain.model.TaskWithDetails
 import java.time.LocalDate
 
@@ -26,6 +27,24 @@ data class TaskGroupSection(
 )
 
 object TaskRules {
+
+    private const val KANBAN_COMPLETED_WINDOW_MILLIS = 14L * 86_400_000L
+
+    fun isIncludedInKanban(
+        task: TaskEntity,
+        includeHistory: Boolean,
+        nowEpoch: Long = DateTimeUtils.nowEpochMillis()
+    ): Boolean {
+        if (includeHistory) return true
+        return when (task.status) {
+            TaskStatus.CANCELLED -> false
+            TaskStatus.COMPLETED -> {
+                val referenceEpoch = task.completedAt ?: task.updatedAt
+                referenceEpoch >= nowEpoch - KANBAN_COMPLETED_WINDOW_MILLIS
+            }
+            else -> true
+        }
+    }
 
     fun deadlineCondition(
         task: TaskEntity,

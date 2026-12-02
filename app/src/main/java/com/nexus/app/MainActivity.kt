@@ -1181,6 +1181,7 @@ private fun NexusAppRoot(
                                 onStatusFilterChange = viewModel::setTasksStatusFilter,
                                 onPriorityFilterChange = viewModel::setTasksPriorityFilter,
                                 onProjectFilterChange = viewModel::setTasksProjectFilter,
+                                onKanbanIncludeHistoryChange = viewModel::setKanbanIncludeHistory,
                                 onClearFilters = viewModel::clearTasksFilters,
                                 onOpenTask = openTaskDetail,
                                 onToggleTaskComplete = viewModel::toggleTaskCompletion,

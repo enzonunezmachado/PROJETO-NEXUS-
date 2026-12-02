@@ -63,8 +63,10 @@ import com.nexus.app.ui.components.NexusCard
 import com.nexus.app.ui.components.NexusEmptyState
 import com.nexus.app.ui.components.NexusFilterBottomSheet
 import com.nexus.app.ui.components.NexusGlassPill
+import com.nexus.app.ui.components.NexusGlassSegmentedControl
 import com.nexus.app.ui.components.NexusGlassSurface
 import com.nexus.app.ui.components.NexusPageHeader
+import com.nexus.app.ui.components.NexusSelectionDialog
 import com.nexus.app.ui.components.SectionHeader
 import com.nexus.app.ui.components.TaskRowCard
 import com.nexus.app.ui.components.formatContextualDueDate
@@ -80,6 +82,7 @@ fun TasksAndProjectsScreen(
     onStatusFilterChange: (TaskStatus?) -> Unit,
     onPriorityFilterChange: (TaskPriority?) -> Unit,
     onProjectFilterChange: (String?) -> Unit,
+    onKanbanIncludeHistoryChange: (Boolean) -> Unit = {},
     onClearFilters: () -> Unit,
     onOpenTask: (String) -> Unit,
     onToggleTaskComplete: (String) -> Unit,
@@ -184,47 +187,72 @@ fun TasksAndProjectsScreen(
             }
         }
 
-        LazyRow(
+        val isProjectsSection = filter.tabMode == TasksTabMode.PROJECTS
+        var lastTasksSubMode by remember { mutableStateOf(TasksTabMode.TODAY) }
+        if (!isProjectsSection) {
+            lastTasksSubMode = filter.tabMode
+        }
+
+        NexusGlassSegmentedControl(
+            options = listOf("Tarefas", "Projetos"),
+            selected = if (isProjectsSection) "Projetos" else "Tarefas",
+            labelOf = { it },
+            onSelect = { section ->
+                if (section == "Projetos") {
+                    onTabChange(TasksTabMode.PROJECTS)
+                } else {
+                    onTabChange(lastTasksSubMode)
+                }
+            },
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 6.dp),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            items(TasksTabMode.entries, key = { it.name }) { tab ->
-                val isSelected = filter.tabMode == tab
-                val isOverdueBadge = tab == TasksTabMode.OVERDUE && overdueCount > 0
-                val tabLabel = if (isOverdueBadge) {
-                    "${tab.label} ($overdueCount)"
-                } else {
-                    tab.label
-                }
-                NexusGlassPill(
-                    selected = isSelected,
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                    onClick = { onTabChange(tab) }
-                ) {
-                    if (isOverdueBadge && !isSelected) {
-                        Box(
-                            modifier = Modifier
-                                .size(6.dp)
-                                .clip(CircleShape)
-                                .background(palette.danger)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
+                .padding(horizontal = 16.dp, vertical = 4.dp)
+        )
+
+        if (!isProjectsSection) {
+            val taskSubTabs = TasksTabMode.entries.filter { it != TasksTabMode.PROJECTS }
+            LazyRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 6.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(taskSubTabs, key = { it.name }) { tab ->
+                    val isSelected = filter.tabMode == tab
+                    val isOverdueBadge = tab == TasksTabMode.OVERDUE && overdueCount > 0
+                    val tabLabel = if (isOverdueBadge) {
+                        "${tab.label} ($overdueCount)"
+                    } else {
+                        tab.label
                     }
-                    Text(
-                        text = tabLabel,
-                        maxLines = 1,
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
-                        ),
-                        color = when {
-                            isSelected -> palette.background
-                            isOverdueBadge -> palette.danger
-                            else -> palette.textPrimary
+                    NexusGlassPill(
+                        selected = isSelected,
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                        onClick = { onTabChange(tab) }
+                    ) {
+                        if (isOverdueBadge && !isSelected) {
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(palette.danger)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
                         }
-                    )
+                        Text(
+                            text = tabLabel,
+                            maxLines = 1,
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
+                            ),
+                            color = when {
+                                isSelected -> palette.background
+                                isOverdueBadge -> palette.danger
+                                else -> palette.textPrimary
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -238,6 +266,11 @@ fun TasksAndProjectsScreen(
         } else if (filter.tabMode == TasksTabMode.KANBAN) {
             KanbanBoardContent(
                 tasks = tasks,
+                projects = projects,
+                selectedProjectId = filter.projectFilterId,
+                includeHistory = filter.kanbanIncludeHistory,
+                onSelectProject = onProjectFilterChange,
+                onToggleIncludeHistory = { onKanbanIncludeHistoryChange(!filter.kanbanIncludeHistory) },
                 onOpenTask = onOpenTask,
                 onUpdateTaskStatus = onUpdateTaskStatus
             )
@@ -429,6 +462,7 @@ private fun TasksFilterBottomSheet(
     onStatusFilterChange: (TaskStatus?) -> Unit,
     onPriorityFilterChange: (TaskPriority?) -> Unit,
     onProjectFilterChange: (String?) -> Unit,
+    onKanbanIncludeHistoryChange: (Boolean) -> Unit = {},
     onClearFilters: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -567,16 +601,84 @@ private fun TasksFilterBottomSheet(
 @Composable
 private fun KanbanBoardContent(
     tasks: List<TaskWithDetails>,
+    projects: List<ProjectWithProgress>,
+    selectedProjectId: String?,
+    includeHistory: Boolean,
+    onSelectProject: (String?) -> Unit,
+    onToggleIncludeHistory: () -> Unit,
     onOpenTask: (String) -> Unit,
     onUpdateTaskStatus: (String, TaskStatus) -> Unit
 ) {
     val palette = LocalNexusPalette.current
-    LazyRow(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        items(TaskStatus.entries, key = { it.name }) { status ->
+    val visibleColumns = remember(includeHistory) {
+        if (includeHistory) {
+            TaskStatus.entries
+        } else {
+            TaskStatus.entries.filter { it != TaskStatus.CANCELLED }
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        LazyRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 4.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            item(key = "kanban_history_toggle") {
+                NexusGlassPill(
+                    selected = includeHistory,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    onClick = onToggleIncludeHistory
+                ) {
+                    Text(
+                        text = if (includeHistory) "Histórico: ativo" else "Incluir histórico",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = if (includeHistory) FontWeight.SemiBold else FontWeight.Medium
+                        ),
+                        color = if (includeHistory) palette.background else palette.textPrimary
+                    )
+                }
+            }
+            if (projects.isNotEmpty()) {
+                item(key = "kanban_proj_all") {
+                    val allProj = selectedProjectId == null
+                    NexusGlassPill(
+                        selected = allProj,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        onClick = { onSelectProject(null) }
+                    ) {
+                        Text(
+                            text = "Todos projetos",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (allProj) palette.background else palette.textPrimary
+                        )
+                    }
+                }
+                items(projects, key = { "kanban_proj_${it.project.id}" }) { pw ->
+                    val isSel = selectedProjectId == pw.project.id
+                    NexusGlassPill(
+                        selected = isSel,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        onClick = { onSelectProject(if (isSel) null else pw.project.id) }
+                    ) {
+                        Text(
+                            text = pw.project.name,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (isSel) palette.background else palette.textPrimary
+                        )
+                    }
+                }
+            }
+        }
+
+        LazyRow(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 116.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            items(visibleColumns, key = { it.name }) { status ->
             val columnTasks = tasks.filter { it.task.status == status }
             NexusCard(
                 modifier = Modifier
@@ -679,30 +781,25 @@ private fun KanbanTaskCard(
             )
         }
         Spacer(modifier = Modifier.height(8.dp))
-        Box {
-            OutlinedButton(
-                onClick = { showMoveMenu = true },
-                shape = RoundedCornerShape(8.dp),
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-            ) {
-                Text("Mover status", style = MaterialTheme.typography.labelMedium, color = palette.textPrimary)
-            }
-            DropdownMenu(
-                expanded = showMoveMenu,
-                onDismissRequest = { showMoveMenu = false }
-            ) {
-                TaskStatus.entries.forEach { target ->
-                    if (target != item.task.status) {
-                        DropdownMenuItem(
-                            text = { Text(target.label) },
-                            onClick = {
-                                showMoveMenu = false
-                                onMoveStatus(target)
-                            }
-                        )
-                    }
-                }
-            }
+        NexusGlassPill(
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
+            onClick = { showMoveMenu = true }
+        ) {
+            Text(
+                text = "Mover status",
+                style = MaterialTheme.typography.labelMedium,
+                color = palette.textPrimary
+            )
+        }
+        if (showMoveMenu) {
+            NexusSelectionDialog(
+                title = "Mover tarefa para",
+                options = TaskStatus.entries.filter { it != item.task.status },
+                selected = item.task.status,
+                labelOf = { it.label },
+                onSelect = onMoveStatus,
+                onDismiss = { showMoveMenu = false }
+            )
         }
     }
 }
@@ -718,7 +815,7 @@ private fun ProjectsListContent(
         val isWide = maxWidth >= 720.dp
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 116.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             if (projects.isEmpty()) {

@@ -305,12 +305,12 @@ fun TaskFullDetailScreen(
                         val thirdLabel = when {
                             item.subtasks.isNotEmpty() -> "CHECKLIST"
                             item.totalExpenseCents > 0L -> "CUSTO"
-                            else -> "STATUS"
+                            else -> "PROJETO"
                         }
                         val thirdValue = when {
                             item.subtasks.isNotEmpty() -> "${item.completedSubtasksCount}/${item.subtasks.size}"
                             item.totalExpenseCents > 0L -> DateTimeUtils.formatBrl(item.totalExpenseCents)
-                            else -> task.status.label
+                            else -> item.project?.name ?: "Sem projeto"
                         }
                         TaskGlassMetricTile(
                             label = thirdLabel,
@@ -512,11 +512,13 @@ fun TaskFullDetailScreen(
                         )
                     )
                     .navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                contentAlignment = Alignment.Center
             ) {
                 Button(
                     onClick = { onToggleComplete(task.id) },
                     modifier = Modifier
+                        .widthIn(max = 520.dp)
                         .fillMaxWidth()
                         .height(52.dp),
                     shape = RoundedCornerShape(18.dp),
