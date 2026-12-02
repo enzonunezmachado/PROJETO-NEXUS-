@@ -29,6 +29,7 @@ import androidx.compose.material.icons.outlined.FormatQuote
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.RestartAlt
+import androidx.compose.material.icons.outlined.ShowChart
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -85,6 +86,7 @@ fun DashboardCustomizationScreen(
     onToggleCompactMode: (Boolean) -> Unit,
     onToggleMetricSummary: (Boolean) -> Unit,
     onOpenQuoteLibrary: () -> Unit,
+    onOpenMarketTickerConfig: () -> Unit = {},
     onResetToDefault: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -201,6 +203,25 @@ fun DashboardCustomizationScreen(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             "Gerenciar biblioteca de frases",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = palette.textPrimary
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    NexusGlassPill(
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                        onClick = onOpenMarketTickerConfig,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            Icons.Outlined.ShowChart,
+                            contentDescription = null,
+                            tint = palette.textPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            "Configurar barra de cotações",
                             style = MaterialTheme.typography.labelLarge,
                             color = palette.textPrimary
                         )

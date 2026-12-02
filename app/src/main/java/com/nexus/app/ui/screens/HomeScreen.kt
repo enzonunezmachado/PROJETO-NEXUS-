@@ -60,7 +60,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nexus.app.core.DateTimeUtils
 import com.nexus.app.domain.model.AgendaItem
-import com.nexus.app.domain.model.AssetCategory
 import com.nexus.app.domain.model.CategorySpendPoint
 import com.nexus.app.domain.model.DailyBriefingSnapshot
 import com.nexus.app.domain.model.DailyQuoteSelection
@@ -68,8 +67,6 @@ import com.nexus.app.domain.model.DashboardBlockConfig
 import com.nexus.app.domain.model.DashboardBlockType
 import com.nexus.app.domain.model.DashboardSnapshot
 import com.nexus.app.domain.model.FinancialStatus
-import com.nexus.app.domain.model.MarketAssetCatalog
-import com.nexus.app.domain.model.MarketQuoteCalculations
 import com.nexus.app.domain.model.MarketQuoteUiState
 import com.nexus.app.domain.model.MonthlyCashflowPoint
 import com.nexus.app.domain.model.NexusDateFormat
@@ -77,6 +74,7 @@ import com.nexus.app.domain.model.StatementStatus
 import com.nexus.app.domain.model.TransactionType
 import com.nexus.app.ui.components.AlertBannerCard
 import com.nexus.app.ui.components.AlertSeverity
+import com.nexus.app.ui.components.MarketPulseStrip
 import com.nexus.app.ui.components.NexusCard
 import com.nexus.app.ui.components.NexusEmptyState
 import com.nexus.app.ui.components.NexusGlassPill
@@ -84,6 +82,7 @@ import com.nexus.app.ui.components.NexusHalftoneSphere
 import com.nexus.app.ui.components.SectionHeader
 import com.nexus.app.ui.components.TaskRowCard
 import com.nexus.app.ui.components.nexusTactileClickable
+import com.nexus.app.ui.components.resolveMarketPulseItems
 import com.nexus.app.ui.screens.planning.PersonalGoalCard
 import com.nexus.app.ui.components.charts.BarGroupChart
 import com.nexus.app.ui.components.charts.BarGroupEntry
@@ -123,7 +122,9 @@ fun HomeScreen(
     onQuickAdd: () -> Unit,
     usdBrlQuoteState: MarketQuoteUiState = MarketQuoteUiState(),
     marketQuoteStates: Map<String, MarketQuoteUiState> = emptyMap(),
+    marketFavoriteCodes: List<String> = emptyList(),
     onOpenMarket: () -> Unit = onOpenFinance,
+    onOpenMarketTickerConfig: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val palette = LocalNexusPalette.current
@@ -194,13 +195,29 @@ fun HomeScreen(
                                     onCustomize = onOpenCustomizeDashboard
                                 )
                             }
-                            item(key = "blk_market_pulse_strip") {
-                                HomeMarketPulseStrip(
-                                    usdBrlQuoteState = usdBrlQuoteState,
-                                    ibovQuoteState = marketQuoteStates[MarketAssetCatalog.IBOV_CODE],
-                                    btcQuoteState = marketQuoteStates[MarketAssetCatalog.BTC_BRL_CODE],
-                                    onClick = onOpenMarket
-                                )
+                            if (visualPrefs.marketTickerEnabled) {
+                                item(key = "blk_market_pulse_strip") {
+                                    val pulseItems = remember(
+                                        usdBrlQuoteState,
+                                        marketQuoteStates,
+                                        marketFavoriteCodes,
+                                        visualPrefs.marketTickerUseFavorites
+                                    ) {
+                                        resolveMarketPulseItems(
+                                            usdBrlQuoteState = usdBrlQuoteState,
+                                            marketQuoteStates = marketQuoteStates,
+                                            favoriteCodes = marketFavoriteCodes,
+                                            useFavorites = visualPrefs.marketTickerUseFavorites
+                                        )
+                                    }
+                                    MarketPulseStrip(
+                                        items = pulseItems,
+                                        onClick = onOpenMarket,
+                                        onLongClick = onOpenMarketTickerConfig,
+                                        marqueeEnabled = visualPrefs.marketTickerMarqueeEnabled,
+                                        velocityDpPerSec = visualPrefs.marketTickerSpeed.velocityDpPerSec
+                                    )
+                                }
                             }
                         }
                     }
@@ -803,103 +820,6 @@ private fun InlineHeaderQuoteText(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
-    }
-}
-
-@Composable
-private fun HomeMarketPulseStrip(
-    usdBrlQuoteState: MarketQuoteUiState,
-    ibovQuoteState: MarketQuoteUiState?,
-    btcQuoteState: MarketQuoteUiState?,
-    onClick: () -> Unit
-) {
-    val palette = LocalNexusPalette.current
-    val shape = RoundedCornerShape(16.dp)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .nexusTactileClickable(onClick = onClick)
-            .background(
-                Brush.horizontalGradient(
-                    listOf(
-                        if (palette.isDark) Color.White.copy(alpha = 0.085f) else palette.surface,
-                        if (palette.isDark) Color(0xFF121215).copy(alpha = 0.72f) else palette.surfaceElevated
-                    )
-                ),
-                shape
-            )
-            .border(
-                BorderStroke(
-                    1.dp,
-                    if (palette.isDark) Color.White.copy(alpha = 0.16f) else palette.border
-                ),
-                shape
-            )
-            .padding(horizontal = 12.dp, vertical = 9.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        MarketPulseCell(
-            label = "USD",
-            value = usdBrlQuoteState.quote?.let { MarketQuoteCalculations.formatBrlRate(it.price) } ?: "R$ --",
-            delta = usdBrlQuoteState.quote?.changePercent
-        )
-        Text("·", color = palette.textSecondary.copy(alpha = 0.45f), style = MaterialTheme.typography.labelSmall)
-        MarketPulseCell(
-            label = "IBOV",
-            value = ibovQuoteState?.quote?.let {
-                MarketQuoteCalculations.formatPrice(it.price, AssetCategory.INDEX)
-            } ?: "-- pts",
-            delta = ibovQuoteState?.quote?.changePercent
-        )
-        Text("·", color = palette.textSecondary.copy(alpha = 0.45f), style = MaterialTheme.typography.labelSmall)
-        MarketPulseCell(
-            label = "BTC",
-            value = btcQuoteState?.quote?.let {
-                MarketQuoteCalculations.formatPrice(it.price, AssetCategory.CRYPTO, "BRL")
-            } ?: "R$ --",
-            delta = btcQuoteState?.quote?.changePercent
-        )
-    }
-}
-
-@Composable
-private fun MarketPulseCell(
-    label: String,
-    value: String,
-    delta: Double?
-) {
-    val palette = LocalNexusPalette.current
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = palette.textSecondary
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.labelMedium.copy(
-                fontWeight = FontWeight.SemiBold,
-                fontFeatureSettings = "tnum"
-            ),
-            color = palette.textPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        if (delta != null && delta.isFinite()) {
-            Text(
-                text = MarketQuoteCalculations.formatSignedPercent(delta),
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    fontFeatureSettings = "tnum"
-                ),
-                color = if (delta >= 0.0) palette.positive else palette.danger
-            )
-        }
     }
 }
 

@@ -21,38 +21,34 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.TrendingUp
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nexus.app.data.db.entity.AuditHistoryEntity
 import com.nexus.app.data.db.entity.CategoryEntity
 import com.nexus.app.data.db.entity.CreditCardEntity
 import com.nexus.app.data.db.entity.FinancialGoalEntity
 import com.nexus.app.data.db.entity.LoanEntity
 import com.nexus.app.data.db.entity.RecurringRuleEntity
-import com.nexus.app.domain.model.AssetCategory
 import com.nexus.app.domain.model.CardWithStatements
 import com.nexus.app.domain.model.FinancialStatus
 import com.nexus.app.domain.model.InstallmentPurchaseWithItems
 import com.nexus.app.domain.model.MarketAlertCondition
-import com.nexus.app.domain.model.MarketAssetCatalog
 import com.nexus.app.domain.model.MarketPriceAlert
-import com.nexus.app.domain.model.MarketQuoteCalculations
 import com.nexus.app.domain.model.MarketQuoteUiState
 import com.nexus.app.domain.model.PaymentMethod
 import com.nexus.app.domain.model.TransactionType
@@ -60,12 +56,15 @@ import com.nexus.app.domain.model.TransactionWithDetails
 import com.nexus.app.domain.rules.MonthlyFinanceDashboardData
 import com.nexus.app.ui.FinanceFilterState
 import com.nexus.app.ui.FinanceTabMode
+import com.nexus.app.ui.components.MarketPulseStrip
 import com.nexus.app.ui.components.NexusGlassPill
 import com.nexus.app.ui.components.NexusPageHeader
 import com.nexus.app.ui.components.nexusTactileClickable
+import com.nexus.app.ui.components.resolveMarketPulseItems
 import com.nexus.app.ui.screens.FinanceScreen
 import com.nexus.app.ui.screens.MarketScreen
 import com.nexus.app.ui.theme.LocalNexusPalette
+import com.nexus.app.ui.theme.NexusVisualPreferencesStore
 import java.time.YearMonth
 
 enum class FinanceHubSegment(val label: String) {
@@ -136,9 +135,11 @@ fun FinanceHubScreen(
     onGenerateCsv: suspend () -> Result<String>,
     onCsvExported: () -> Unit,
     onLogError: (String, Throwable) -> Unit,
+    onOpenMarketTickerConfig: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val palette = LocalNexusPalette.current
+    val visualPrefs by NexusVisualPreferencesStore.state.collectAsStateWithLifecycle()
 
     Column(modifier = modifier.fillMaxSize()) {
         NexusPageHeader(
@@ -251,12 +252,27 @@ fun FinanceHubScreen(
             }
         }
 
-        if (selectedSegment == FinanceHubSegment.PERSONAL) {
+        if (selectedSegment == FinanceHubSegment.PERSONAL && visualPrefs.marketTickerEnabled) {
             Spacer(modifier = Modifier.height(8.dp))
-            PersonalMarketContextStrip(
-                usdBrlQuoteState = usdBrlQuoteState,
-                ibovQuoteState = marketQuoteStates[MarketAssetCatalog.IBOV_CODE],
+            val pulseItems = remember(
+                usdBrlQuoteState,
+                marketQuoteStates,
+                marketFavoriteCodes,
+                visualPrefs.marketTickerUseFavorites
+            ) {
+                resolveMarketPulseItems(
+                    usdBrlQuoteState = usdBrlQuoteState,
+                    marketQuoteStates = marketQuoteStates,
+                    favoriteCodes = marketFavoriteCodes,
+                    useFavorites = visualPrefs.marketTickerUseFavorites
+                )
+            }
+            MarketPulseStrip(
+                items = pulseItems,
                 onClick = { onSegmentChange(FinanceHubSegment.MARKET) },
+                onLongClick = onOpenMarketTickerConfig,
+                marqueeEnabled = visualPrefs.marketTickerMarqueeEnabled,
+                velocityDpPerSec = visualPrefs.marketTickerSpeed.velocityDpPerSec,
                 modifier = Modifier.padding(horizontal = 16.dp)
             )
         }
@@ -348,92 +364,6 @@ fun FinanceHubScreen(
                     modifier = Modifier.fillMaxSize()
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun PersonalMarketContextStrip(
-    usdBrlQuoteState: MarketQuoteUiState,
-    ibovQuoteState: MarketQuoteUiState?,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val palette = LocalNexusPalette.current
-    val usdSnapshot = usdBrlQuoteState.quote
-    val usdText = usdSnapshot?.let { MarketQuoteCalculations.formatBrlRate(it.price) } ?: "R$ --"
-    val usdDelta = usdSnapshot?.changePercent
-    val ibovPrice = ibovQuoteState?.quote?.let {
-        MarketQuoteCalculations.formatPrice(it.price, AssetCategory.INDEX)
-    }
-
-    val shape = RoundedCornerShape(16.dp)
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .nexusTactileClickable(onClick = onClick)
-            .background(
-                Brush.horizontalGradient(
-                    listOf(
-                        if (palette.isDark) Color.White.copy(alpha = 0.06f) else palette.surface,
-                        if (palette.isDark) Color.White.copy(alpha = 0.025f) else palette.surfaceElevated
-                    )
-                ),
-                shape
-            )
-            .border(
-                BorderStroke(
-                    1.dp,
-                    if (palette.isDark) Color.White.copy(alpha = 0.10f) else palette.border
-                ),
-                shape
-            )
-            .padding(horizontal = 14.dp, vertical = 9.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = "Pulso de Mercado",
-            style = MaterialTheme.typography.labelMedium,
-            color = palette.textSecondary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(
-                text = "USD $usdText",
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    fontFeatureSettings = "tnum"
-                ),
-                color = palette.textPrimary
-            )
-            if (usdDelta != null && usdDelta.isFinite()) {
-                Text(
-                    text = MarketQuoteCalculations.formatSignedPercent(usdDelta),
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        fontFeatureSettings = "tnum"
-                    ),
-                    color = if (usdDelta >= 0.0) palette.positive else palette.danger
-                )
-            }
-            if (!ibovPrice.isNullOrBlank()) {
-                Text(
-                    text = "· IBOV $ibovPrice",
-                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                    color = palette.textSecondary
-                )
-            }
-            Text(
-                text = "→",
-                style = MaterialTheme.typography.labelMedium,
-                color = palette.textSecondary
-            )
         }
     }
 }

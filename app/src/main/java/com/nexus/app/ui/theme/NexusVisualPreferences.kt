@@ -28,6 +28,12 @@ enum class DashboardToneMode(val label: String) {
     SUBTLE_ACCENTS("Toques sutis")
 }
 
+enum class MarketTickerSpeed(val label: String, val velocityDpPerSec: Float) {
+    SLOW("Lenta", 24f),
+    NORMAL("Normal", 36f),
+    FAST("Rápida", 52f)
+}
+
 data class CoverFraming(
     val focusY: Float = 0f,
     val scale: Float = 1f,
@@ -40,7 +46,11 @@ data class NexusVisualPrefsState(
     val ambientGlowScale: Float = AmbientGlowIntensity.BALANCED.alphaMultiplier,
     val ambientGlowMonochromeForMonoCovers: Boolean = false,
     val dashboardToneMode: DashboardToneMode = DashboardToneMode.MONOCHROME,
-    val coverFramings: Map<String, CoverFraming> = emptyMap()
+    val coverFramings: Map<String, CoverFraming> = emptyMap(),
+    val marketTickerEnabled: Boolean = true,
+    val marketTickerMarqueeEnabled: Boolean = true,
+    val marketTickerSpeed: MarketTickerSpeed = MarketTickerSpeed.NORMAL,
+    val marketTickerUseFavorites: Boolean = true
 )
 
 object NexusVisualPreferencesStore {
@@ -51,6 +61,10 @@ object NexusVisualPreferencesStore {
     private const val KEY_GLOW_MONO_COVERS = "ambient_glow_mono_for_mono_covers"
     private const val KEY_DASHBOARD_TONE = "dashboard_tone_mode"
     private const val KEY_COVER_FRAMINGS = "cover_framings_json"
+    private const val KEY_MARKET_TICKER_ENABLED = "market_ticker_enabled"
+    private const val KEY_MARKET_TICKER_MARQUEE = "market_ticker_marquee_enabled"
+    private const val KEY_MARKET_TICKER_SPEED = "market_ticker_speed"
+    private const val KEY_MARKET_TICKER_USE_FAVORITES = "market_ticker_use_favorites"
 
     private var prefs: SharedPreferences? = null
 
@@ -82,6 +96,15 @@ object NexusVisualPreferencesStore {
             )
         }.getOrDefault(DashboardToneMode.MONOCHROME)
         val framings = decodeFramings(sp.getString(KEY_COVER_FRAMINGS, null))
+        val tickerEnabled = sp.getBoolean(KEY_MARKET_TICKER_ENABLED, true)
+        val tickerMarquee = sp.getBoolean(KEY_MARKET_TICKER_MARQUEE, true)
+        val tickerSpeed = runCatching {
+            MarketTickerSpeed.valueOf(
+                sp.getString(KEY_MARKET_TICKER_SPEED, MarketTickerSpeed.NORMAL.name)
+                    ?: MarketTickerSpeed.NORMAL.name
+            )
+        }.getOrDefault(MarketTickerSpeed.NORMAL)
+        val tickerUseFavorites = sp.getBoolean(KEY_MARKET_TICKER_USE_FAVORITES, true)
 
         _state.value = NexusVisualPrefsState(
             ambientGlowEnabled = glowEnabled,
@@ -89,7 +112,11 @@ object NexusVisualPreferencesStore {
             ambientGlowScale = glowScale,
             ambientGlowMonochromeForMonoCovers = monoCovers,
             dashboardToneMode = toneMode,
-            coverFramings = framings
+            coverFramings = framings,
+            marketTickerEnabled = tickerEnabled,
+            marketTickerMarqueeEnabled = tickerMarquee,
+            marketTickerSpeed = tickerSpeed,
+            marketTickerUseFavorites = tickerUseFavorites
         )
     }
 
@@ -134,6 +161,26 @@ object NexusVisualPreferencesStore {
     fun setDashboardToneMode(mode: DashboardToneMode) {
         _state.update { it.copy(dashboardToneMode = mode) }
         prefs?.edit()?.putString(KEY_DASHBOARD_TONE, mode.name)?.apply()
+    }
+
+    fun setMarketTickerEnabled(enabled: Boolean) {
+        _state.update { it.copy(marketTickerEnabled = enabled) }
+        prefs?.edit()?.putBoolean(KEY_MARKET_TICKER_ENABLED, enabled)?.apply()
+    }
+
+    fun setMarketTickerMarqueeEnabled(enabled: Boolean) {
+        _state.update { it.copy(marketTickerMarqueeEnabled = enabled) }
+        prefs?.edit()?.putBoolean(KEY_MARKET_TICKER_MARQUEE, enabled)?.apply()
+    }
+
+    fun setMarketTickerSpeed(speed: MarketTickerSpeed) {
+        _state.update { it.copy(marketTickerSpeed = speed) }
+        prefs?.edit()?.putString(KEY_MARKET_TICKER_SPEED, speed.name)?.apply()
+    }
+
+    fun setMarketTickerUseFavorites(useFavorites: Boolean) {
+        _state.update { it.copy(marketTickerUseFavorites = useFavorites) }
+        prefs?.edit()?.putBoolean(KEY_MARKET_TICKER_USE_FAVORITES, useFavorites)?.apply()
     }
 
     fun setCoverFraming(

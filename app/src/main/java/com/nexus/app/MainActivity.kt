@@ -137,6 +137,7 @@ import com.nexus.app.ui.screens.LoanEditorSheet
 import com.nexus.app.ui.screens.LoanPaymentDialog
 import com.nexus.app.ui.screens.MarketAssetDetailScreen
 import com.nexus.app.ui.screens.MarketScreen
+import com.nexus.app.ui.screens.MarketTickerConfigScreen
 import com.nexus.app.ui.screens.MoreScreen
 import com.nexus.app.ui.screens.NexusInboxScreen
 import com.nexus.app.ui.screens.QuoteLibraryScreen
@@ -189,6 +190,7 @@ sealed interface SubRoute {
     data class RoutineAssistant(val initialTabIndex: Int = 0) : SubRoute
     data class Planning(val initialGoalId: String? = null) : SubRoute
     data class MarketAssetDetail(val assetCode: String) : SubRoute
+    data object MarketTickerConfig : SubRoute
     data object DashboardCustomization : SubRoute
     data object QuoteLibrary : SubRoute
 }
@@ -198,6 +200,7 @@ private fun SubRoute.toBackSubRouteKind(): BackSubRouteKind = when (this) {
     SubRoute.MoreMenu,
     SubRoute.GlobalSearch,
     SubRoute.DashboardCustomization,
+    SubRoute.MarketTickerConfig,
     is SubRoute.MarketAssetDetail,
     is SubRoute.RoutineAssistant -> BackSubRouteKind.TOP_LEVEL_SUBROUTE
     is SubRoute.Planning,
@@ -915,7 +918,21 @@ private fun NexusAppRoot(
                         )
                     },
                     onOpenQuoteLibrary = { navigateToSubRoute(SubRoute.QuoteLibrary) },
+                    onOpenMarketTickerConfig = { navigateToSubRoute(SubRoute.MarketTickerConfig) },
                     onResetToDefault = viewModel::resetDashboardToDefault,
+                    modifier = contentModifier
+                )
+                SubRoute.MarketTickerConfig -> MarketTickerConfigScreen(
+                    usdBrlQuoteState = usdBrlQuoteState,
+                    marketQuoteStates = marketQuoteStates,
+                    favoriteCodes = marketFavoriteCodes,
+                    onToggleFavorite = viewModel::toggleMarketFavorite,
+                    onOpenMarket = {
+                        navigateToSubRoute(SubRoute.None)
+                        financeHubSegment = FinanceHubSegment.MARKET
+                        currentTab = MainTab.FINANCE
+                    },
+                    onBack = popSubRoute,
                     modifier = contentModifier
                 )
                 SubRoute.QuoteLibrary -> QuoteLibraryScreen(
@@ -1118,9 +1135,13 @@ private fun NexusAppRoot(
                                 onQuickAdd = { activeEditor = ActiveEditor.QuickAddChooser },
                                 usdBrlQuoteState = usdBrlQuoteState,
                                 marketQuoteStates = marketQuoteStates,
+                                marketFavoriteCodes = marketFavoriteCodes,
                                 onOpenMarket = {
                                     financeHubSegment = FinanceHubSegment.MARKET
                                     currentTab = MainTab.FINANCE
+                                },
+                                onOpenMarketTickerConfig = {
+                                    navigateToSubRoute(SubRoute.MarketTickerConfig)
                                 },
                                 modifier = contentModifier
                             )
@@ -1258,6 +1279,9 @@ private fun NexusAppRoot(
                                 onGenerateCsv = viewModel::generateFinancialCsv,
                                 onCsvExported = viewModel::notifyCsvExported,
                                 onLogError = viewModel::logUiError,
+                                onOpenMarketTickerConfig = {
+                                    navigateToSubRoute(SubRoute.MarketTickerConfig)
+                                },
                                 modifier = contentModifier
                             )
                             MainTab.EVENTS -> EventsScreen(

@@ -1,7 +1,7 @@
 # Passagem de Bastão — Projeto NEXUS (Ponto Único de Entrada)
 
-> **Data de Atualização:** `2026-12-01` · **Branch:** `main` · **Último Commit no `origin/main`:** `f8e4b8c` *(modificações locais de `E2` final + `E3` + atualização sobre versão anterior aguardando commit/CI/MEmu)*
-> **Progresso Acumulado:** **Etapas `E0`..`E3` + Suporte a Update In-Place (APK sobre APK)** · Próxima etapa na fila: **subir esta build base ao CI, instalar (1ª troca de chave), e validar update direto na etapa `E4` — Mercado**.
+> **Data de Atualização:** `2026-12-01` · **Branch:** `main` · **Último Commit no `origin/main`:** `f8e4b8c` *(modificações locais: `E2` final + `E3` + Update In-Place + Barra de Cotações unificada aguardando commit/CI/MEmu)*
+> **Progresso Acumulado:** **Etapas `E0`..`E3` + Update In-Place + `MarketPulseStrip` (letreiro + favoritos + config)** · Próxima etapa: **subir esta build base ao CI e seguir para `E4` — Mercado**.
 
 ---
 
@@ -26,15 +26,15 @@
 - **`E1` (`2d8bf43`):** Agenda fatiada em `ui/screens/agenda/` (`AgendaScreen`, `AgendaOccurrenceCards`, `AgendaWeekAndMonthViews`, `AgendaFilterSheet`); `AgendaKindBadge` unificado em `32dp` (`AUD-06`), estados vazios com `padding(bottom = 116.dp)` (`AUD-07`) e hitboxes `48dp` (`AUD-19`).
 - **`E2` core (`f8e4b8c`):** Separação de visões/filtros em `TasksAndProjectsScreen` (`AUD-09`), Kanban operacional com janela 14d em `Concluída` e `Cancelada` oculta por padrão (`AUD-08`), `NexusGlassPill` em `KanbanTaskCard` e limpeza de `TaskFullDetailScreen` (`AUD-11`).
 
-### 2.2 Alterações Locais Aplicadas Agora (`E2` final + `E3` + Update In-Place — Aguardando Commit/CI/MEmu)
-1. **Atualização In-Place Sem Desinstalar (`app/signing/nexus-shared-debug.keystore`, `app/build.gradle.kts`, `.github/workflows/android-build.yml`, `.gitignore`):**
-   - Criado keystore Debug fixo compartilhado (`app/signing/nexus-shared-debug.keystore`, SHA-256 `F2:F1:...3F`, validade 30 anos) liberado no `.gitignore` (`!app/signing/nexus-shared-debug.keystore`) como fallback determinístico quando `NEXUS_DEBUG_KEYSTORE_*` não está configurado (eliminando certificados efêmeros do runner; `release` segue restrito a Secrets).
-   - `resolveNexusVersionCode()` em `app/build.gradle.kts`: `versionCode` monotônico automático (`100 + GITHUB_RUN_NUMBER`, override via `NEXUS_VERSION_CODE`) superando `8` em toda build do CI; `android-build.yml` valida o fingerprint via `keytool` + `apksigner`. *Nota: a 1ª instalação desta build substitui a antiga de chave efêmera; a partir desta build base, atualizações seguintes instalam por cima preservando Room, `event_covers/` e `nexus_visual_prefs` (`MY_PACKAGE_REPLACED` já ativo no `NexusBootReceiver`).*
-2. **Conclusão da `E2` (`ProjectEditorSheet`):** extraído para `ui/screens/editors/ProjectEditorSheet.kt` (`380L`), migrado para `NexusFormSheet`, `NexusTextField`, `FlowRow` de `NexusGlassPill`, `NexusGlassSegmentedControl`, `NexusSelectField`, diálogos de confirmação e hitboxes `>= 48dp`.
-3. **`E3` — Objetivos, Cadastro Rápido Direto e `✦ IA` Limpa:**
-   - **`QuickAddChooserSheet.kt` (`ui/screens/editors/QuickAddChooserSheet.kt`, `259L`):** subtítulo `"O que você deseja criar agora?"`, grade 2 colunas (`maxWidth >= 600.dp`) e 6º card `"Novo objetivo"` abrindo `ActiveEditor.PersonalGoalEditor(null)` no `MainActivity.kt` (`AUD-12`).
-   - **Planejamento fatiado (`ui/screens/planning/`):** `PlanningGoalsScreen.kt` (`501L`), `GoalFullDetailScreen.kt` (`722L`) e `GoalAndMilestoneEditors.kt` (`745L`) substituem o legado de `1.582L`. Zero `AlertDialog` de formulário / `FilterChip` (`AUD-04`, `AUD-23`); `PersonalGoalCard` e projetos vinculados com célula-ícone `32dp` e barra `6.dp`; marcos com check circular `48dp`; `TaskRowCard` (`NexusComponents.kt`) com `trailingAction` para `LinkOff` interno. Imports atualizados em `HomeScreen.kt` e `MoreSettingsBackupDiagnosticsScreens.kt`.
-   - **`GeminiSmartInputSheet.kt` (`AUD-13`):** `promptText` inicia vazio (`""`), exemplo no `placeholder`, `widthIn(max = 640.dp)`, `imePadding()`, `navigationBarsPadding()` e hitboxes `48dp` no preview.
+### 2.2 Alterações Locais Aplicadas Agora (`E2` final + `E3` + Update In-Place + Barra de Cotações — Aguardando Commit/CI/MEmu)
+1. **Barra de Cotações Unificada com Letreiro, Favoritos e Config (`MarketPulseStrip.kt`, `MarketTickerConfigScreen.kt`, `NexusGlassDesignSystem.kt`, `NexusVisualPreferences.kt`, `HomeScreen.kt`, `FinanceHubScreen.kt`, `DashboardCustomizationAndQuotesScreens.kt`, `MainActivity.kt`):**
+   - Substituídas as barras divergentes de `HomeScreen` e `FinanceHubScreen` pelo componente único `MarketPulseStrip` (`softWrap = false`, `maxLines = 1`, altura fina constante sem quebra nem `...`, contraste reforçado sobre Halftone `AUD-17`).
+   - Quando os ativos cabem na largura da tela (tablet ou 1–2 favoritos), ficam centralizados e parados; quando ultrapassam (celular estreito ou muitos favoritos), deslizam em loop contínuo (`basicMarquee`, respeitando `isReducedMotionEnabled`).
+   - Integrado com `marketFavoriteCodes`: ativos marcados com estrela (★) no Mercado alimentam a barra automaticamente (fallback padrão `USD · IBOV · BTC` sem estrelas).
+   - **Toque rápido** abre a aba Mercado; **toque longo** (`nexusTactileCombinedClickable`) ou o atalho em `Personalizar Dashboard` abre `SubRoute.MarketTickerConfig` (`MarketTickerConfigScreen`: prévia ao vivo, ligar/desligar barra e letreiro, velocidade `Lenta/Normal/Rápida`, fonte `Favoritos/Padrão` e toggle direto das estrelas). Coberto por `MarketPulseStripUnitTests.kt`.
+2. **Atualização In-Place Sem Desinstalar (`app/signing/nexus-shared-debug.keystore`, `app/build.gradle.kts`, `.github/workflows/android-build.yml`, `.gitignore`):**
+   - Keystore Debug fixo compartilhado (`SHA-256 F2:F1:...3F`, liberado no `.gitignore`) + `resolveNexusVersionCode()` (`100 + GITHUB_RUN_NUMBER`). 1ª instalação substitui a antiga de chave efêmera; próximas atualizações instalam por cima preservando Room, `event_covers/` e `nexus_visual_prefs`.
+3. **Conclusão da `E2` + `E3`:** `ProjectEditorSheet` (`ui/screens/editors/`), `QuickAddChooserSheet` (2 colunas >= `600dp`, `"Novo objetivo"` direto `AUD-12`), `PlanningGoalsScreen` fatiado em `ui/screens/planning/` (`501L`/`722L`/`745L`, zero `AlertDialog`/`FilterChip`, marcos `48dp`, `TaskRowCard` com `trailingAction`) e `GeminiSmartInputSheet` limpa (`AUD-13`).
 
 ---
 
@@ -94,5 +94,5 @@ Antes de iniciar **`E4`** e **`E5`**, confirmar com o usuário estas propostas d
 
 - **Leitura mínima:** `PASSAGEM_DE_BASTAO_NEXUS.md` (este arquivo), `auditoria-ux/03_PLANO_UNICO_IMPLEMENTACAO.md` (`E4`..`E8`), `auditoria-ux/04_GOVERNANCA_DESIGN_SYSTEM_E_DOCS.md`, `auditoria-ux/02_DIAGNOSTICO_AUDITORIA_UX_PRODUTO.md`.
 - **Como continuar agora:**
-  1. Fazer staging seletivo (incluindo `app/signing/nexus-shared-debug.keystore`, `.gitignore`, `app/build.gradle.kts`, `.github/workflows/android-build.yml` + código de `E2`/`E3`) e push para gerar esta **build base** (`versionCode >= 100`).
-  2. Instalar esta build no aparelho/MEmu (substituindo a build antiga de certificado efêmero) e validar `E3` + capas/ajustes de brilho. Na etapa **`E4`** (após confirmar proposta #3 de Mercado), testar instalar o novo APK diretamente **por cima** desta build sem desinstalar.
+  1. Fazer staging seletivo de todas as alterações locais (`E2`/`E3` + Update In-Place + `MarketPulseStrip`/`MarketTickerConfigScreen`) e push para gerar a **build base** (`versionCode >= 100`).
+  2. Instalar esta build (substituindo a antiga de chave efêmera) e validar no celular/tablet: barra fina única na Home e Finanças, letreiro contínuo quando não couber, centralização estática com 1–2 favoritos e long-press abrindo `Barra de cotações`. Depois seguir para **`E4`** (Mercado) testando update direto por cima.
