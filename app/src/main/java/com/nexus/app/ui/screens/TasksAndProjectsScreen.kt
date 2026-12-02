@@ -726,6 +726,7 @@ private fun KanbanBoardContent(
             }
         }
     }
+    }
 }
 
 @Composable
