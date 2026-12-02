@@ -5,7 +5,7 @@ import com.nexus.app.data.db.entity.EventEntity
 import com.nexus.app.data.db.entity.TaskRecurrenceEntity
 import com.nexus.app.data.repository.NexusRepository
 import com.nexus.app.domain.model.AgendaItem
-import com.nexus.app.domain.model.CreditCardWithStatement
+import com.nexus.app.domain.model.CardWithStatements
 import com.nexus.app.domain.model.EventWithDetails
 import com.nexus.app.domain.rules.RecurrenceEngine
 import com.nexus.app.ui.NexusViewModel
@@ -14,7 +14,7 @@ import kotlinx.coroutines.launch
 
 internal fun buildVirtualRecurringEvents(
     allAgendaItems: List<AgendaItem>,
-    cardsWithStatements: List<CreditCardWithStatement>
+    cardsWithStatements: List<CardWithStatements>
 ): List<EventWithDetails> = allAgendaItems
     .filterIsInstance<AgendaItem.EventItem>()
     .filter { it.isVirtualRecurrence }

@@ -87,9 +87,6 @@ internal fun TaskClassificationFields(
         NexusSelectField(
             label = "Projeto",
             value = selectedProject?.name ?: "Sem projeto",
-            leadingDotColor = selectedProject?.colorHex?.let {
-                parseHexColorOrDefault(it, palette.highlight)
-            },
             onClick = onOpenProjectDialog,
             modifier = Modifier.weight(1f)
         )

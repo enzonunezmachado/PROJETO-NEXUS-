@@ -10,22 +10,22 @@ import androidx.compose.ui.Modifier
 import com.nexus.app.data.db.entity.CategoryEntity
 import com.nexus.app.data.db.entity.FinancialGoalEntity
 import com.nexus.app.data.db.entity.LoanEntity
+import com.nexus.app.data.db.entity.RecurringRuleEntity
 import com.nexus.app.data.db.entity.ScheduleChecklistItemEntity
-import com.nexus.app.domain.model.AgendaOccurrence
-import com.nexus.app.domain.model.CreditCardWithStatement
-import com.nexus.app.domain.model.DailyBriefingSummary
+import com.nexus.app.domain.model.CardWithStatements
+import com.nexus.app.domain.model.DailyBriefingSnapshot
 import com.nexus.app.domain.model.DashboardSnapshot
 import com.nexus.app.domain.model.EventWithDetails
-import com.nexus.app.domain.model.FinanceDashboardData
-import com.nexus.app.domain.model.InstallmentPurchaseWithTransactions
+import com.nexus.app.domain.model.InstallmentPurchaseWithItems
 import com.nexus.app.domain.model.MarketPriceAlert
 import com.nexus.app.domain.model.MarketQuoteUiState
 import com.nexus.app.domain.model.ProjectWithProgress
-import com.nexus.app.domain.model.RecurringRuleWithCategory
 import com.nexus.app.domain.model.TaskWithDetails
 import com.nexus.app.domain.model.TransactionType
 import com.nexus.app.domain.model.TransactionWithDetails
+import com.nexus.app.domain.rules.AgendaOccurrence
 import com.nexus.app.domain.rules.AgendaSourceType
+import com.nexus.app.domain.rules.MonthlyFinanceDashboardData
 import com.nexus.app.ui.AgendaFilterState
 import com.nexus.app.ui.FinanceFilterState
 import com.nexus.app.ui.NexusViewModel
@@ -44,7 +44,7 @@ internal fun NexusMainTabHost(
     financeHubSegment: FinanceHubSegment,
     viewModel: NexusViewModel,
     dashboard: DashboardSnapshot,
-    dailyBriefing: DailyBriefingSummary,
+    dailyBriefing: DailyBriefingSnapshot,
     allTasks: List<TaskWithDetails>,
     filteredTasks: List<TaskWithDetails>,
     tasksFilter: TasksFilterState,
@@ -54,8 +54,8 @@ internal fun NexusMainTabHost(
     categories: List<CategoryEntity>,
     agendaOccurrences: List<AgendaOccurrence>,
     agendaFilter: AgendaFilterState,
-    allScheduleChecklists: Map<String, List<ScheduleChecklistItemEntity>>,
-    financeDashboardData: FinanceDashboardData,
+    allScheduleChecklists: List<ScheduleChecklistItemEntity>,
+    financeDashboardData: MonthlyFinanceDashboardData,
     usdBrlQuoteState: MarketQuoteUiState,
     marketQuoteStates: Map<String, MarketQuoteUiState>,
     marketFavoriteCodes: List<String>,
@@ -63,9 +63,9 @@ internal fun NexusMainTabHost(
     allTransactions: List<TransactionWithDetails>,
     filteredTransactions: List<TransactionWithDetails>,
     financeFilter: FinanceFilterState,
-    cardsWithStatements: List<CreditCardWithStatement>,
-    installmentPurchases: List<InstallmentPurchaseWithTransactions>,
-    recurringRules: List<RecurringRuleWithCategory>,
+    cardsWithStatements: List<CardWithStatements>,
+    installmentPurchases: List<InstallmentPurchaseWithItems>,
+    recurringRules: List<RecurringRuleEntity>,
     financialGoals: List<FinancialGoalEntity>,
     loans: List<LoanEntity>,
     onSelectTab: (MainTab) -> Unit,

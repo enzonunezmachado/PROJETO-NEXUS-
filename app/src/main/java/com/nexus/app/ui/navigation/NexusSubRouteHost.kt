@@ -3,6 +3,7 @@ package com.nexus.app.ui.navigation
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.nexus.app.data.db.entity.AuditHistoryEntity
+import com.nexus.app.data.db.entity.BriefingHistoryEntity
 import com.nexus.app.data.db.entity.CategoryEntity
 import com.nexus.app.data.db.entity.ErrorLogEntity
 import com.nexus.app.data.db.entity.PersonalizationSettingsEntity
@@ -14,8 +15,7 @@ import com.nexus.app.data.inbox.InboxConfig
 import com.nexus.app.data.inbox.InboxConnectionTestResult
 import com.nexus.app.data.inbox.InboxPendingCheckResult
 import com.nexus.app.data.inbox.InboxUpdateLogEntry
-import com.nexus.app.domain.model.BriefingHistoryItem
-import com.nexus.app.domain.model.DailyBriefingSummary
+import com.nexus.app.domain.model.DailyBriefingSnapshot
 import com.nexus.app.domain.model.DashboardSnapshot
 import com.nexus.app.domain.model.DatabaseTableCounts
 import com.nexus.app.domain.model.GlobalSearchResults
@@ -23,7 +23,7 @@ import com.nexus.app.domain.model.MarketHistoryRange
 import com.nexus.app.domain.model.MarketHistoryUiState
 import com.nexus.app.domain.model.MarketPriceAlert
 import com.nexus.app.domain.model.MarketQuoteUiState
-import com.nexus.app.domain.model.NightReviewSummary
+import com.nexus.app.domain.model.NightReviewSnapshot
 import com.nexus.app.domain.model.PersonalGoalWithDetails
 import com.nexus.app.domain.model.ProjectWithProgress
 import com.nexus.app.domain.model.TaskWithDetails
@@ -62,9 +62,9 @@ internal fun NexusSubRouteHost(
     goalsFilter: GoalsFilterState,
     quotes: List<QuoteEntity>,
     reminders: List<ReminderEntity>,
-    briefingHistory: List<BriefingHistoryItem>,
-    dailyBriefing: DailyBriefingSummary,
-    nightReview: NightReviewSummary,
+    briefingHistory: List<BriefingHistoryEntity>,
+    dailyBriefing: DailyBriefingSnapshot,
+    nightReview: NightReviewSnapshot,
     globalSearchQuery: String,
     globalSearchResults: GlobalSearchResults,
     tableCounts: DatabaseTableCounts,

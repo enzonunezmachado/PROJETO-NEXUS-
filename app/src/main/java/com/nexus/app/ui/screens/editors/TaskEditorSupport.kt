@@ -331,11 +331,6 @@ internal fun TaskEditorDialogs(
             options = listOf<String?>(null) + projects.map { it.project.id },
             selected = selectedProjectId,
             labelOf = { id -> projects.firstOrNull { it.project.id == id }?.project?.name ?: "Sem projeto" },
-            dotColorOf = { id ->
-                projects.firstOrNull { it.project.id == id }?.project?.colorHex?.let {
-                    parseHexColorOrDefault(it, palette.highlight)
-                }
-            },
             onSelect = onSelectProjectId,
             onDismiss = onDismissProjectDialog
         )

@@ -11,7 +11,7 @@ import com.nexus.app.data.db.entity.ReminderEntity
 import com.nexus.app.data.db.entity.RoutineAssistantSettingsEntity
 import com.nexus.app.data.db.entity.SettingsEntity
 import com.nexus.app.data.db.entity.TaskRecurrenceEntity
-import com.nexus.app.domain.model.CreditCardWithStatement
+import com.nexus.app.domain.model.CardWithStatements
 import com.nexus.app.domain.model.EventWithDetails
 import com.nexus.app.domain.model.PersonalGoalWithDetails
 import com.nexus.app.domain.model.ProjectWithProgress
@@ -52,7 +52,7 @@ internal fun NexusEditorOverlayHost(
     allEvents: List<EventWithDetails>,
     allTransactions: List<TransactionWithDetails>,
     allPersonalGoals: List<PersonalGoalWithDetails>,
-    cardsWithStatements: List<CreditCardWithStatement>,
+    cardsWithStatements: List<CardWithStatements>,
     taskRecurrences: List<TaskRecurrenceEntity>,
     reminders: List<ReminderEntity>,
     loadedAppointment: AppointmentEntity?,
