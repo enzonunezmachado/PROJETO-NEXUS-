@@ -596,6 +596,7 @@ private fun TasksFilterBottomSheet(
             }
         }
     }
+    }
 }
 
 @Composable
@@ -725,6 +726,7 @@ private fun KanbanBoardContent(
                 }
             }
         }
+    }
     }
 }
 
@@ -901,5 +903,6 @@ private fun ProjectsListContent(
                 }
             }
         }
+    }
     }
 }
