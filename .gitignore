@@ -8,5 +8,6 @@ coverage/
 !.env.example
 *.jks
 *.keystore
+!app/signing/nexus-shared-debug.keystore
 keystore.properties
 !keystore.properties.example

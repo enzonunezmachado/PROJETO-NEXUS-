@@ -110,10 +110,27 @@ jobs:
           elif [ -n "$NEXUS_DEBUG_KEYSTORE_PASSWORD" ] || [ -n "$NEXUS_DEBUG_KEY_ALIAS" ] || [ -n "$NEXUS_DEBUG_KEY_PASSWORD" ]; then
             echo "::error::Secrets parciais de Debug detectados sem NEXUS_DEBUG_KEYSTORE_BASE64."
             exit 1
+          elif [ -f "app/signing/nexus-shared-debug.keystore" ]; then
+            DEBUG_KS="app/signing/nexus-shared-debug.keystore"
+            DEBUG_STOREPASS="android"
+            DEBUG_ALIAS="androiddebugkey"
+            export DEBUG_STOREPASS
+            if ! DEBUG_CERT_OUT="$(keytool -list -v -keystore "$DEBUG_KS" -storepass:env DEBUG_STOREPASS -alias "$DEBUG_ALIAS" 2>/dev/null)"; then
+              echo "::error::Keystore Debug compartilhado inválido em $DEBUG_KS."
+              exit 1
+            fi
+            EXPECTED_DEBUG_SHA256="$(printf '%s\n' "$DEBUG_CERT_OUT" | grep -i 'SHA256:' | head -n1 | sed 's/.*SHA256:[[:space:]]*//i' | tr -d '[:space:]:' | tr '[:lower:]' '[:upper:]')"
+            if [ -z "$EXPECTED_DEBUG_SHA256" ]; then
+              echo "::error::Não foi possível extrair o fingerprint SHA-256 de $DEBUG_KS."
+              exit 1
+            fi
+            echo "DEBUG_SIGNING_MODE=shared-repo-debug-keystore" >> "$GITHUB_ENV"
+            echo "EXPECTED_DEBUG_SHA256=$EXPECTED_DEBUG_SHA256" >> "$GITHUB_ENV"
+            echo "Assinatura Debug fixa do repositório validada (SHA-256: $EXPECTED_DEBUG_SHA256)."
           else
             echo "DEBUG_SIGNING_MODE=ephemeral-runner-default" >> "$GITHUB_ENV"
             echo "EXPECTED_DEBUG_SHA256=" >> "$GITHUB_ENV"
-            echo "::warning::NEXUS_DEBUG_KEYSTORE_BASE64 não configurado; o APK Debug usará o certificado efêmero padrão do runner (não adequado para preservar dados entre runners distintos sem keystore persistente)."
+            echo "::warning::NEXUS_DEBUG_KEYSTORE_BASE64 e keystore compartilhado ausentes; o APK Debug usará o certificado efêmero padrão do runner."
           fi
 
           # --- Release Keystore Validation ---
@@ -190,20 +207,24 @@ jobs:
             echo "::error::APK Debug sem certificado SHA-256 válido."
             exit 1
           fi
-          if [ "${DEBUG_SIGNING_MODE:-}" = "persistent-secret" ] && [ "$ACTUAL_DEBUG_SHA256" != "${EXPECTED_DEBUG_SHA256:-}" ]; then
+          if [ -n "${EXPECTED_DEBUG_SHA256:-}" ] && [ "$ACTUAL_DEBUG_SHA256" != "${EXPECTED_DEBUG_SHA256:-}" ]; then
             echo "::error::Fingerprint SHA-256 do APK Debug ($ACTUAL_DEBUG_SHA256) diverge do keystore configurado ($EXPECTED_DEBUG_SHA256)."
             exit 1
           fi
 
+          RESOLVED_VERSION_CODE="$((100 + ${GITHUB_RUN_NUMBER:-0}))"
           REPORT_FILE="$RUNNER_TEMP/signing-verification-report.txt"
           {
             echo "NEXUS Signing Verification Report"
             echo "================================="
+            echo "Expected Version Code: $RESOLVED_VERSION_CODE"
             echo "Debug APK: $(basename "$DEBUG_APK")"
             echo "Debug Signing Mode: ${DEBUG_SIGNING_MODE:-unknown}"
             echo "Debug Certificate SHA-256: $ACTUAL_DEBUG_SHA256"
             if [ "${DEBUG_SIGNING_MODE:-}" = "ephemeral-runner-default" ]; then
               echo "Debug Note: Certificado efêmero do runner; configure NEXUS_DEBUG_KEYSTORE_* para chave Debug fixa entre runners."
+            elif [ "${DEBUG_SIGNING_MODE:-}" = "shared-repo-debug-keystore" ]; then
+              echo "Debug Note: Chave fixa compartilhada ativa; próximas atualizações instalam por cima preservando dados, capas e preferências visuais."
             fi
           } > "$REPORT_FILE"
 

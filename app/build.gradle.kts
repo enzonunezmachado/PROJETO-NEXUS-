@@ -24,6 +24,21 @@ fun resolveKeystoreFile(path: String): java.io.File {
     return if (candidate.isFile) candidate else rootProject.file(path)
 }
 
+fun resolveNexusVersionCode(): Int {
+    val explicit = (project.findProperty("nexusVersionCode")?.toString()
+        ?: System.getenv("NEXUS_VERSION_CODE"))
+        ?.trim()
+        ?.toIntOrNull()
+    if (explicit != null && explicit > 0) return explicit
+
+    val ciRunNumber = System.getenv("GITHUB_RUN_NUMBER")
+        ?.trim()
+        ?.toIntOrNull()
+        ?.coerceAtLeast(0)
+        ?: 0
+    return 100 + ciRunNumber
+}
+
 android {
     namespace = "com.nexus.app"
     compileSdk = 35
@@ -32,7 +47,7 @@ android {
         applicationId = "com.nexus.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 8
+        versionCode = resolveNexusVersionCode()
         versionName = "5.3.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -50,7 +65,7 @@ android {
             throw GradleException(
                 "Configuração de assinatura Debug incompleta ($debugConfiguredCount/4 campos informados). " +
                     "Configure debugStoreFile, debugStorePassword, debugKeyAlias e debugKeyPassword (ou variáveis NEXUS_DEBUG_*) " +
-                    "ou remova todos para usar o keystore Debug local."
+                    "ou remova todos para usar o keystore Debug compartilhado."
             )
         }
         if (debugConfiguredCount == 4) {
@@ -65,6 +80,16 @@ android {
                 storePassword = extDebugStorePwd
                 keyAlias = extDebugAlias
                 keyPassword = extDebugKeyPwd
+            }
+        } else {
+            val sharedDebugKeystore = file("signing/nexus-shared-debug.keystore")
+            if (sharedDebugKeystore.isFile) {
+                getByName("debug") {
+                    storeFile = sharedDebugKeystore
+                    storePassword = "android"
+                    keyAlias = "androiddebugkey"
+                    keyPassword = "android"
+                }
             }
         }
 
