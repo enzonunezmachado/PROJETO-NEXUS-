@@ -114,10 +114,7 @@ import com.nexus.app.ui.components.NexusWordmark
 import com.nexus.app.ui.screens.agenda.AgendaScreen
 import com.nexus.app.ui.screens.AppointmentEditorSheet
 import com.nexus.app.ui.screens.BackupScreen
-import com.nexus.app.ui.screens.BudgetEditorDialog
-import com.nexus.app.ui.screens.CreditCardEditorSheet
 import com.nexus.app.ui.screens.DashboardCustomizationScreen
-import com.nexus.app.ui.screens.DeclaredBalanceDialog
 import com.nexus.app.ui.screens.DiagnosticsScreen
 import com.nexus.app.ui.screens.EventEditorSheet
 import com.nexus.app.ui.screens.EventsScreen
@@ -126,26 +123,28 @@ import com.nexus.app.ui.screens.events.EventFullDetailScreen
 import com.nexus.app.ui.screens.finance.FinanceHubScreen
 import com.nexus.app.ui.screens.finance.FinanceHubSegment
 import com.nexus.app.ui.screens.finance.TransactionFullDetailScreen
+import com.nexus.app.ui.screens.finance.editors.BudgetEditorDialog
+import com.nexus.app.ui.screens.finance.editors.CreditCardEditorSheet
+import com.nexus.app.ui.screens.finance.editors.DeclaredBalanceDialog
+import com.nexus.app.ui.screens.finance.editors.FinancialGoalEditorDialog
+import com.nexus.app.ui.screens.finance.editors.InstallmentPurchaseEditorSheet
+import com.nexus.app.ui.screens.finance.editors.LoanEditorSheet
+import com.nexus.app.ui.screens.finance.editors.LoanPaymentDialog
+import com.nexus.app.ui.screens.finance.editors.RecurringRuleEditorSheet
+import com.nexus.app.ui.screens.finance.editors.TransactionEditorSheet
 import com.nexus.app.ui.screens.tasks.TaskFullDetailScreen
 import com.nexus.app.domain.rules.AgendaSourceType
-import com.nexus.app.ui.screens.FinanceScreen
-import com.nexus.app.ui.screens.FinancialGoalEditorDialog
 import com.nexus.app.ui.screens.GlobalSearchScreen
 import com.nexus.app.ui.screens.HomeScreen
-import com.nexus.app.ui.screens.InstallmentPurchaseEditorSheet
-import com.nexus.app.ui.screens.LoanEditorSheet
-import com.nexus.app.ui.screens.LoanPaymentDialog
 import com.nexus.app.ui.screens.market.MarketAssetDetailScreen
 import com.nexus.app.ui.screens.MarketTickerConfigScreen
 import com.nexus.app.ui.screens.MoreScreen
 import com.nexus.app.ui.screens.NexusInboxScreen
 import com.nexus.app.ui.screens.QuoteLibraryScreen
-import com.nexus.app.ui.screens.RecurringRuleEditorSheet
 import com.nexus.app.ui.screens.RoutineAssistantScreen
 import com.nexus.app.ui.screens.SettingsScreen
 import com.nexus.app.ui.screens.TaskEditorSheet
 import com.nexus.app.ui.screens.TasksAndProjectsScreen
-import com.nexus.app.ui.screens.TransactionEditorSheet
 import com.nexus.app.ui.screens.WidgetsHubScreen
 import com.nexus.app.ui.screens.editors.ProjectEditorSheet
 import com.nexus.app.ui.screens.editors.QuickAddChooserSheet
@@ -240,7 +239,10 @@ sealed interface ActiveEditor {
     data class LoanEditor(val loan: LoanEntity?) : ActiveEditor
     data class LoanPayment(val loan: LoanEntity) : ActiveEditor
     data object DeclaredBalance : ActiveEditor
-    data object BudgetEditor : ActiveEditor
+    data class BudgetEditor(
+        val categoryId: String? = null,
+        val limitCents: Long? = null
+    ) : ActiveEditor
     data class FinancialGoalEditor(val goal: FinancialGoalEntity?) : ActiveEditor
     data class PersonalGoalEditor(val goalId: String?) : ActiveEditor
 }
@@ -567,7 +569,8 @@ private fun NexusAppRoot(
         val openFinanceCards: () -> Unit = {
             navigateToSubRoute(SubRoute.None)
             currentTab = MainTab.FINANCE
-            viewModel.setFinanceTabMode(FinanceTabMode.CARDS)
+            financeHubSegment = FinanceHubSegment.PERSONAL
+            viewModel.setFinanceTabMode(FinanceTabMode.CONTROL)
         }
 
         LaunchedEffect(incomingIntent) {
@@ -1066,6 +1069,7 @@ private fun NexusAppRoot(
                 SubRoute.Diagnostics -> DiagnosticsScreen(
                     tableCounts = tableCounts,
                     errorLogs = errorLogs,
+                    auditHistory = auditHistory,
                     onBack = popSubRoute,
                     onClearErrorLogs = viewModel::clearErrorLogs,
                     onCopied = { viewModel.emitMessage("Relatório copiado para a área de transferência") },
@@ -1241,7 +1245,6 @@ private fun NexusAppRoot(
                                 recurringRules = recurringRules,
                                 financialGoals = financialGoals,
                                 loans = loans,
-                                auditHistory = auditHistory,
                                 onTabChange = viewModel::setFinanceTabMode,
                                 onMonthChange = viewModel::setFinanceSelectedMonth,
                                 onTypeFilterChange = viewModel::setFinanceTypeFilter,
@@ -1265,7 +1268,14 @@ private fun NexusAppRoot(
                                 onCreateRecurring = { activeEditor = ActiveEditor.RecurringEditor },
                                 onToggleRecurringActive = viewModel::toggleRecurringRuleActive,
                                 onDeleteRecurringRule = viewModel::deleteRecurringRule,
-                                onCreateBudget = { activeEditor = ActiveEditor.BudgetEditor },
+                                onCreateBudget = { activeEditor = ActiveEditor.BudgetEditor() },
+                                onEditBudget = { bp ->
+                                    activeEditor = ActiveEditor.BudgetEditor(
+                                        categoryId = bp.budget.categoryId,
+                                        limitCents = bp.budget.limitCents
+                                    )
+                                },
+                                onCopyPreviousMonthBudgets = viewModel::copyBudgetsFromPreviousMonth,
                                 onDeleteBudget = viewModel::deleteBudget,
                                 onCreateGoal = { activeEditor = ActiveEditor.FinancialGoalEditor(null) },
                                 onEditGoal = { goal -> activeEditor = ActiveEditor.FinancialGoalEditor(goal) },
@@ -1829,9 +1839,11 @@ private fun NexusAppRoot(
                     onDirtyStateChange = { activeEditorDirty = it }
                 )
             }
-            ActiveEditor.BudgetEditor -> {
+            is ActiveEditor.BudgetEditor -> {
                 BudgetEditorDialog(
                     categories = categories,
+                    initialCategoryId = editor.categoryId,
+                    initialLimitCents = editor.limitCents,
                     onDismiss = { activeEditor = ActiveEditor.None },
                     onSave = { catId, limitCents ->
                         viewModel.saveBudget(catId, limitCents) {

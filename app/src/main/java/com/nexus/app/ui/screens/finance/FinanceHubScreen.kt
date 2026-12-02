@@ -38,12 +38,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.nexus.app.data.db.entity.AuditHistoryEntity
 import com.nexus.app.data.db.entity.CategoryEntity
 import com.nexus.app.data.db.entity.CreditCardEntity
 import com.nexus.app.data.db.entity.FinancialGoalEntity
 import com.nexus.app.data.db.entity.LoanEntity
 import com.nexus.app.data.db.entity.RecurringRuleEntity
+import com.nexus.app.domain.model.BudgetProgress
 import com.nexus.app.domain.model.CardWithStatements
 import com.nexus.app.domain.model.FinancialStatus
 import com.nexus.app.domain.model.InstallmentPurchaseWithItems
@@ -61,7 +61,6 @@ import com.nexus.app.ui.components.NexusGlassPill
 import com.nexus.app.ui.components.NexusPageHeader
 import com.nexus.app.ui.components.nexusTactileClickable
 import com.nexus.app.ui.components.resolveMarketPulseItems
-import com.nexus.app.ui.screens.FinanceScreen
 import com.nexus.app.ui.screens.market.MarketScreen
 import com.nexus.app.ui.theme.LocalNexusPalette
 import com.nexus.app.ui.theme.NexusVisualPreferencesStore
@@ -100,7 +99,6 @@ fun FinanceHubScreen(
     recurringRules: List<RecurringRuleEntity>,
     financialGoals: List<FinancialGoalEntity>,
     loans: List<LoanEntity>,
-    auditHistory: List<AuditHistoryEntity>,
     onTabChange: (FinanceTabMode) -> Unit,
     onMonthChange: (YearMonth) -> Unit,
     onTypeFilterChange: (TransactionType?) -> Unit,
@@ -123,6 +121,8 @@ fun FinanceHubScreen(
     onToggleRecurringActive: (RecurringRuleEntity) -> Unit,
     onDeleteRecurringRule: (String) -> Unit,
     onCreateBudget: () -> Unit,
+    onEditBudget: (BudgetProgress) -> Unit,
+    onCopyPreviousMonthBudgets: () -> Unit,
     onDeleteBudget: (String) -> Unit,
     onCreateGoal: () -> Unit,
     onEditGoal: (FinancialGoalEntity) -> Unit,
@@ -290,14 +290,7 @@ fun FinanceHubScreen(
             when (segment) {
                 FinanceHubSegment.PERSONAL -> FinanceScreen(
                     dashboardData = dashboardData,
-                    usdBrlQuoteState = usdBrlQuoteState,
-                    marketQuoteStates = marketQuoteStates,
-                    onRefreshUsdBrl = onRefreshUsdBrl,
-                    onRefreshMarketAsset = onRefreshMarketAsset,
-                    onRefreshAllMarketQuotes = onRefreshAllMarketQuotes,
                     onAutoRefreshMarketQuotes = onAutoRefreshMarketQuotes,
-                    onOpenMarket = { onSegmentChange(FinanceHubSegment.MARKET) },
-                    onOpenMarketAsset = onOpenMarketAsset,
                     allTransactions = allTransactions,
                     transactions = transactions,
                     categories = categories,
@@ -307,7 +300,6 @@ fun FinanceHubScreen(
                     recurringRules = recurringRules,
                     financialGoals = financialGoals,
                     loans = loans,
-                    auditHistory = auditHistory,
                     onTabChange = onTabChange,
                     onMonthChange = onMonthChange,
                     onTypeFilterChange = onTypeFilterChange,
@@ -330,6 +322,8 @@ fun FinanceHubScreen(
                     onToggleRecurringActive = onToggleRecurringActive,
                     onDeleteRecurringRule = onDeleteRecurringRule,
                     onCreateBudget = onCreateBudget,
+                    onEditBudget = onEditBudget,
+                    onCopyPreviousMonthBudgets = onCopyPreviousMonthBudgets,
                     onDeleteBudget = onDeleteBudget,
                     onCreateGoal = onCreateGoal,
                     onEditGoal = onEditGoal,

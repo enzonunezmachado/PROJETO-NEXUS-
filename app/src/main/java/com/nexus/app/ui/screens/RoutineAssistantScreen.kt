@@ -69,6 +69,7 @@ import com.nexus.app.ui.components.NexusEmptyState
 import com.nexus.app.ui.components.NexusTimePickerDialog
 import com.nexus.app.ui.components.SectionHeader
 import com.nexus.app.ui.components.TaskRowCard
+import com.nexus.app.ui.screens.finance.TransactionRowCard
 import com.nexus.app.ui.theme.LocalNexusPalette
 import java.time.LocalTime
 import java.util.Locale

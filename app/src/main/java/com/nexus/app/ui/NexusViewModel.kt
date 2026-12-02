@@ -128,9 +128,7 @@ enum class TasksTabMode(val label: String) {
 enum class FinanceTabMode(val label: String) {
     OVERVIEW("Resumo"),
     TRANSACTIONS("Lançamentos"),
-    CARDS("Cartões"),
-    RECURRING("Parcelas/Recorrentes"),
-    PLANNING("Orçamentos/Metas")
+    CONTROL("Controle")
 }
 
 data class TasksFilterState(
@@ -1259,6 +1257,21 @@ class NexusViewModel(
         viewModelScope.launch {
             repository.deleteBudget(budgetId)
                 .onSuccess { emitMessage("Orçamento removido") }
+        }
+    }
+
+    fun copyBudgetsFromPreviousMonth() {
+        viewModelScope.launch {
+            val targetMonth = _financeFilter.value.selectedMonth
+            repository.copyBudgetsFromPreviousMonth(targetMonth)
+                .onSuccess { copiedCount ->
+                    when {
+                        copiedCount > 0 -> emitMessage("$copiedCount orçamento(s) copiado(s) do mês anterior")
+                        copiedCount == 0 -> emitMessage("Os orçamentos deste mês já estão definidos.")
+                        else -> emitMessage("Nenhum orçamento encontrado no mês anterior.")
+                    }
+                }
+                .onFailure { emitMessage(it.message ?: "Erro ao copiar orçamentos") }
         }
     }
 

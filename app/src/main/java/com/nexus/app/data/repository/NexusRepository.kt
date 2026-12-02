@@ -4370,6 +4370,23 @@ class NexusRepository(
         budgetDao.deleteById(budgetId)
     }
 
+    suspend fun copyBudgetsFromPreviousMonth(targetMonth: YearMonth): Result<Int> = safeDbCall("Orçamentos") {
+        val allBudgets = budgetDao.getAllOnce()
+        val prevMonthStr = targetMonth.minusMonths(1).toString()
+        val hadPrevious = allBudgets.any { it.yearMonth == prevMonthStr }
+        if (!hadPrevious) return@safeDbCall -1
+        val now = DateTimeUtils.nowEpochMillis()
+        val toInsert = FinanceRules.buildCopiedBudgetsForMonth(
+            allBudgets = allBudgets,
+            targetMonth = targetMonth,
+            nowEpochMillis = now
+        )
+        if (toInsert.isNotEmpty()) {
+            budgetDao.insertAll(toInsert)
+        }
+        toInsert.size
+    }
+
     suspend fun saveFinancialGoal(
         id: String? = null,
         name: String,

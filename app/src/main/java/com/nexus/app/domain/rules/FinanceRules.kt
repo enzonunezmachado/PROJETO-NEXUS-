@@ -13,6 +13,7 @@ import com.nexus.app.domain.model.TransactionWithDetails
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
+import java.util.UUID
 
 data class MonthlyFinanceSummary(
     val receivedIncomeCents: Long = 0L,
@@ -55,6 +56,7 @@ data class MonthlyFinanceDashboardData(
     val sixMonthCashflowPlanned: List<MonthlyCashflowPoint> = emptyList(),
     val forecast30Days: Forecast30DaysSummary = Forecast30DaysSummary(),
     val budgetProgress: List<BudgetProgress> = emptyList(),
+    val hasPreviousMonthBudgets: Boolean = false,
     val nextDueTransaction: TransactionWithDetails? = null
 ) {
     val monthResultCents: Long
@@ -285,6 +287,37 @@ object FinanceRules {
             .sortedByDescending { it.usedPercent }
     }
 
+    fun buildCopiedBudgetsForMonth(
+        allBudgets: List<BudgetEntity>,
+        targetMonth: YearMonth,
+        nowEpochMillis: Long,
+        idGenerator: () -> String = { UUID.randomUUID().toString() }
+    ): List<BudgetEntity> {
+        val prevMonthStr = targetMonth.minusMonths(1).toString()
+        val targetMonthStr = targetMonth.toString()
+        val existingCategoryIds = allBudgets
+            .asSequence()
+            .filter { it.yearMonth == targetMonthStr }
+            .map { it.categoryId }
+            .toSet()
+
+        return allBudgets
+            .asSequence()
+            .filter { it.yearMonth == prevMonthStr && it.categoryId !in existingCategoryIds }
+            .distinctBy { it.categoryId }
+            .map { prev ->
+                BudgetEntity(
+                    id = idGenerator(),
+                    categoryId = prev.categoryId,
+                    yearMonth = targetMonthStr,
+                    limitCents = prev.limitCents,
+                    createdAt = nowEpochMillis,
+                    updatedAt = nowEpochMillis
+                )
+            }
+            .toList()
+    }
+
     fun computeMonthlyDashboardData(
         declaredBalanceCents: Long,
         transactions: List<TransactionWithDetails>,
@@ -323,6 +356,7 @@ object FinanceRules {
             sixMonthCashflowPlanned = computeSixMonthCashflow(rawTx, targetMonth, CashflowSeriesMode.PLANNED, today),
             forecast30Days = computeForecast30Days(transactions, today),
             budgetProgress = computeBudgetProgress(budgets, categories, rawTx, targetMonth),
+            hasPreviousMonthBudgets = budgets.any { it.yearMonth == targetMonth.minusMonths(1).toString() },
             nextDueTransaction = nextDue
         )
     }

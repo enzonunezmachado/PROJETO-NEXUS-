@@ -86,6 +86,7 @@ import com.nexus.app.data.backup.BackupImportMode
 import com.nexus.app.data.backup.MergeIssueKind
 import com.nexus.app.data.backup.NexusBackupPayload
 import com.nexus.app.data.db.NexusDatabase
+import com.nexus.app.data.db.entity.AuditHistoryEntity
 import com.nexus.app.data.db.entity.CategoryEntity
 import com.nexus.app.data.db.entity.ErrorLogEntity
 import com.nexus.app.data.db.entity.PersonalizationSettingsEntity
@@ -93,6 +94,7 @@ import com.nexus.app.data.db.entity.RoutineAssistantSettingsEntity
 import com.nexus.app.data.db.entity.SettingsEntity
 import com.nexus.app.domain.model.DatabaseTableCounts
 import com.nexus.app.domain.model.GlobalSearchResults
+import com.nexus.app.ui.screens.finance.TransactionRowCard
 import com.nexus.app.ui.screens.planning.PersonalGoalCard
 import com.nexus.app.domain.model.NexusDateFormat
 import com.nexus.app.ui.BackupUiState
@@ -2005,6 +2007,7 @@ fun BackupScreen(
 fun DiagnosticsScreen(
     tableCounts: DatabaseTableCounts,
     errorLogs: List<ErrorLogEntity>,
+    auditHistory: List<AuditHistoryEntity> = emptyList(),
     onBack: () -> Unit,
     onClearErrorLogs: () -> Unit,
     onCopied: () -> Unit,
@@ -2172,6 +2175,43 @@ fun DiagnosticsScreen(
                             text = log.stackTrace.take(500),
                             style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
                             color = palette.textSecondary
+                        )
+                    }
+                }
+            }
+
+            item {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Histórico recente de auditoria (${auditHistory.take(15).size})",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = palette.textPrimary
+                )
+            }
+
+            if (auditHistory.isEmpty()) {
+                item {
+                    NexusCard(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = "Nenhum evento de auditoria registrado ainda.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = palette.textSecondary
+                        )
+                    }
+                }
+            } else {
+                items(auditHistory.take(15), key = { "audit_${it.id}" }) { audit ->
+                    NexusCard(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = "${audit.action} · ${DateTimeUtils.formatDateTime(audit.occurredAt)}",
+                            style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
+                            color = palette.textSecondary
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = audit.summary,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = palette.textPrimary
                         )
                     }
                 }

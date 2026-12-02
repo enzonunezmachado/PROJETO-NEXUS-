@@ -160,4 +160,49 @@ class NexusStage3FinanceUnitTests {
         assertEquals(3000_00L, dashboard.declaredBalanceCents)
         assertTrue(dashboard.forecast30Days.topUpcomingExpenses.isNotEmpty())
     }
+
+    @Test
+    fun `buildCopiedBudgetsForMonth copies missing previous-month limits without overwriting existing target budgets`() {
+        val dec = YearMonth.of(2026, 12)
+        val foodCat = CategoryEntity(id = "c-food", name = "Alimentação", colorHex = "#F59E0B", scope = CategoryScope.FINANCE, createdAt = 1L, updatedAt = 1L)
+        val transportCat = CategoryEntity(id = "c-trans", name = "Transporte", colorHex = "#60A5FA", scope = CategoryScope.FINANCE, createdAt = 1L, updatedAt = 1L)
+
+        val allBudgets = listOf(
+            BudgetEntity(id = "oct-food", categoryId = "c-food", yearMonth = "2026-10", limitCents = 500_00L, createdAt = 1L, updatedAt = 1L),
+            BudgetEntity(id = "nov-food", categoryId = "c-food", yearMonth = "2026-11", limitCents = 1200_00L, createdAt = 2L, updatedAt = 2L),
+            BudgetEntity(id = "nov-trans", categoryId = "c-trans", yearMonth = "2026-11", limitCents = 450_00L, createdAt = 2L, updatedAt = 2L),
+            BudgetEntity(id = "dec-food", categoryId = "c-food", yearMonth = "2026-12", limitCents = 1500_00L, createdAt = 3L, updatedAt = 3L)
+        )
+
+        var seq = 0
+        val copied = FinanceRules.buildCopiedBudgetsForMonth(
+            allBudgets = allBudgets,
+            targetMonth = dec,
+            nowEpochMillis = 999L,
+            idGenerator = { "copy-${++seq}" }
+        )
+
+        assertEquals(1, copied.size)
+        assertEquals("c-trans", copied.single().categoryId)
+        assertEquals("2026-12", copied.single().yearMonth)
+        assertEquals(450_00L, copied.single().limitCents)
+        assertEquals("copy-1", copied.single().id)
+
+        val decDashboard = FinanceRules.computeMonthlyDashboardData(
+            declaredBalanceCents = 0L,
+            transactions = emptyList(),
+            budgets = allBudgets,
+            categories = listOf(foodCat, transportCat),
+            targetMonth = dec,
+            today = LocalDate.of(2026, 12, 1)
+        )
+        assertTrue(decDashboard.hasPreviousMonthBudgets)
+
+        val jan2027Empty = FinanceRules.buildCopiedBudgetsForMonth(
+            allBudgets = allBudgets,
+            targetMonth = YearMonth.of(2027, 2),
+            nowEpochMillis = 1000L
+        )
+        assertTrue(jan2027Empty.isEmpty())
+    }
 }
