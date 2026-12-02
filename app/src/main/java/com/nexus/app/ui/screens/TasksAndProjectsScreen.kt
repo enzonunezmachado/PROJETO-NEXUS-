@@ -726,7 +726,6 @@ private fun KanbanBoardContent(
             }
         }
     }
-    }
 }
 
 @Composable
@@ -902,6 +901,5 @@ private fun ProjectsListContent(
                 }
             }
         }
-    }
     }
 }
