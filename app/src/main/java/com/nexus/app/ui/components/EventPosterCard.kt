@@ -139,19 +139,25 @@ fun EventPosterCard(
                                 }
                         )
 
-                        // Gradientes suaves nas bordas e base para integrar imagem, texto e fundo escuro
+                        // Gradientes suaves nas bordas e base para integrar imagem, texto e superfície do tema
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .background(
                                     Brush.verticalGradient(
-                                        0.0f to Color.Black.copy(alpha = 0.24f),
+                                        0.0f to Color.Black.copy(alpha = if (palette.isDark) 0.24f else 0.16f),
                                         0.38f to Color.Transparent,
-                                        0.68f to Color(0xFF0A0A0C).copy(alpha = 0.72f),
+                                        0.68f to if (palette.isDark) {
+                                            Color(0xFF0A0A0C).copy(alpha = 0.72f)
+                                        } else {
+                                            palette.surface.copy(alpha = 0.78f)
+                                        },
                                         1.0f to if (palette.isDark) Color(0xFF0A0A0C) else palette.surface
                                     )
                                 )
                         )
+
+                        val topPillTextColor = if (palette.isDark) Color.White else palette.textPrimary
 
                         Row(
                             modifier = Modifier
@@ -169,7 +175,7 @@ fun EventPosterCard(
                                         fontWeight = FontWeight.SemiBold,
                                         fontFeatureSettings = "tnum"
                                     ),
-                                    color = Color.White,
+                                    color = topPillTextColor,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -182,7 +188,7 @@ fun EventPosterCard(
                                     Text(
                                         text = ev.ticketStatus.label,
                                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                        color = if (ev.ticketStatus == TicketStatus.FREE) Color.White else ticketAccent,
+                                        color = if (ev.ticketStatus == TicketStatus.FREE) topPillTextColor else ticketAccent,
                                         maxLines = 1
                                     )
                                 }

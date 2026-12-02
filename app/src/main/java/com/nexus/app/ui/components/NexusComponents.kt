@@ -590,7 +590,8 @@ fun formatContextualDueDate(
             DateTimeUtils.formatDate(dueDate)
         }
     }
-    return if (hasDueTime) "$dateLabel, às ${DateTimeUtils.formatTime(dueAt)}" else dateLabel
+    val formattedTime = DateTimeUtils.formatTime(dueAt)
+    return if (hasDueTime && formattedTime != "00:00") "$dateLabel, às $formattedTime" else dateLabel
 }
 
 @Composable

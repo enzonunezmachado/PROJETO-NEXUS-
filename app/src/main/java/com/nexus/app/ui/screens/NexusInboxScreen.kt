@@ -34,7 +34,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -60,6 +59,7 @@ import com.nexus.app.data.ingestion.StructuredPreviewItem
 import com.nexus.app.data.ingestion.StructuredPreviewOutcome
 import com.nexus.app.ui.components.NexusCard
 import com.nexus.app.ui.components.NexusEmptyState
+import com.nexus.app.ui.components.NexusSwitch
 import com.nexus.app.ui.components.SectionHeader
 import com.nexus.app.ui.theme.LocalNexusPalette
 
@@ -398,7 +398,7 @@ fun NexusInboxScreen(
                                 )
                             }
                             Spacer(modifier = Modifier.width(8.dp))
-                            Switch(
+                            NexusSwitch(
                                 checked = autoCheckEnabled,
                                 onCheckedChange = { autoCheckEnabled = it }
                             )

@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -58,7 +59,6 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -459,57 +459,101 @@ fun EventFullDetailScreen(
                 }
             }
 
-            // Dock inferior flutuante em vidro para ações do evento
-            Row(
+            // Dock inferior flutuante em vidro adaptativo (Dark/Light) para ações do evento
+            val dockBrush = remember(palette.isDark) {
+                if (palette.isDark) {
+                    Brush.verticalGradient(
+                        listOf(
+                            Color(0xFF202024).copy(alpha = 0.88f),
+                            Color(0xFF0C0C0E).copy(alpha = 0.94f)
+                        )
+                    )
+                } else {
+                    Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = 0.94f),
+                            Color(0xFFE3E6EB).copy(alpha = 0.96f)
+                        )
+                    )
+                }
+            }
+            val dockBorderBrush = remember(palette.isDark) {
+                if (palette.isDark) {
+                    Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = 0.24f),
+                            Color.White.copy(alpha = 0.08f)
+                        )
+                    )
+                } else {
+                    Brush.verticalGradient(
+                        listOf(
+                            Color.White,
+                            Color(0xFFB0B6BF).copy(alpha = 0.65f)
+                        )
+                    )
+                }
+            }
+            val primaryButtonContentColor = if (palette.isDark) palette.background else Color.White
+            val pillContentColor = if (palette.isDark) Color.White else palette.textPrimary
+
+            Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 14.dp)
-                    .clip(RoundedCornerShape(30.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color(0xFF202024).copy(alpha = 0.88f),
-                                Color(0xFF0C0C0E).copy(alpha = 0.94f)
-                            )
-                        ),
-                        RoundedCornerShape(30.dp)
-                    )
-                    .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)), RoundedCornerShape(30.dp))
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                contentAlignment = Alignment.Center
             ) {
-                Button(
-                    onClick = { showCoverPicker = true },
-                    shape = RoundedCornerShape(22.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = palette.highlight,
-                        contentColor = palette.background
-                    ),
-                    modifier = Modifier.weight(1f).height(46.dp)
+                Row(
+                    modifier = Modifier
+                        .widthIn(max = 520.dp)
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(30.dp))
+                        .background(dockBrush, RoundedCornerShape(30.dp))
+                        .border(BorderStroke(1.dp, dockBorderBrush), RoundedCornerShape(30.dp))
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Outlined.Image, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(if (hasCover) "Trocar Capa" else "Adicionar Capa", fontWeight = FontWeight.SemiBold)
-                }
+                    Button(
+                        onClick = { showCoverPicker = true },
+                        shape = RoundedCornerShape(22.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = palette.highlight,
+                            contentColor = primaryButtonContentColor
+                        ),
+                        modifier = Modifier.weight(1f).height(48.dp)
+                    ) {
+                        Icon(Icons.Outlined.Image, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(if (hasCover) "Trocar Capa" else "Adicionar Capa", fontWeight = FontWeight.SemiBold)
+                    }
 
-                NexusGlassPill(
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                    onClick = { onEdit(ev.id) }
-                ) {
-                    Icon(Icons.Outlined.Edit, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Text("Editar", style = MaterialTheme.typography.labelLarge, color = Color.White)
-                }
+                    NexusGlassPill(
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                        onClick = { onEdit(ev.id) }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Edit,
+                            contentDescription = null,
+                            tint = pillContentColor,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text("Editar", style = MaterialTheme.typography.labelLarge, color = pillContentColor)
+                    }
 
-                IconButton(onClick = { showDeleteConfirm = true }) {
-                    Icon(
-                        imageVector = Icons.Outlined.DeleteOutline,
-                        contentDescription = "Excluir evento",
-                        tint = palette.danger
-                    )
+                    IconButton(
+                        onClick = { showDeleteConfirm = true },
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.DeleteOutline,
+                            contentDescription = "Excluir evento",
+                            tint = palette.danger
+                        )
+                    }
                 }
             }
         }

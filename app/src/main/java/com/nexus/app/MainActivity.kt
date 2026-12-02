@@ -116,8 +116,8 @@ import com.nexus.app.ui.screens.AppointmentEditorSheet
 import com.nexus.app.ui.screens.BackupScreen
 import com.nexus.app.ui.screens.DashboardCustomizationScreen
 import com.nexus.app.ui.screens.DiagnosticsScreen
-import com.nexus.app.ui.screens.EventEditorSheet
-import com.nexus.app.ui.screens.EventsScreen
+import com.nexus.app.ui.screens.events.EventEditorSheet
+import com.nexus.app.ui.screens.events.EventsScreen
 import com.nexus.app.ui.screens.GeminiSmartInputSheet
 import com.nexus.app.ui.screens.events.EventFullDetailScreen
 import com.nexus.app.ui.screens.finance.FinanceHubScreen
@@ -135,7 +135,7 @@ import com.nexus.app.ui.screens.finance.editors.TransactionEditorSheet
 import com.nexus.app.ui.screens.tasks.TaskFullDetailScreen
 import com.nexus.app.domain.rules.AgendaSourceType
 import com.nexus.app.ui.screens.GlobalSearchScreen
-import com.nexus.app.ui.screens.HomeScreen
+import com.nexus.app.ui.screens.home.HomeScreen
 import com.nexus.app.ui.screens.market.MarketAssetDetailScreen
 import com.nexus.app.ui.screens.MarketTickerConfigScreen
 import com.nexus.app.ui.screens.MoreScreen

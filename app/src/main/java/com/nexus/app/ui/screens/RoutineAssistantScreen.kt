@@ -36,7 +36,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ScrollableTabRow
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -66,10 +65,13 @@ import com.nexus.app.domain.model.ReminderStatus
 import com.nexus.app.notifications.NexusNotificationScheduler
 import com.nexus.app.ui.components.NexusCard
 import com.nexus.app.ui.components.NexusEmptyState
+import com.nexus.app.ui.components.NexusSwitch
 import com.nexus.app.ui.components.NexusTimePickerDialog
 import com.nexus.app.ui.components.SectionHeader
 import com.nexus.app.ui.components.TaskRowCard
+import com.nexus.app.ui.screens.events.EventSummaryCard
 import com.nexus.app.ui.screens.finance.TransactionRowCard
+import com.nexus.app.ui.screens.home.AppointmentCompactCard
 import com.nexus.app.ui.theme.LocalNexusPalette
 import java.time.LocalTime
 import java.util.Locale
@@ -721,12 +723,12 @@ private fun NotificationsSettingsTab(
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Notificações locais do NEXUS", style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
                         Text(
-                            text = "100% offline via AlarmManager + WorkManager",
+                            text = "Funcionam mesmo sem internet, direto no seu aparelho",
                             style = MaterialTheme.typography.labelMedium,
                             color = palette.textSecondary
                         )
                     }
-                    Switch(
+                    NexusSwitch(
                         checked = settings.notificationsEnabled,
                         onCheckedChange = { onSaveSettings(settings.copy(notificationsEnabled = it)) }
                     )
@@ -777,7 +779,7 @@ private fun NotificationsSettingsTab(
                         Text("Horário", color = palette.textPrimary)
                     }
                     Spacer(modifier = Modifier.width(8.dp))
-                    Switch(
+                    NexusSwitch(
                         checked = settings.morningBriefingEnabled,
                         onCheckedChange = { onSaveSettings(settings.copy(morningBriefingEnabled = it)) }
                     )
@@ -800,7 +802,7 @@ private fun NotificationsSettingsTab(
                         Text("Horário", color = palette.textPrimary)
                     }
                     Spacer(modifier = Modifier.width(8.dp))
-                    Switch(
+                    NexusSwitch(
                         checked = settings.nightReviewEnabled,
                         onCheckedChange = { onSaveSettings(settings.copy(nightReviewEnabled = it)) }
                     )
@@ -821,7 +823,7 @@ private fun NotificationsSettingsTab(
                             color = palette.textSecondary
                         )
                     }
-                    Switch(
+                    NexusSwitch(
                         checked = settings.quietHoursEnabled,
                         onCheckedChange = { onSaveSettings(settings.copy(quietHoursEnabled = it)) }
                     )
@@ -987,7 +989,7 @@ private fun ChannelToggleRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = palette.textPrimary, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        NexusSwitch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 

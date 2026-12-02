@@ -40,7 +40,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -67,6 +66,7 @@ import com.nexus.app.ui.components.NexusCard
 import com.nexus.app.ui.components.NexusEmptyState
 import com.nexus.app.ui.components.NexusGlassPill
 import com.nexus.app.ui.components.NexusGlassSegmentedControl
+import com.nexus.app.ui.components.NexusSwitch
 import com.nexus.app.ui.components.SectionHeader
 import com.nexus.app.ui.theme.DashboardToneMode
 import com.nexus.app.ui.theme.LocalNexusPalette
@@ -139,7 +139,7 @@ fun DashboardCustomizationScreen(
                                 color = palette.textSecondary
                             )
                         }
-                        Switch(
+                        NexusSwitch(
                             checked = personalization.compactDashboardMode,
                             onCheckedChange = onToggleCompactMode
                         )
@@ -162,7 +162,7 @@ fun DashboardCustomizationScreen(
                                 color = palette.textSecondary
                             )
                         }
-                        Switch(
+                        NexusSwitch(
                             checked = personalization.showMetricSummaryOnDashboard,
                             onCheckedChange = onToggleMetricSummary
                         )
@@ -286,7 +286,7 @@ fun DashboardCustomizationScreen(
                                 tint = if (isExpanded) palette.highlight else palette.textSecondary
                             )
                         }
-                        Switch(
+                        NexusSwitch(
                             checked = block.enabled,
                             onCheckedChange = { checked -> onToggleBlock(block.type, checked) }
                         )
@@ -449,7 +449,7 @@ private fun OptionToggleRow(
             color = palette.textSecondary,
             modifier = Modifier.weight(1f)
         )
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        NexusSwitch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 
@@ -622,7 +622,7 @@ fun QuoteLibraryScreen(
                                 color = palette.textSecondary
                             )
                         }
-                        Switch(
+                        NexusSwitch(
                             checked = showDailyQuoteOnDashboard,
                             onCheckedChange = onToggleShowOnDashboard
                         )
@@ -759,7 +759,7 @@ fun QuoteLibraryScreen(
                         icon = Icons.Outlined.FormatQuote,
                         title = if (quotes.isEmpty()) "Sua biblioteca está vazia" else "Nenhuma frase encontrada",
                         subtitle = if (quotes.isEmpty()) {
-                            "Cadastre suas próprias frases ou importe um arquivo .json / .txt local pelo SAF."
+                            "Cadastre suas próprias frases ou importe um arquivo .json ou .txt do seu aparelho."
                         } else {
                             "Nenhuma frase corresponde ao filtro informado."
                         },
@@ -797,7 +797,7 @@ fun QuoteLibraryScreen(
                                 color = palette.textSecondary
                             )
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Switch(
+                                NexusSwitch(
                                     checked = quote.isActive,
                                     onCheckedChange = { onToggleQuoteActive(quote.id) }
                                 )
@@ -904,7 +904,7 @@ private fun QuoteEditorDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text("Ativa para exibição diária", color = palette.textPrimary)
-                    Switch(checked = isActive, onCheckedChange = { isActive = it })
+                    NexusSwitch(checked = isActive, onCheckedChange = { isActive = it })
                 }
             }
         },

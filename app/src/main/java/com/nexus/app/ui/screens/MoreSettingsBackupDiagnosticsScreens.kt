@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -61,7 +62,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -94,7 +94,9 @@ import com.nexus.app.data.db.entity.RoutineAssistantSettingsEntity
 import com.nexus.app.data.db.entity.SettingsEntity
 import com.nexus.app.domain.model.DatabaseTableCounts
 import com.nexus.app.domain.model.GlobalSearchResults
+import com.nexus.app.ui.screens.events.EventSummaryCard
 import com.nexus.app.ui.screens.finance.TransactionRowCard
+import com.nexus.app.ui.screens.home.AppointmentCompactCard
 import com.nexus.app.ui.screens.planning.PersonalGoalCard
 import com.nexus.app.domain.model.NexusDateFormat
 import com.nexus.app.ui.BackupUiState
@@ -133,104 +135,95 @@ fun MoreScreen(
 ) {
     val palette = LocalNexusPalette.current
 
+    val experienceEntries = listOf(
+        Triple(Icons.Outlined.Flag, "Planejamento e Objetivos", "Objetivos pessoais, marcos, evolução e vínculo com tarefas e projetos") to onOpenPlanning,
+        Triple(Icons.Outlined.DashboardCustomize, "Personalizar Dashboard", "Ative, oculte, reordene blocos e ajuste a tela inicial") to onOpenCustomizeDashboard,
+        Triple(Icons.Outlined.FormatQuote, "Biblioteca de Frases", "Frases diárias personalizadas, rotação offline e importação") to onOpenQuoteLibrary,
+        Triple(Icons.Outlined.NotificationsActive, "Assistente de Rotina e Notificações", "Briefing diário, revisão noturna, horário de silêncio e lembretes") to onOpenRoutineAssistant,
+        Triple(Icons.Outlined.Widgets, "Widgets da Tela Inicial", "Adicione e sincronize os 4 widgets do NEXUS na tela do aparelho") to onOpenWidgets
+    )
+    val dataEntries = listOf(
+        Triple(Icons.Outlined.Search, "Pesquisa global", "Encontre tarefas, objetivos, projetos, eventos, compromissos e finanças") to onOpenSearch,
+        Triple(Icons.Outlined.Backup, "Backup e Restauração", "Exporte ou restaure seus dados e configurações em um arquivo de segurança") to onOpenBackup,
+        Triple(Icons.Outlined.CloudDownload, "NEXUS-INBOX (Ponte ChatGPT)", "Revise atualizações enviadas pelo ChatGPT, valide a prévia e acompanhe o histórico") to onOpenInboxBridge
+    )
+    val systemEntries = listOf(
+        Triple(Icons.Outlined.Settings, "Configurações", "Aparência, saudação, formato de data, categorias e preferências do app") to onOpenSettings,
+        Triple(Icons.Outlined.BugReport, "Diagnóstico", "Verifique a integridade do aplicativo, resumo dos registros e histórico de eventos") to onOpenDiagnostics
+    )
+    val sections = listOf(
+        "Experiência e Personalização" to experienceEntries,
+        "Dados e Integrações" to dataEntries,
+        "Sistema e Suporte" to systemEntries
+    )
+
     Column(modifier = modifier.fillMaxSize()) {
         if (onBack != null) {
             TopSubScreenBar(title = "Mais", onBack = onBack)
         }
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            if (onBack == null) {
-                item {
-                    Text(
-                        text = "Mais",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = palette.textPrimary
-                    )
+        BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            val isWide = maxWidth >= 680.dp
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                if (onBack == null) {
+                    item {
+                        Text(
+                            text = "Mais",
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = palette.textPrimary
+                        )
+                    }
                 }
-            }
 
-            item {
-                MoreMenuItem(
-                    icon = Icons.Outlined.Flag,
-                    title = "Planejamento e Objetivos",
-                    subtitle = "Objetivos pessoais, marcos, histórico de evolução e vínculo com tarefas e projetos",
-                    onClick = onOpenPlanning
-                )
-            }
-            item {
-                MoreMenuItem(
-                    icon = Icons.Outlined.DashboardCustomize,
-                    title = "Personalizar Dashboard",
-                    subtitle = "Ativar, ocultar, reordenar blocos e configurar exibição da tela inicial",
-                    onClick = onOpenCustomizeDashboard
-                )
-            }
-            item {
-                MoreMenuItem(
-                    icon = Icons.Outlined.FormatQuote,
-                    title = "Biblioteca de Frases",
-                    subtitle = "Frases locais do dia com autoria opcional, rotação offline e importação/exportação",
-                    onClick = onOpenQuoteLibrary
-                )
-            }
-            item {
-                MoreMenuItem(
-                    icon = Icons.Outlined.NotificationsActive,
-                    title = "Assistente de Rotina e Notificações",
-                    subtitle = "Briefing diário, revisão noturna, canais offline, silêncio e fila de lembretes",
-                    onClick = onOpenRoutineAssistant
-                )
-            }
-            item {
-                MoreMenuItem(
-                    icon = Icons.Outlined.Widgets,
-                    title = "Widgets da Tela Inicial",
-                    subtitle = "Fixar os 4 widgets nativos (Meu Dia, Tarefas, Financeiro, Resumo) e sincronizar",
-                    onClick = onOpenWidgets
-                )
-            }
-            item {
-                MoreMenuItem(
-                    icon = Icons.Outlined.Search,
-                    title = "Pesquisa global",
-                    subtitle = "Buscar tarefas, objetivos, projetos, compromissos, eventos, transações e cartões",
-                    onClick = onOpenSearch
-                )
-            }
-            item {
-                MoreMenuItem(
-                    icon = Icons.Outlined.Settings,
-                    title = "Configurações",
-                    subtitle = "Aparência, saudação, formato de data, categorias e armazenamento local",
-                    onClick = onOpenSettings
-                )
-            }
-            item {
-                MoreMenuItem(
-                    icon = Icons.Outlined.Backup,
-                    title = "Backup e Restauração",
-                    subtitle = "Exportar ou restaurar banco e configurações do Mercado (v1 a v${NexusBackupPayload.CURRENT_FORMAT_VERSION}) em JSON via SAF",
-                    onClick = onOpenBackup
-                )
-            }
-            item {
-                MoreMenuItem(
-                    icon = Icons.Outlined.CloudDownload,
-                    title = "NEXUS-INBOX (Ponte ChatGPT)",
-                    subtitle = "Consultar atualizações enviadas pelo ChatGPT, revisar prévia e ver histórico",
-                    onClick = onOpenInboxBridge
-                )
-            }
-            item {
-                MoreMenuItem(
-                    icon = Icons.Outlined.BugReport,
-                    title = "Diagnóstico",
-                    subtitle = "Versão do banco (v${NexusDatabase.DATABASE_VERSION}), contagem das 28 tabelas e logs",
-                    onClick = onOpenDiagnostics
-                )
+                sections.forEach { (sectionTitle, entries) ->
+                    item(key = "more_hdr_$sectionTitle") {
+                        SectionHeader(title = sectionTitle)
+                    }
+                    if (!isWide) {
+                        items(entries, key = { it.first.second }) { (meta, action) ->
+                            MoreMenuItem(
+                                icon = meta.first,
+                                title = meta.second,
+                                subtitle = meta.third,
+                                onClick = action
+                            )
+                        }
+                    } else {
+                        items(
+                            items = entries.chunked(2),
+                            key = { pair -> "more_row_${pair.first().first.second}" }
+                        ) { pair ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Box(modifier = Modifier.weight(1f)) {
+                                    MoreMenuItem(
+                                        icon = pair[0].first.first,
+                                        title = pair[0].first.second,
+                                        subtitle = pair[0].first.third,
+                                        onClick = pair[0].second
+                                    )
+                                }
+                                if (pair.size > 1) {
+                                    Box(modifier = Modifier.weight(1f)) {
+                                        MoreMenuItem(
+                                            icon = pair[1].first.first,
+                                            title = pair[1].first.second,
+                                            subtitle = pair[1].first.third,
+                                            onClick = pair[1].second
+                                        )
+                                    }
+                                } else {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -529,7 +522,7 @@ fun SettingsScreen(
                                 color = palette.textSecondary
                             )
                         }
-                        Switch(
+                        NexusSwitch(
                             checked = settings.darkTheme,
                             onCheckedChange = { dark -> onSaveSettings(settings.userName, dark) }
                         )
@@ -553,7 +546,7 @@ fun SettingsScreen(
                                 color = palette.textSecondary
                             )
                         }
-                        Switch(
+                        NexusSwitch(
                             checked = personalization.compactDashboardMode,
                             onCheckedChange = { compact ->
                                 onSaveGreetingAndPresentation(
@@ -581,7 +574,7 @@ fun SettingsScreen(
                                 color = palette.textSecondary
                             )
                         }
-                        Switch(
+                        NexusSwitch(
                             checked = personalization.showMetricSummaryOnDashboard,
                             onCheckedChange = { showSummary ->
                                 onSaveGreetingAndPresentation(
@@ -734,7 +727,7 @@ fun SettingsScreen(
                                 color = palette.info
                             )
                         }
-                        Switch(
+                        NexusSwitch(
                             checked = personalization.greetingEnabled,
                             onCheckedChange = { enabled ->
                                 onSaveGreetingAndPresentation(
@@ -828,7 +821,7 @@ fun SettingsScreen(
                                 color = palette.textSecondary
                             )
                         }
-                        Switch(
+                        NexusSwitch(
                             checked = personalization.showDailyQuoteOnDashboard,
                             onCheckedChange = { showQuote ->
                                 onSaveGreetingAndPresentation(

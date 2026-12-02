@@ -43,8 +43,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -54,7 +52,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetValue
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -103,6 +100,8 @@ import com.nexus.app.ui.components.ConfirmDangerDialog
 import com.nexus.app.ui.components.ConfirmDiscardChangesDialog
 import com.nexus.app.ui.components.NexusCard
 import com.nexus.app.ui.components.NexusDatePickerDialog
+import com.nexus.app.ui.components.NexusGlassPill
+import com.nexus.app.ui.components.NexusSwitch
 import com.nexus.app.ui.components.NexusGlassSurface
 import com.nexus.app.ui.components.NexusTimePickerDialog
 import com.nexus.app.ui.components.ReminderLeadTimeSelector
@@ -729,7 +728,7 @@ fun TaskEditorSheet(
                                     Text(dueTime.toString(), color = palette.info)
                                 }
                             }
-                            Switch(
+                            NexusSwitch(
                                 checked = hasDueTime,
                                 onCheckedChange = { checked ->
                                     hasDueTime = checked
@@ -1369,20 +1368,24 @@ internal fun TaskRecurrenceSectionCard(
                         val dayLabel = day.getDisplayName(TextStyle.SHORT, DateTimeUtils.LOCALE_PT_BR)
                             .replace(".", "")
                             .replaceFirstChar { it.uppercase(DateTimeUtils.LOCALE_PT_BR) }
-                        FilterChip(
+                        NexusGlassPill(
                             selected = selected,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                             onClick = {
                                 val nextMask = if (selected) weekdaysMask and bit.inv() else weekdaysMask or bit
                                 if (nextMask != 0) {
                                     onWeekdaysMaskChange(nextMask)
                                 }
-                            },
-                            label = { Text(dayLabel) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = palette.surface,
-                                selectedLabelColor = palette.accentNeon
+                            }
+                        ) {
+                            Text(
+                                text = dayLabel,
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                                ),
+                                color = if (selected) palette.background else palette.textPrimary
                             )
-                        )
+                        }
                     }
                 }
             }
@@ -1430,15 +1433,20 @@ internal fun TaskRecurrenceSectionCard(
                         "DATE" to "Até data",
                         "COUNT" to "Máx. ocorrências"
                     ).forEach { (modeKey, label) ->
-                        FilterChip(
-                            selected = recurrenceEndMode == modeKey,
-                            onClick = { onSelectRecurrenceEndMode(modeKey) },
-                            label = { Text(label) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = palette.surface,
-                                selectedLabelColor = palette.accentNeon
+                        val isSelected = recurrenceEndMode == modeKey
+                        NexusGlassPill(
+                            selected = isSelected,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            onClick = { onSelectRecurrenceEndMode(modeKey) }
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
+                                ),
+                                color = if (isSelected) palette.background else palette.textPrimary
                             )
-                        )
+                        }
                     }
                 }
 
@@ -2072,7 +2080,7 @@ fun AppointmentEditorSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text("Dia inteiro", style = MaterialTheme.typography.bodyLarge, color = palette.textPrimary)
-                Switch(checked = isAllDay, onCheckedChange = { isAllDay = it })
+                NexusSwitch(checked = isAllDay, onCheckedChange = { isAllDay = it })
             }
 
             NexusCard(modifier = Modifier.fillMaxWidth(), elevated = true) {

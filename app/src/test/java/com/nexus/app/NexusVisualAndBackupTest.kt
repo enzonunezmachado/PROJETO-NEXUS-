@@ -1,7 +1,7 @@
 package com.nexus.app
 
 import com.nexus.app.ui.components.EventAmbientGlowExtractor
-import com.nexus.app.ui.screens.dedupeByIdExcluding
+import com.nexus.app.ui.screens.home.dedupeByIdExcluding
 import com.nexus.app.ui.theme.AmbientGlowIntensity
 import com.nexus.app.ui.theme.DashboardToneMode
 import kotlinx.serialization.json.Json
@@ -120,6 +120,16 @@ class NexusVisualAndBackupTest {
         val result = dedupeByIdExcluding(priorities, overdueIds) { it }
 
         assertEquals(listOf("t3", "t4"), result)
+    }
+
+    @Test
+    fun dedupeByIdExcluding_removesNextAppointmentFromTodayAgendaSection() {
+        val nextId = setOf("appt-1")
+        val todayAppts = listOf("appt-1", "appt-2", "appt-3")
+
+        val remaining = dedupeByIdExcluding(todayAppts, nextId) { it }
+
+        assertEquals(listOf("appt-2", "appt-3"), remaining)
     }
 
     @Test
