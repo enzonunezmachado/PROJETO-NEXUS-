@@ -1,133 +1,42 @@
 package com.nexus.app.data.ai
 
-import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonArray
-import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.put
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.text.Normalizer
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.time.temporal.TemporalAdjusters
-import java.util.UUID
 
-enum class SmartPlanSource(val label: String) {
-    GEMINI_FLASH("Gemini 2.5 Flash"),
-    OFFLINE_FALLBACK("Parser Local Offline")
-}
-
-@Serializable
-data class SmartTaskDraft(
-    val id: String = UUID.randomUUID().toString(),
-    val title: String,
-    val description: String = "",
-    val dueDateIso: String? = null,
-    val dueTime: String? = null,
-    val priority: String = "NORMAL",
-    val subtasks: List<String> = emptyList(),
-    val selected: Boolean = true
-)
-
-@Serializable
-data class SmartAppointmentDraft(
-    val id: String = UUID.randomUUID().toString(),
-    val title: String,
-    val description: String = "",
-    val dateIso: String,
-    val startTime: String = "09:00",
-    val endTime: String = "10:00",
-    val location: String = "",
-    val checklist: List<String> = emptyList(),
-    val recurrenceWeeklyDay: String? = null,
-    val selected: Boolean = true
-)
-
-@Serializable
-data class SmartEventDraft(
-    val id: String = UUID.randomUUID().toString(),
-    val name: String,
-    val description: String = "",
-    val dateIso: String,
-    val startTime: String = "12:00",
-    val endTime: String = "14:00",
-    val locationName: String = "",
-    val city: String = "",
-    val checklist: List<String> = emptyList(),
-    val imageKeywords: String = "",
-    val suggestedCoverUri: String? = null,
-    val useMonochromeCover: Boolean = true,
-    val selected: Boolean = true
-)
-
-@Serializable
-data class SmartTransactionDraft(
-    val id: String = UUID.randomUUID().toString(),
-    val description: String,
-    val type: String = "EXPENSE",
-    val amountCents: Long,
-    val dateIso: String,
-    val selected: Boolean = true
-)
-
-data class SmartInputPlan(
-    val tasks: List<SmartTaskDraft> = emptyList(),
-    val appointments: List<SmartAppointmentDraft> = emptyList(),
-    val events: List<SmartEventDraft> = emptyList(),
-    val transactions: List<SmartTransactionDraft> = emptyList(),
-    val source: SmartPlanSource = SmartPlanSource.OFFLINE_FALLBACK,
-    val notice: String? = null
-) {
-    val totalSelectedCount: Int
-        get() = tasks.count { it.selected } +
-            appointments.count { it.selected } +
-            events.count { it.selected } +
-            transactions.count { it.selected }
-
-    val isEmpty: Boolean
-        get() = tasks.isEmpty() && appointments.isEmpty() && events.isEmpty() && transactions.isEmpty()
-}
-
-object GeminiApiKeyStore {
-    private const val PREFS_NAME = "nexus_ai_prefs"
-    private const val KEY_GEMINI_API = "gemini_api_key"
-
-    fun load(context: Context): String {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        return prefs.getString(KEY_GEMINI_API, "").orEmpty().trim()
-    }
-
-    fun save(context: Context, apiKey: String) {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        prefs.edit().putString(KEY_GEMINI_API, apiKey.trim()).apply()
-    }
-}
-
+/**
+ * Parser estruturado de respostas JSON do Gemini + parser local 100% offline.
+ */
 object GeminiSmartInputEngine {
     private val json = Json {
         ignoreUnknownKeys = true
         isLenient = true
     }
 
-    private const val GEMINI_ENDPOINT =
-        "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"
+    private val defaultClient = NexusGeminiClient()
 
     suspend fun analyzePrompt(
         prompt: String,
         apiKey: String,
         today: LocalDate = LocalDate.now(),
-        fetchCoverSuggestions: Boolean = true
+        fetchCoverSuggestions: Boolean = true,
+        context: AiPromptContext = AiPromptContext()
     ): SmartInputPlan = withContext(Dispatchers.IO) {
         val cleanPrompt = prompt.trim()
         if (cleanPrompt.isEmpty()) {
@@ -138,13 +47,13 @@ object GeminiSmartInputEngine {
         }
 
         val basePlan = if (apiKey.isNotBlank()) {
-            runCatching { callGeminiFlash(cleanPrompt, apiKey.trim(), today) }
-                .getOrElse { err ->
-                    val fallback = parseOfflineFallback(cleanPrompt, today)
-                    fallback.copy(
-                        notice = "Gemini indisponível (${err.message ?: "rede/chave"}). Estruturado localmente no modo offline."
-                    )
-                }
+            val now = ZonedDateTime.of(today, java.time.LocalTime.now(), ZoneId.systemDefault())
+            defaultClient.generateStructuredPlan(
+                prompt = cleanPrompt,
+                apiKey = apiKey.trim(),
+                context = context,
+                now = now
+            )
         } else {
             parseOfflineFallback(cleanPrompt, today).copy(
                 notice = "Modo offline ativo (sem chave Gemini configurada). Você pode revisar tudo antes de salvar."
@@ -167,87 +76,6 @@ object GeminiSmartInputEngine {
         basePlan.copy(events = enrichedEvents)
     }
 
-    private fun callGeminiFlash(
-        prompt: String,
-        apiKey: String,
-        today: LocalDate
-    ): SmartInputPlan {
-        val systemInstruction = buildString {
-            appendLine("Você é o motor estruturador do NEXUS (assistente pessoal em português).")
-            appendLine("Data de referência de hoje: $today (${today.dayOfWeek.name}).")
-            appendLine("Converta o texto do usuário em um objeto JSON válido com exatamente as chaves:")
-            appendLine("{\"tasks\":[],\"appointments\":[],\"events\":[],\"transactions\":[]}")
-            appendLine("Regras:")
-            appendLine("- tasks: {title, description, dueDateIso (YYYY-MM-DD ou null), dueTime (HH:mm ou null), priority (LOW|NORMAL|HIGH|URGENT), subtasks: [strings]}")
-            appendLine("- appointments: {title, description, dateIso (YYYY-MM-DD), startTime (HH:mm), endTime (HH:mm), location, checklist: [strings], recurrenceWeeklyDay (MONDAY..SUNDAY ou null)}")
-            appendLine("- events: {name, description, dateIso (YYYY-MM-DD), startTime (HH:mm), endTime (HH:mm), locationName, city, checklist: [strings], imageKeywords (2-4 palavras em inglês para foto de capa)}")
-            appendLine("- transactions: {description, type (EXPENSE|INCOME), amountCents (inteiro em centavos), dateIso (YYYY-MM-DD)}")
-            appendLine("- Para treinos ou rotinas com exercícios/itens, use appointments com checklist detalhado.")
-            appendLine("- Para almoços, viagens, shows ou encontros sociais, use events com imageKeywords em inglês.")
-            appendLine("- Retorne APENAS JSON puro, sem texto adicional.")
-        }
-
-        val body = buildJsonObject {
-            put("contents", buildJsonArray {
-                add(buildJsonObject {
-                    put("role", "user")
-                    put("parts", buildJsonArray {
-                        add(buildJsonObject {
-                            put("text", "$systemInstruction\n\nEntrada do usuário:\n$prompt")
-                        })
-                    })
-                })
-            })
-            put("generationConfig", buildJsonObject {
-                put("temperature", 0.2)
-                put("responseMimeType", "application/json")
-            })
-        }.toString()
-
-        val encodedKey = URLEncoder.encode(apiKey, "UTF-8")
-        val conn = (URL("$GEMINI_ENDPOINT?key=$encodedKey").openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"
-            connectTimeout = 9_000
-            readTimeout = 15_000
-            doOutput = true
-            setRequestProperty("Content-Type", "application/json; charset=UTF-8")
-        }
-
-        try {
-            conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-            val code = conn.responseCode
-            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-            val rawResponse = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
-            if (code !in 200..299) {
-                throw IllegalStateException("HTTP $code")
-            }
-
-            val root = json.parseToJsonElement(rawResponse).jsonObject
-            val candidateText = root["candidates"]
-                ?.jsonArray
-                ?.firstOrNull()
-                ?.jsonObject
-                ?.get("content")
-                ?.jsonObject
-                ?.get("parts")
-                ?.jsonArray
-                ?.firstOrNull()
-                ?.jsonObject
-                ?.get("text")
-                ?.jsonPrimitive
-                ?.content
-                ?: throw IllegalStateException("Resposta vazia do Gemini")
-
-            val parsed = parseGeminiJsonPlan(candidateText, today)
-            if (parsed.isEmpty) {
-                throw IllegalStateException("Nenhum item reconhecido")
-            }
-            return parsed.copy(source = SmartPlanSource.GEMINI_FLASH)
-        } finally {
-            conn.disconnect()
-        }
-    }
-
     internal fun parseGeminiJsonPlan(rawJson: String, today: LocalDate): SmartInputPlan {
         val cleaned = rawJson
             .trim()
@@ -268,6 +96,8 @@ object GeminiSmartInputEngine {
                 dueDateIso = o.nullableStr("dueDateIso")?.takeIf { isValidIsoDate(it) },
                 dueTime = o.nullableStr("dueTime")?.takeIf { isValidTime(it) },
                 priority = o.str("priority").uppercase().ifBlank { "NORMAL" },
+                categoryName = o.str("categoryName").trim(),
+                notes = o.str("notes").trim(),
                 subtasks = o.strList("subtasks")
             )
         }
@@ -279,13 +109,17 @@ object GeminiSmartInputEngine {
             val dateIso = o.nullableStr("dateIso")?.takeIf { isValidIsoDate(it) } ?: today.toString()
             val start = o.nullableStr("startTime")?.takeIf { isValidTime(it) } ?: "09:00"
             val end = o.nullableStr("endTime")?.takeIf { isValidTime(it) } ?: addOneHour(start)
+            val link = o.str("link").ifBlank { o.str("mapsUrl") }.trim()
             SmartAppointmentDraft(
                 title = title,
                 description = o.str("description").trim(),
                 dateIso = dateIso,
                 startTime = start,
                 endTime = end,
-                location = o.str("location").trim(),
+                location = o.str("location").ifBlank { o.str("address") }.trim(),
+                link = link,
+                categoryName = o.str("categoryName").trim(),
+                notes = o.str("notes").trim(),
                 checklist = o.strList("checklist"),
                 recurrenceWeeklyDay = o.nullableStr("recurrenceWeeklyDay")
                     ?.uppercase()
@@ -307,7 +141,12 @@ object GeminiSmartInputEngine {
                 startTime = start,
                 endTime = end,
                 locationName = o.str("locationName").trim(),
+                address = o.str("address").trim(),
                 city = o.str("city").trim(),
+                officialLink = o.str("officialLink").trim(),
+                mapsUrl = o.str("mapsUrl").trim(),
+                categoryName = o.str("categoryName").trim(),
+                notes = o.str("notes").trim(),
                 checklist = o.strList("checklist"),
                 imageKeywords = o.str("imageKeywords").trim()
             )
@@ -316,13 +155,27 @@ object GeminiSmartInputEngine {
         val transactions = obj["transactions"].asArrayOrEmpty().mapNotNull { el ->
             val o = el as? JsonObject ?: return@mapNotNull null
             val desc = o.str("description").ifBlank { o.str("title") }.trim()
-            val cents = o.longVal("amountCents")
+            val cents = o.longVal("amountCents").takeIf { it > 0L }
+                ?: o.doubleVal("amount")?.let { kotlin.math.round(it * 100.0).toLong() }
+                ?: 0L
             if (desc.isEmpty() || cents <= 0L) return@mapNotNull null
+            val cardName = o.str("creditCardName").trim()
+            val rawMethod = o.str("paymentMethod").trim()
+            val resolvedMethod = when {
+                rawMethod.isNotEmpty() -> rawMethod.uppercase()
+                cardName.isNotEmpty() -> "CREDIT_CARD"
+                else -> "PIX"
+            }
             SmartTransactionDraft(
                 description = desc,
                 type = if (o.str("type").equals("INCOME", ignoreCase = true)) "INCOME" else "EXPENSE",
                 amountCents = cents,
-                dateIso = o.nullableStr("dateIso")?.takeIf { isValidIsoDate(it) } ?: today.toString()
+                dateIso = o.nullableStr("dateIso")?.takeIf { isValidIsoDate(it) } ?: today.toString(),
+                categoryName = o.str("categoryName").trim(),
+                paymentMethod = resolvedMethod,
+                creditCardName = cardName,
+                status = o.str("status").uppercase().ifBlank { "SETTLED" },
+                notes = o.str("notes").trim()
             )
         }
 
@@ -336,7 +189,7 @@ object GeminiSmartInputEngine {
     }
 
     /**
-     * Parser local 100% offline para garantir utilidade mesmo sem chave API ou internet.
+     * Parser local 100% offline para uso sem chave configurada, sem internet ou por escolha explícita.
      */
     fun parseOfflineFallback(prompt: String, today: LocalDate = LocalDate.now()): SmartInputPlan {
         val clean = prompt.trim()
@@ -347,26 +200,33 @@ object GeminiSmartInputEngine {
         val events = mutableListOf<SmartEventDraft>()
         val transactions = mutableListOf<SmartTransactionDraft>()
 
-        // Divide por quebras de linha, ponto e vírgula ou vírgula fora de parênteses
         val clauses = splitClausesOutsideParens(clean)
         for (clause in clauses) {
             val trimmed = clause.trim().trimEnd('.')
             if (trimmed.length < 3) continue
             val norm = normalizeText(trimmed)
+            val extractedUrl = extractUrl(trimmed)
 
-            // 1. Detectar transação financeira (R$ 120,50 ou 50 reais)
             val moneyMatch = Regex("""(?:r\$\s*|rs\s*)(\d+(?:[.,]\d{1,2})?)|(\d+(?:[.,]\d{1,2})?)\s*reais""").find(norm)
             if (moneyMatch != null && (norm.contains("gastei") || norm.contains("paguei") || norm.contains("recebi") || norm.contains("comprei") || norm.contains("r$"))) {
                 val rawVal = moneyMatch.groupValues[1].ifBlank { moneyMatch.groupValues[2] }
                 val cents = parseAmountCents(rawVal)
                 if (cents > 0L) {
                     val isIncome = norm.contains("recebi") || norm.contains("salario") || norm.contains("freela")
+                    val paymentMethod = when {
+                        norm.contains("credito") || norm.contains("cartao") -> "CREDIT_CARD"
+                        norm.contains("debito") -> "DEBIT"
+                        norm.contains("dinheiro") -> "CASH"
+                        norm.contains("boleto") -> "BOLETO"
+                        else -> "PIX"
+                    }
                     transactions.add(
                         SmartTransactionDraft(
                             description = trimmed.replaceFirstChar { it.uppercase() },
                             type = if (isIncome) "INCOME" else "EXPENSE",
                             amountCents = cents,
-                            dateIso = resolveDateFromClause(norm, today).toString()
+                            dateIso = resolveDateFromClause(norm, today).toString(),
+                            paymentMethod = paymentMethod
                         )
                     )
                     continue
@@ -404,12 +264,15 @@ object GeminiSmartInputEngine {
                         norm.contains("show") || norm.contains("festa") -> "concert stage lights"
                         else -> "minimalist architecture lifestyle"
                     }
+                    val isMaps = extractedUrl.contains("maps", ignoreCase = true) || extractedUrl.contains("goo.gl", ignoreCase = true)
                     events.add(
                         SmartEventDraft(
                             name = cleanedTitle.ifBlank { trimmed },
                             dateIso = resolvedDate.toString(),
                             startTime = timeStr ?: "12:00",
                             endTime = addOneHour(timeStr ?: "12:00"),
+                            officialLink = if (!isMaps) extractedUrl else "",
+                            mapsUrl = if (isMaps) extractedUrl else "",
                             checklist = checklist,
                             imageKeywords = keywords
                         )
@@ -430,6 +293,7 @@ object GeminiSmartInputEngine {
                             dateIso = resolvedDate.toString(),
                             startTime = start,
                             endTime = addOneHour(start),
+                            link = extractedUrl,
                             checklist = checklist,
                             recurrenceWeeklyDay = if (isRecurring) (dayMatch ?: resolvedDate.dayOfWeek).name else null
                         )
@@ -462,7 +326,7 @@ object GeminiSmartInputEngine {
         )
     }
 
-    private fun searchWikimediaCoverUrl(query: String): String? {
+    internal fun searchWikimediaCoverUrl(query: String): String? {
         val clean = query.trim()
         if (clean.isEmpty()) return null
         val encoded = URLEncoder.encode(clean, "UTF-8")
@@ -490,6 +354,9 @@ object GeminiSmartInputEngine {
             conn.disconnect()
         }
     }
+
+    private fun extractUrl(raw: String): String =
+        Regex("""https?://\S+""", RegexOption.IGNORE_CASE).find(raw)?.value?.trimEnd('.', ',', ')').orEmpty()
 
     private fun splitClausesOutsideParens(input: String): List<String> {
         val result = mutableListOf<String>()
@@ -535,7 +402,10 @@ object GeminiSmartInputEngine {
     }
 
     private fun cleanTitlePrefix(clause: String): String {
-        val withoutParens = clause.replace(Regex("""\([^)]*\)"""), "").trim()
+        val withoutParens = clause
+            .replace(Regex("""\([^)]*\)"""), "")
+            .replace(Regex("""https?://\S+""", RegexOption.IGNORE_CASE), "")
+            .trim()
         val stripped = withoutParens
             .replace(Regex("""^(?:toda|todo|na|no)?\s*(?:segunda|terca|terça|quarta|quinta|sexta|sabado|sábado|domingo)(?:-feira)?\s*""", RegexOption.IGNORE_CASE), "")
             .replace(Regex("""^(?:hoje|amanha|amanhã)\s*""", RegexOption.IGNORE_CASE), "")
@@ -599,7 +469,7 @@ object GeminiSmartInputEngine {
         return "%02d:%02d".format(h, m)
     }
 
-    private fun kotlinx.serialization.json.JsonElement?.asArrayOrEmpty(): JsonArray =
+    private fun JsonElement?.asArrayOrEmpty(): JsonArray =
         (this as? JsonArray) ?: JsonArray(emptyList())
 
     private fun JsonObject.str(key: String): String =
@@ -613,6 +483,9 @@ object GeminiSmartInputEngine {
 
     private fun JsonObject.longVal(key: String): Long =
         (this[key] as? JsonPrimitive)?.content?.toLongOrNull() ?: 0L
+
+    private fun JsonObject.doubleVal(key: String): Double? =
+        (this[key] as? JsonPrimitive)?.content?.toDoubleOrNull()
 
     private fun JsonObject.strList(key: String): List<String> =
         (this[key] as? JsonArray)?.mapNotNull { el ->

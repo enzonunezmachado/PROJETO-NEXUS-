@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.nexus.app.data.ai.NexusAiService
 import com.nexus.app.data.db.entity.AppointmentEntity
 import com.nexus.app.data.db.entity.EventEntity
 import com.nexus.app.data.db.entity.TaskRecurrenceEntity
@@ -78,6 +79,7 @@ class MainActivity : ComponentActivity() {
             val viewModel: NexusViewModel = viewModel(
                 factory = NexusViewModel.Factory(
                     repository = appContainer.repository,
+                    aiService = appContainer.nexusAiService,
                     marketQuoteRepository = appContainer.marketQuoteRepository,
                     marketHistoryRepository = appContainer.marketHistoryRepository,
                     marketWatchlistRepository = appContainer.marketWatchlistRepository,
@@ -89,6 +91,7 @@ class MainActivity : ComponentActivity() {
             NexusAppRoot(
                 viewModel = viewModel,
                 repository = appContainer.repository,
+                aiService = appContainer.nexusAiService,
                 incomingIntent = incomingIntent,
                 onIntentConsumed = { incomingIntentFlow.value = null }
             )
@@ -106,6 +109,7 @@ class MainActivity : ComponentActivity() {
 private fun NexusAppRoot(
     viewModel: NexusViewModel,
     repository: NexusRepository,
+    aiService: NexusAiService,
     incomingIntent: Intent?,
     onIntentConsumed: () -> Unit
 ) {
@@ -502,6 +506,9 @@ private fun NexusAppRoot(
 
         if (showGeminiSmartSheet) {
             GeminiSmartInputSheet(
+                aiService = aiService,
+                categories = categories,
+                creditCards = cardsWithStatements.map { it.card },
                 onDismiss = { showGeminiSmartSheet = false },
                 onCreateTaskManual = { openTaskEditor(null, null) },
                 onCreateAppointmentManual = { openAppointmentEditor(null) },

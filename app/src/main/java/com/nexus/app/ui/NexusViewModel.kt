@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.nexus.app.core.DateTimeUtils
+import com.nexus.app.data.ai.NexusAiService
 import com.nexus.app.data.ai.SmartInputPlan
 import com.nexus.app.data.backup.BackupImportMode
 import com.nexus.app.data.db.entity.AppointmentEntity
@@ -90,6 +91,7 @@ import java.time.YearMonth
 
 class NexusViewModel(
     private val repository: NexusRepository,
+    private val aiService: NexusAiService? = null,
     private val marketQuoteRepository: MarketQuoteRepository? = null,
     private val marketHistoryRepository: MarketHistoryRepository? = null,
     private val marketWatchlistRepository: MarketWatchlistRepository? = null,
@@ -151,6 +153,7 @@ class NexusViewModel(
 
     private val marketAndRoutineCoordinator = NexusViewModelMarketAndRoutineCoordinator(
         repository = repository,
+        aiService = aiService,
         marketQuoteRepository = marketQuoteRepository,
         marketHistoryRepository = marketHistoryRepository,
         marketWatchlistRepository = marketWatchlistRepository,
@@ -494,6 +497,7 @@ class NexusViewModel(
 
     class Factory(
         private val repository: NexusRepository,
+        private val aiService: NexusAiService? = null,
         private val marketQuoteRepository: MarketQuoteRepository? = null,
         private val marketHistoryRepository: MarketHistoryRepository? = null,
         private val marketWatchlistRepository: MarketWatchlistRepository? = null,
@@ -504,6 +508,7 @@ class NexusViewModel(
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             return NexusViewModel(
                 repository = repository,
+                aiService = aiService,
                 marketQuoteRepository = marketQuoteRepository,
                 marketHistoryRepository = marketHistoryRepository,
                 marketWatchlistRepository = marketWatchlistRepository,

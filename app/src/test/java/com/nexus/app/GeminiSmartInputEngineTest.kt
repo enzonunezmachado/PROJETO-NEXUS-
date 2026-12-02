@@ -119,4 +119,70 @@ class GeminiSmartInputEngineTest {
         assertEquals(4590L, tx.amountCents)
         assertNotNull(tx.dateIso)
     }
+
+    @Test
+    fun parseGeminiJsonPlan_extractsEnrichedFieldsForAllEntities() {
+        val raw = """
+            {
+              "tasks": [
+                {
+                  "title": "Entregar TCC",
+                  "dueDateIso": "2026-12-10",
+                  "priority": "URGENT",
+                  "categoryName": "Faculdade",
+                  "notes": "Revisar normas ABNT",
+                  "subtasks": ["Capa", "Bibliografia"]
+                }
+              ],
+              "appointments": [
+                {
+                  "title": "Consulta Dentista",
+                  "dateIso": "2026-12-04",
+                  "startTime": "14:00",
+                  "endTime": "15:00",
+                  "location": "Av. Paulista, 1000",
+                  "link": "https://maps.google.com/?q=Av+Paulista+1000",
+                  "categoryName": "Saúde"
+                }
+              ],
+              "events": [
+                {
+                  "name": "Jantar de Aniversário",
+                  "dateIso": "2026-12-05",
+                  "startTime": "20:00",
+                  "endTime": "23:00",
+                  "locationName": "Outback",
+                  "address": "Av. Roque Petroni Jr, 1089",
+                  "city": "São Paulo",
+                  "mapsUrl": "https://maps.app.goo.gl/xyz",
+                  "notes": "Levar presente"
+                }
+              ],
+              "transactions": [
+                {
+                  "description": "Supermercado",
+                  "type": "EXPENSE",
+                  "amountCents": 18450,
+                  "dateIso": "2026-12-02",
+                  "categoryName": "Alimentação",
+                  "paymentMethod": "CREDIT_CARD",
+                  "creditCardName": "Nubank",
+                  "status": "SETTLED"
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val plan = GeminiSmartInputEngine.parseGeminiJsonPlan(raw, refDate)
+
+        assertEquals("Faculdade", plan.tasks.first().categoryName)
+        assertEquals("Revisar normas ABNT", plan.tasks.first().notes)
+        assertEquals("https://maps.google.com/?q=Av+Paulista+1000", plan.appointments.first().link)
+        assertEquals("Av. Roque Petroni Jr, 1089", plan.events.first().address)
+        assertEquals("https://maps.app.goo.gl/xyz", plan.events.first().mapsUrl)
+        assertEquals("Alimentação", plan.transactions.first().categoryName)
+        assertEquals("CREDIT_CARD", plan.transactions.first().paymentMethod)
+        assertEquals("Nubank", plan.transactions.first().creditCardName)
+    }
 }
+

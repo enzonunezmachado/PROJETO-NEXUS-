@@ -2,6 +2,10 @@ package com.nexus.app
 
 import android.app.Application
 import com.nexus.app.core.GlobalErrorHandler
+import com.nexus.app.data.ai.AndroidKeystoreAiKeyStore
+import com.nexus.app.data.ai.NexusAiService
+import com.nexus.app.data.ai.NexusGeminiClient
+import com.nexus.app.data.ai.SharedPrefsAiPreferencesStore
 import com.nexus.app.data.backup.BackupManager
 import com.nexus.app.data.db.NexusDatabase
 import com.nexus.app.data.inbox.AndroidKeystoreInboxTokenStore
@@ -78,6 +82,27 @@ class AppContainer(application: Application) {
             onAutoCheckPreferenceChanged = { enabled ->
                 InboxSyncScheduler.syncSchedule(application, enabled)
             }
+        )
+    }
+
+    val aiKeyStore: AndroidKeystoreAiKeyStore by lazy {
+        AndroidKeystoreAiKeyStore(application)
+    }
+
+    val aiPreferencesStore: SharedPrefsAiPreferencesStore by lazy {
+        SharedPrefsAiPreferencesStore(application)
+    }
+
+    val geminiClient: NexusGeminiClient by lazy {
+        NexusGeminiClient()
+    }
+
+    val nexusAiService: NexusAiService by lazy {
+        NexusAiService(
+            repository = repository,
+            keyStore = aiKeyStore,
+            geminiClient = geminiClient,
+            preferencesStore = aiPreferencesStore
         )
     }
 }
