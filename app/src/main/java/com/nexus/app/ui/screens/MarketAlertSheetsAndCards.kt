@@ -4,49 +4,34 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AddAlert
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.NotificationsOff
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -74,7 +59,16 @@ import com.nexus.app.domain.model.MarketQuoteUiState
 import com.nexus.app.notifications.NexusNotificationScheduler
 import com.nexus.app.ui.components.ConfirmDangerDialog
 import com.nexus.app.ui.components.NexusCard
+import com.nexus.app.ui.components.NexusFormSheet
+import com.nexus.app.ui.components.NexusGlassPill
+import com.nexus.app.ui.components.NexusGlassSegmentedControl
+import com.nexus.app.ui.components.NexusGlassSurface
+import com.nexus.app.ui.components.NexusPrimaryButton
+import com.nexus.app.ui.components.NexusSecondaryButton
+import com.nexus.app.ui.components.NexusSelectField
+import com.nexus.app.ui.components.NexusSelectionDialog
 import com.nexus.app.ui.components.NexusSwitch
+import com.nexus.app.ui.components.NexusTextField
 import com.nexus.app.ui.market.MarketAlertRowPresentation
 import com.nexus.app.ui.theme.ColoredBorderRole
 import com.nexus.app.ui.theme.LocalNexusPalette
@@ -141,31 +135,17 @@ fun MarketAlertsSectionCard(
         }
 
         if (alertRows.isEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     text = "Crie alertas de preço acima ou abaixo do valor-alvo para acompanhar seus ativos na moeda ou unidade original.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = palette.textSecondary
                 )
-                OutlinedButton(
+                NexusSecondaryButton(
+                    text = "Criar primeiro alerta",
                     onClick = onCreateAlert,
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, palette.border),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.AddAlert,
-                        contentDescription = null,
-                        tint = palette.highlight,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "Criar primeiro alerta",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = palette.textPrimary
-                    )
-                }
+                    leadingIcon = Icons.Outlined.AddAlert
+                )
             }
         } else {
             alertRows.forEachIndexed { index, row ->
@@ -228,11 +208,9 @@ fun MarketAssetAlertsCard(
                     color = palette.textSecondary
                 )
             }
-            OutlinedButton(
-                onClick = onCreateAlertForAsset,
-                shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.dp, palette.border),
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+            NexusGlassPill(
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                onClick = onCreateAlertForAsset
             ) {
                 Icon(
                     imageVector = Icons.Outlined.AddAlert,
@@ -240,7 +218,7 @@ fun MarketAssetAlertsCard(
                     tint = palette.highlight,
                     modifier = Modifier.size(15.dp)
                 )
-                Spacer(modifier = Modifier.width(5.dp))
+                Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = "Novo alerta",
                     style = MaterialTheme.typography.labelMedium,
@@ -324,7 +302,8 @@ private fun MarketNotificationPermissionBanner(
             Spacer(modifier = Modifier.width(8.dp))
             TextButton(
                 onClick = onAllowClick,
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                modifier = Modifier.heightIn(min = 48.dp),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
             ) {
                 Text(
                     text = "Permitir",
@@ -553,7 +532,6 @@ fun MarketAlertEditorSheet(
     val palette = LocalNexusPalette.current
     val existing = editorState.existingAlert
     val isEditing = existing != null
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     var selectedAssetCode by remember(editorState) {
         mutableStateOf(existing?.assetCode ?: editorState.initialAssetCode)
@@ -575,7 +553,7 @@ fun MarketAlertEditorSheet(
         mutableStateOf(existing?.isActive ?: true)
     }
     var validationError by remember(editorState) { mutableStateOf<String?>(null) }
-    var assetDropdownExpanded by remember { mutableStateOf(false) }
+    var showAssetPicker by remember { mutableStateOf(false) }
 
     val descriptor = MarketAssetCatalog.findByCode(selectedAssetCode) ?: MarketAssetCatalog.USD_BRL
     val quoteState = quoteStates[descriptor.code]
@@ -595,263 +573,22 @@ fun MarketAlertEditorSheet(
             MarketAlertRules.matchesCondition(selectedCondition, currentQuote.price, parsedPreview)
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = palette.surface
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Text(
-                text = if (isEditing) "Editar alerta de preço" else "Novo alerta de preço",
-                style = MaterialTheme.typography.titleLarge,
-                color = palette.textPrimary
-            )
-
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = "Ativo",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = palette.textSecondary
-                )
-                if (isEditing || editorState.lockAssetSelection) {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(10.dp),
-                        color = palette.surfaceElevated,
-                        border = BorderStroke(1.dp, palette.border)
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "${descriptor.displayName} (${descriptor.ticker})",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = palette.textPrimary
-                            )
-                            Text(
-                                text = unitLabel,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = palette.textSecondary
-                            )
-                        }
-                    }
-                } else {
-                    Box(modifier = Modifier.fillMaxWidth()) {
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable { assetDropdownExpanded = true },
-                            shape = RoundedCornerShape(10.dp),
-                            color = palette.surfaceElevated,
-                            border = BorderStroke(1.dp, palette.border)
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "${descriptor.displayName} (${descriptor.ticker})",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = palette.textPrimary
-                                    )
-                                    Text(
-                                        text = "${descriptor.category.displayLabel} · Unidade: $unitLabel",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = palette.textSecondary
-                                    )
-                                }
-                                Icon(
-                                    imageVector = Icons.Outlined.ExpandMore,
-                                    contentDescription = "Selecionar ativo",
-                                    tint = palette.textSecondary
-                                )
-                            }
-                        }
-
-                        DropdownMenu(
-                            expanded = assetDropdownExpanded,
-                            onDismissRequest = { assetDropdownExpanded = false }
-                        ) {
-                            MarketAssetCatalog.SUPPORTED_ASSETS.forEach { asset ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            text = "${asset.displayName} (${asset.ticker}) · ${MarketAlertRules.unitLabelFor(asset)}",
-                                            style = MaterialTheme.typography.bodyMedium
-                                        )
-                                    },
-                                    onClick = {
-                                        if (asset.code != selectedAssetCode) {
-                                            selectedAssetCode = asset.code
-                                            targetInput = ""
-                                            validationError = null
-                                        }
-                                        assetDropdownExpanded = false
-                                    }
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(10.dp),
-                color = palette.surfaceElevated,
-                border = BorderStroke(1.dp, palette.border)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text(
-                            text = "Cotação atual (referência)",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = palette.textSecondary
-                        )
-                        Text(
-                            text = currentPriceFormatted,
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.SemiBold,
-                                fontFeatureSettings = "tnum"
-                            ),
-                            color = if (currentQuote != null) palette.textPrimary else palette.textSecondary
-                        )
-                    }
-                    Text(
-                        text = unitLabel,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = palette.highlight
-                    )
-                }
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = "Condição",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = palette.textSecondary
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    MarketAlertCondition.entries.forEach { cond ->
-                        val selected = selectedCondition == cond
-                        FilterChip(
-                            selected = selected,
-                            onClick = { selectedCondition = cond },
-                            label = { Text(cond.label, maxLines = 1) },
-                            modifier = Modifier.weight(1f),
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = palette.surfaceElevated,
-                                selectedLabelColor = palette.highlight,
-                                containerColor = palette.surface,
-                                labelColor = palette.textSecondary
-                            ),
-                            border = FilterChipDefaults.filterChipBorder(
-                                enabled = true,
-                                selected = selected,
-                                borderColor = palette.border,
-                                selectedBorderColor = palette.highlight
-                            )
-                        )
-                    }
-                }
-            }
-
-            OutlinedTextField(
-                value = targetInput,
-                onValueChange = {
-                    targetInput = it
-                    validationError = null
-                },
-                label = { Text("Valor-alvo em $unitLabel") },
-                placeholder = { Text("Digite o valor desejado") },
-                prefix = inputPrefix?.let { prefix -> { Text(prefix) } },
-                suffix = inputSuffix?.let { suffix -> { Text(suffix) } },
-                isError = validationError != null,
-                supportingText = {
-                    when {
-                        validationError != null -> Text(validationError!!, color = palette.danger)
-                        alreadySatisfiesCurrent -> Text(
-                            text = "A cotação atual já atende esta condição; o alerta será avaliado na próxima atualização válida.",
-                            color = palette.warning
-                        )
-                        else -> Text(
-                            text = "O valor deve corresponder exatamente à unidade original ($unitLabel).",
-                            color = palette.textSecondary
-                        )
-                    }
-                },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Alerta ativo",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = palette.textPrimary
-                    )
-                    Text(
-                        text = if (isActive) "Estado inicial: Aguardando" else "Estado inicial: Pausado",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = palette.textSecondary
-                    )
-                }
-                Switch(
-                    checked = isActive,
-                    onCheckedChange = { isActive = it }
-                )
-            }
-
-            if (!hasNotificationPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                MarketNotificationPermissionBanner(
-                    onAllowClick = onRequestNotificationPermission
-                )
-            }
-
+    NexusFormSheet(
+        title = if (isEditing) "Editar alerta de preço" else "Novo alerta de preço",
+        subtitle = "${descriptor.displayName} · Unidade: $unitLabel",
+        onDismiss = onDismiss,
+        footer = {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedButton(
+                NexusSecondaryButton(
+                    text = "Cancelar",
                     onClick = onDismiss,
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, palette.border)
-                ) {
-                    Text("Cancelar", color = palette.textSecondary)
-                }
-                Button(
+                    modifier = Modifier.weight(1f)
+                )
+                NexusPrimaryButton(
+                    text = if (isEditing) "Salvar" else "Criar alerta",
                     onClick = {
                         val parsed = MarketAlertRules.parseTargetInput(targetInput)
                         if (parsed == null) {
@@ -875,16 +612,184 @@ fun MarketAlertEditorSheet(
                             onDismiss()
                         }
                     },
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = palette.highlight,
-                        contentColor = palette.background
-                    )
-                ) {
-                    Text(if (isEditing) "Salvar" else "Criar alerta")
-                }
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
+    ) {
+        if (isEditing || editorState.lockAssetSelection) {
+            NexusGlassSurface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Ativo",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = palette.textSecondary
+                        )
+                        Text(
+                            text = "${descriptor.displayName} (${descriptor.ticker})",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = palette.textPrimary
+                        )
+                    }
+                    Text(
+                        text = unitLabel,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = palette.textSecondary
+                    )
+                }
+            }
+        } else {
+            NexusSelectField(
+                label = "Ativo (${descriptor.category.displayLabel})",
+                value = "${descriptor.displayName} (${descriptor.ticker})",
+                onClick = { showAssetPicker = true }
+            )
+        }
+
+        NexusGlassSurface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Cotação atual (referência)",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = palette.textSecondary
+                    )
+                    Text(
+                        text = currentPriceFormatted,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = if (currentQuote != null) palette.textPrimary else palette.textSecondary
+                    )
+                }
+                Text(
+                    text = unitLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = palette.highlight
+                )
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = "Condição",
+                style = MaterialTheme.typography.labelMedium,
+                color = palette.textSecondary
+            )
+            NexusGlassSegmentedControl(
+                options = MarketAlertCondition.entries,
+                selected = selectedCondition,
+                labelOf = { it.label },
+                onSelect = { selectedCondition = it },
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        NexusTextField(
+            value = targetInput,
+            onValueChange = {
+                targetInput = it
+                validationError = null
+            },
+            label = "Valor-alvo ($unitLabel)",
+            placeholder = "Digite o valor desejado",
+            errorText = validationError,
+            supportingText = when {
+                alreadySatisfiesCurrent ->
+                    "A cotação atual já atende esta condição; o alerta será avaliado na próxima atualização válida."
+                else ->
+                    "O valor deve corresponder exatamente à unidade original ($unitLabel)."
+            },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            leadingIcon = inputPrefix?.trim()?.takeIf { it.isNotEmpty() }?.let { prefix ->
+                {
+                    Text(
+                        text = prefix,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = palette.textSecondary
+                    )
+                }
+            },
+            trailingIcon = inputSuffix?.trim()?.takeIf { it.isNotEmpty() }?.let { suffix ->
+                {
+                    Text(
+                        text = suffix,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = palette.textSecondary
+                    )
+                }
+            }
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .clickable { isActive = !isActive }
+                .padding(horizontal = 4.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Alerta ativo",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.textPrimary
+                )
+                Text(
+                    text = if (isActive) "Estado inicial: Aguardando" else "Estado inicial: Pausado",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = palette.textSecondary
+                )
+            }
+            NexusSwitch(
+                checked = isActive,
+                onCheckedChange = { isActive = it }
+            )
+        }
+
+        if (!hasNotificationPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            MarketNotificationPermissionBanner(
+                onAllowClick = onRequestNotificationPermission
+            )
+        }
+    }
+
+    if (showAssetPicker) {
+        NexusSelectionDialog(
+            title = "Selecionar ativo",
+            options = MarketAssetCatalog.SUPPORTED_ASSETS,
+            selected = descriptor,
+            labelOf = { asset ->
+                "${asset.displayName} (${asset.ticker}) · ${MarketAlertRules.unitLabelFor(asset)}"
+            },
+            onSelect = { asset ->
+                if (asset.code != selectedAssetCode) {
+                    selectedAssetCode = asset.code
+                    targetInput = ""
+                    validationError = null
+                }
+            },
+            onDismiss = { showAssetPicker = false }
+        )
     }
 }

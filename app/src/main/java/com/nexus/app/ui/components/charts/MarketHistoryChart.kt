@@ -25,13 +25,10 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.ShowChart
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -68,6 +65,8 @@ import com.nexus.app.domain.model.QuoteTrend
 import com.nexus.app.ui.components.MarketChangeBadge
 import com.nexus.app.ui.components.MarketModalityBadge
 import com.nexus.app.ui.components.NexusCard
+import com.nexus.app.ui.components.NexusGlassPill
+import com.nexus.app.ui.components.NexusSecondaryButton
 import com.nexus.app.ui.theme.LocalNexusPalette
 import kotlin.math.roundToInt
 
@@ -129,7 +128,7 @@ fun MarketHistoryChartCard(
                 IconButton(
                     onClick = onRefreshRange,
                     enabled = !effectiveState.isLoading,
-                    modifier = Modifier.size(34.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
                     if (effectiveState.isLoading) {
                         CircularProgressIndicator(
@@ -159,29 +158,21 @@ fun MarketHistoryChartCard(
         ) {
             supportedRanges.forEach { range ->
                 val isSelected = range == selectedRange
-                FilterChip(
+                NexusGlassPill(
                     selected = isSelected,
-                    onClick = { onSelectRange(range) },
-                    label = {
-                        Text(
-                            text = range.label,
-                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                            maxLines = 1
-                        )
-                    },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = palette.surfaceElevated,
-                        selectedLabelColor = palette.highlight,
-                        containerColor = palette.surface,
-                        labelColor = palette.textSecondary
-                    ),
-                    border = FilterChipDefaults.filterChipBorder(
-                        enabled = true,
-                        selected = isSelected,
-                        borderColor = palette.border,
-                        selectedBorderColor = palette.highlight
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                    onClick = { onSelectRange(range) }
+                ) {
+                    Text(
+                        text = range.label,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = if (isSelected) palette.background else palette.textPrimary,
+                        maxLines = 1
                     )
-                )
+                }
             }
         }
 
@@ -649,25 +640,11 @@ private fun HistoryEmptyOrLoadingBox(
                         style = MaterialTheme.typography.bodyMedium,
                         color = palette.textSecondary
                     )
-                    OutlinedButton(
+                    NexusSecondaryButton(
+                        text = "Tentar novamente",
                         onClick = onRetry,
-                        shape = RoundedCornerShape(8.dp),
-                        border = BorderStroke(1.dp, palette.border),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Refresh,
-                            contentDescription = null,
-                            tint = palette.highlight,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "Tentar novamente",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = palette.textPrimary
-                        )
-                    }
+                        leadingIcon = Icons.Outlined.Refresh
+                    )
                 }
             }
         }

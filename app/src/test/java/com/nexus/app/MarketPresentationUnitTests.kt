@@ -236,8 +236,79 @@ class MarketPresentationUnitTests {
     @Test
     fun `market filter categories expose expected labels in order`() {
         assertEquals(
-            listOf("Todos", "Moedas", "Cripto", "Índices", "Ações"),
+            listOf(
+                "Resumo",
+                "Acompanhamento",
+                "Alertas",
+                "Moedas",
+                "Criptomoedas",
+                "Índices",
+                "Ações"
+            ),
             MarketFilterCategory.entries.map { it.label }
         )
+    }
+
+    @Test
+    fun `pickHighlightRows prioritizes favorites and uses SPX benchmark without duplicates`() {
+        val overview = MarketPresentationMapper.buildOverview(
+            states = emptyMap(),
+            favoriteCodes = listOf(MarketAssetCatalog.PETR4_CODE, MarketAssetCatalog.ETH_BRL_CODE)
+        )
+
+        val defaultHighlights = MarketPresentationMapper.pickHighlightRows(
+            overview = overview,
+            favoriteCodes = emptyList()
+        )
+        assertEquals(
+            listOf(
+                MarketAssetCatalog.USD_BRL_CODE,
+                MarketAssetCatalog.IBOV_CODE,
+                MarketAssetCatalog.BTC_BRL_CODE,
+                MarketAssetCatalog.SPX_CODE
+            ),
+            defaultHighlights.map { it.descriptor.code }
+        )
+
+        val favoriteHighlights = MarketPresentationMapper.pickHighlightRows(
+            overview = overview,
+            favoriteCodes = listOf(MarketAssetCatalog.PETR4_CODE, MarketAssetCatalog.ETH_BRL_CODE)
+        )
+        assertEquals(
+            listOf(
+                MarketAssetCatalog.PETR4_CODE,
+                MarketAssetCatalog.ETH_BRL_CODE,
+                MarketAssetCatalog.USD_BRL_CODE,
+                MarketAssetCatalog.IBOV_CODE
+            ),
+            favoriteHighlights.map { it.descriptor.code }
+        )
+    }
+
+    @Test
+    fun `formatCompactRowSubtitle never duplicates ticker or exchange`() {
+        val states = mapOf(
+            MarketAssetCatalog.PETR4_CODE to MarketQuoteUiState(
+                assetCode = MarketAssetCatalog.PETR4_CODE,
+                quote = MarketQuoteSnapshot(
+                    assetCode = MarketAssetCatalog.PETR4_CODE,
+                    category = AssetCategory.STOCK,
+                    baseCurrency = "PETR4",
+                    quoteCurrency = "BRL",
+                    modality = QuoteModality.EXCHANGE,
+                    price = 38.45,
+                    sourceName = "B3",
+                    sourceTimestampEpochMs = 1_763_400_000_000L,
+                    fetchedAtEpochMs = 1_763_400_000_000L,
+                    exchange = "B3"
+                )
+            )
+        )
+        val overview = MarketPresentationMapper.buildOverview(states)
+        val petrRow = overview.stocks.first { it.descriptor.code == MarketAssetCatalog.PETR4_CODE }
+        assertEquals("PETR4 · B3 · BRL", MarketPresentationMapper.formatCompactRowSubtitle(petrRow))
+
+        val usdRow = overview.currencies.first { it.descriptor.code == MarketAssetCatalog.USD_BRL_CODE }
+        assertEquals("USD/BRL", MarketPresentationMapper.formatCompactRowSubtitle(usdRow))
     }
 }

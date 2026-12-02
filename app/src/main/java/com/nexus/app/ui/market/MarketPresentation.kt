@@ -13,9 +13,11 @@ import com.nexus.app.domain.model.MarketQuoteUiState
 import com.nexus.app.domain.model.QuoteTrend
 
 enum class MarketFilterCategory(val label: String) {
-    ALL("Todos"),
+    SUMMARY("Resumo"),
+    WATCHLIST("Acompanhamento"),
+    ALERTS("Alertas"),
     CURRENCY("Moedas"),
-    CRYPTO("Cripto"),
+    CRYPTO("Criptomoedas"),
     INDEX("Índices"),
     STOCK("Ações")
 }
@@ -182,6 +184,41 @@ object MarketPresentationMapper {
             stocks = stockRows,
             watchlist = watchlistRows
         )
+    }
+
+    fun pickHighlightRows(
+        overview: MarketOverviewPresentation,
+        favoriteCodes: List<String>,
+        limit: Int = 4
+    ): List<MarketAssetRowPresentation> {
+        if (limit <= 0) return emptyList()
+        val allRows = overview.currencies + overview.indices + overview.cryptos + overview.stocks
+        val byCode = allRows.associateBy { it.descriptor.code }
+        val defaultCodes = listOf(
+            MarketAssetCatalog.USD_BRL_CODE,
+            MarketAssetCatalog.IBOV_CODE,
+            MarketAssetCatalog.BTC_BRL_CODE,
+            MarketAssetCatalog.SPX_CODE
+        )
+        val preferredCodes = (favoriteCodes + defaultCodes).distinct()
+        val picked = preferredCodes.mapNotNull { byCode[it] }
+        return (picked + allRows)
+            .distinctBy { it.descriptor.code }
+            .take(limit)
+    }
+
+    fun formatCompactRowSubtitle(row: MarketAssetRowPresentation): String {
+        return when (row.descriptor.category) {
+            AssetCategory.INDEX, AssetCategory.STOCK -> buildString {
+                append(row.ticker)
+                row.exchangeLabel?.takeIf { it.isNotBlank() }?.let { append(" · $it") }
+                append(" · ${row.originalCurrency}")
+            }
+            AssetCategory.CURRENCY, AssetCategory.CRYPTO -> {
+                val modality = row.modalityLabel?.takeIf { it.isNotBlank() }
+                if (modality != null) "${row.pairLabel} · $modality" else row.pairLabel
+            }
+        }
     }
 
     fun buildDetail(

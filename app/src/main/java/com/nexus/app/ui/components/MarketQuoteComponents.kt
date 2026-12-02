@@ -164,7 +164,7 @@ fun MarketFavoriteStarButton(
     val palette = LocalNexusPalette.current
     IconButton(
         onClick = onToggle,
-        modifier = modifier.size(32.dp)
+        modifier = modifier.size(48.dp)
     ) {
         Icon(
             imageVector = if (isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,

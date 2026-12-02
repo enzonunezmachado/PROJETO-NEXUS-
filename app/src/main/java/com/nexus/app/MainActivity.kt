@@ -135,8 +135,7 @@ import com.nexus.app.ui.screens.HomeScreen
 import com.nexus.app.ui.screens.InstallmentPurchaseEditorSheet
 import com.nexus.app.ui.screens.LoanEditorSheet
 import com.nexus.app.ui.screens.LoanPaymentDialog
-import com.nexus.app.ui.screens.MarketAssetDetailScreen
-import com.nexus.app.ui.screens.MarketScreen
+import com.nexus.app.ui.screens.market.MarketAssetDetailScreen
 import com.nexus.app.ui.screens.MarketTickerConfigScreen
 import com.nexus.app.ui.screens.MoreScreen
 import com.nexus.app.ui.screens.NexusInboxScreen

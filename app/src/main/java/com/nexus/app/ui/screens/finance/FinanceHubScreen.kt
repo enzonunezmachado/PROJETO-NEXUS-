@@ -62,7 +62,7 @@ import com.nexus.app.ui.components.NexusPageHeader
 import com.nexus.app.ui.components.nexusTactileClickable
 import com.nexus.app.ui.components.resolveMarketPulseItems
 import com.nexus.app.ui.screens.FinanceScreen
-import com.nexus.app.ui.screens.MarketScreen
+import com.nexus.app.ui.screens.market.MarketScreen
 import com.nexus.app.ui.theme.LocalNexusPalette
 import com.nexus.app.ui.theme.NexusVisualPreferencesStore
 import java.time.YearMonth

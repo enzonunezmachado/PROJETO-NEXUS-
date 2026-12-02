@@ -1,7 +1,7 @@
 # Passagem de Bastão — Projeto NEXUS (Ponto Único de Entrada)
 
-> **Data de Atualização:** `2026-12-01` · **Branch:** `main` · **Último Commit no `origin/main`:** `f8e4b8c` *(modificações locais: `E2` final + `E3` + Update In-Place + Barra de Cotações unificada aguardando commit/CI/MEmu)*
-> **Progresso Acumulado:** **Etapas `E0`..`E3` + Update In-Place + `MarketPulseStrip` (letreiro + favoritos + config)** · Próxima etapa: **subir esta build base ao CI e seguir para `E4` — Mercado**.
+> **Data de Atualização:** `2026-12-01` · **Branch:** `main` · **Último Commit no `origin/main`:** `f8e4b8c` *(modificações locais: `E2` final + `E3` + `E4` + Update In-Place + Barra de Cotações aguardando commit/CI/MEmu)*
+> **Progresso Acumulado:** **Etapas `E0`..`E4` + Update In-Place + `MarketPulseStrip`** · Próxima etapa: **subir esta build ao CI/MEmu e seguir para `E5` — Finanças** *(confirmar decisões #1 e #2 da Seção 5)*.
 
 ---
 
@@ -11,14 +11,14 @@
 - **CI & Testes:** Último push (`f8e4b8c`, Run `#46779104368`) ✅ verde; **25+ arquivos de teste unitário** passando. *(Ambiente local atual sem SDK/Gradle instalado: compilação e testes rodam no GitHub Actions após push.)*
 - **Emulador MEmu:** `C:\Program Files\Microvirt\MEmu\adb.exe` (`127.0.0.1:21503`), com os 3 backups oficiais (`GABRIEL`, `HELENA`, `RICARDO`) em `/sdcard/Download/` e capas em `/data/user/0/com.nexus.app/files/event_covers/`.
 - **Desambiguação de Frentes (não misturar):**
-  - **Frente C — NEXUS 2.0 Visual + Plano Único UX (`E0`..`E8`):** `E0`..`E3` implementadas; etapas **`E4` a `E8`** na fila sequencial.
+  - **Frente C — NEXUS 2.0 Visual + Plano Único UX (`E0`..`E8`):** `E0`..`E4` implementadas (`E2` final..`E4` locais); etapas **`E5` a `E8`** na fila sequencial.
   - **Frente D — Lote 4 Modular (`NEXUS_2_MASTERPLAN.md` §5):** Integrada em `E1`..`E7` (fatiamento progressivo dos arquivos > 1.000 linhas, `INT-01` e `INT-03`).
   - **Frente E — Otimização em Hardware Real:** Prevista na etapa `E8`.
 - **Ferramentas locais em `.agents/` (fora do Git via `.git/info/exclude`):** 12 skills `Antigravity-UX-Skills`, skill `ui-ux-pro-max` (somente `--stack jetpack-compose`, `--domain ux`, `--domain chart` e `references/pro-rules.md`; **proibido** `--design-system`) e regra `.agents/rules/nexus-ux-guardrails.md`.
 
 ---
 
-## 2. O Que Já Foi Executado Nesta Frente (`E0` → `E3`)
+## 2. O Que Já Foi Executado Nesta Frente (`E0` → `E4`)
 
 ### 2.1 Etapas Concluídas e Validadas no CI (`E0`, `E1`, `E2` core)
 - **`E0` (`76cb90a`):** Criado `NexusFormComponents.kt` (`NexusFormSheet`, `NexusFilterBottomSheet`, `NexusDialog`, `NexusPrimaryButton`, `NexusSecondaryButton`, `NexusTextField`, `NexusSelectField`, `NexusSelectionDialog`, `NexusSnackbar` [`AUD-24`], `NexusSwitch` [`AUD-26`]); corrigidos `AUD-01`, `AUD-02` (Blocker), `AUD-03`, `AUD-19` e `AUD-21` (`1.025` linhas mortas removidas).
@@ -26,29 +26,28 @@
 - **`E1` (`2d8bf43`):** Agenda fatiada em `ui/screens/agenda/` (`AgendaScreen`, `AgendaOccurrenceCards`, `AgendaWeekAndMonthViews`, `AgendaFilterSheet`); `AgendaKindBadge` unificado em `32dp` (`AUD-06`), estados vazios com `padding(bottom = 116.dp)` (`AUD-07`) e hitboxes `48dp` (`AUD-19`).
 - **`E2` core (`f8e4b8c`):** Separação de visões/filtros em `TasksAndProjectsScreen` (`AUD-09`), Kanban operacional com janela 14d em `Concluída` e `Cancelada` oculta por padrão (`AUD-08`), `NexusGlassPill` em `KanbanTaskCard` e limpeza de `TaskFullDetailScreen` (`AUD-11`).
 
-### 2.2 Alterações Locais Aplicadas Agora (`E2` final + `E3` + Update In-Place + Barra de Cotações — Aguardando Commit/CI/MEmu)
-1. **Barra de Cotações Unificada com Letreiro, Favoritos e Config (`MarketPulseStrip.kt`, `MarketTickerConfigScreen.kt`, `NexusGlassDesignSystem.kt`, `NexusVisualPreferences.kt`, `HomeScreen.kt`, `FinanceHubScreen.kt`, `DashboardCustomizationAndQuotesScreens.kt`, `MainActivity.kt`):**
-   - Substituídas as barras divergentes de `HomeScreen` e `FinanceHubScreen` pelo componente único `MarketPulseStrip` (`softWrap = false`, `maxLines = 1`, altura fina constante sem quebra nem `...`, contraste reforçado sobre Halftone `AUD-17`).
-   - Quando os ativos cabem na largura da tela (tablet ou 1–2 favoritos), ficam centralizados e parados; quando ultrapassam (celular estreito ou muitos favoritos), deslizam em loop contínuo (`basicMarquee`, respeitando `isReducedMotionEnabled`).
-   - Integrado com `marketFavoriteCodes`: ativos marcados com estrela (★) no Mercado alimentam a barra automaticamente (fallback padrão `USD · IBOV · BTC` sem estrelas).
-   - **Toque rápido** abre a aba Mercado; **toque longo** (`nexusTactileCombinedClickable`) ou o atalho em `Personalizar Dashboard` abre `SubRoute.MarketTickerConfig` (`MarketTickerConfigScreen`: prévia ao vivo, ligar/desligar barra e letreiro, velocidade `Lenta/Normal/Rápida`, fonte `Favoritos/Padrão` e toggle direto das estrelas). Coberto por `MarketPulseStripUnitTests.kt`.
-2. **Atualização In-Place Sem Desinstalar (`app/signing/nexus-shared-debug.keystore`, `app/build.gradle.kts`, `.github/workflows/android-build.yml`, `.gitignore`):**
-   - Keystore Debug fixo compartilhado (`SHA-256 F2:F1:...3F`, liberado no `.gitignore`) + `resolveNexusVersionCode()` (`100 + GITHUB_RUN_NUMBER`). 1ª instalação substitui a antiga de chave efêmera; próximas atualizações instalam por cima preservando Room, `event_covers/` e `nexus_visual_prefs`.
-3. **Conclusão da `E2` + `E3`:** `ProjectEditorSheet` (`ui/screens/editors/`), `QuickAddChooserSheet` (2 colunas >= `600dp`, `"Novo objetivo"` direto `AUD-12`), `PlanningGoalsScreen` fatiado em `ui/screens/planning/` (`501L`/`722L`/`745L`, zero `AlertDialog`/`FilterChip`, marcos `48dp`, `TaskRowCard` com `trailingAction`) e `GeminiSmartInputSheet` limpa (`AUD-13`).
+### 2.2 Alterações Locais Aplicadas Agora (`E2` final + `E3` + `E4` + Update In-Place + Barra de Cotações — Aguardando Commit/CI/MEmu)
+1. **`E4` — Mercado (`ui/screens/market/{MarketScreen.kt [565L], MarketAssetRows.kt [595L], MarketAssetDetailScreen.kt [535L]}`, `MarketPresentation.kt`, `MarketAlertSheetsAndCards.kt`, `MarketHistoryChart.kt`, `MarketQuoteComponents.kt`, `MarketPresentationUnitTests.kt`):**
+   - `MarketFilterCategory` reorganizado com acesso em 1 toque a `Resumo | Acompanhamento | Alertas | Moedas | Criptomoedas | Índices | Ações`.
+   - Em `Resumo`: `Destaques` com `Sparkline` (favoritos + `SPX_CODE` corrigido de `"SP500"`) sem repetir `Acompanhamento`, faixas compactas para `Acompanhamento` e `Alertas` (sem card vazio gigante com 0 alertas) e grade clicável por categoria (zero `animateScrollToItem(3/4)` hardcoded).
+   - Corrigida duplicação literal de `ticker · exchange` (`formatCompactRowSubtitle`), catálogo enxugado para 2 linhas limpas (metadados detalhados no detalhe + ícone discreto de erro/atraso), estrela com hitbox `48dp`, zero `FilterChip` (`MarketHistoryChart` com `NexusGlassPill`), e `MarketAlertEditorSheet` migrado para `NexusFormSheet` + `NexusSelectField`/`NexusSelectionDialog` + `NexusGlassSegmentedControl` + `NexusTextField` + `NexusSwitch`.
+2. **Barra de Cotações Unificada com Letreiro, Favoritos e Config (`MarketPulseStrip.kt`, `MarketTickerConfigScreen.kt`, `HomeScreen.kt`, `FinanceHubScreen.kt`, `DashboardCustomizationAndQuotesScreens.kt`, `MainActivity.kt`):**
+   - Componente único fino (`1` linha sem `...`, `basicMarquee` quando não couber respeitando redução de movimento, centralizado quando couber), alimentado por `marketFavoriteCodes` (`USD · IBOV · BTC` fallback), toque → Mercado, toque longo / atalho → `MarketTickerConfigScreen` (`MarketPulseStripUnitTests.kt`).
+3. **Atualização In-Place Sem Desinstalar + `E2` final + `E3`:**
+   - Keystore Debug compartilhado (`app/signing/nexus-shared-debug.keystore`, `SHA-256 F2:F1:...3F`) + `resolveNexusVersionCode()` (`100 + GITHUB_RUN_NUMBER`); `ProjectEditorSheet`, `QuickAddChooserSheet` (`"Novo objetivo"` `AUD-12`), `PlanningGoalsScreen` fatiado em `ui/screens/planning/` (`0` `AlertDialog`/`FilterChip`, marcos `48dp`), e `GeminiSmartInputSheet` limpa (`AUD-13`).
 
 ---
 
-## 3. Próximas Etapas do Plano Único (`E4` → `E8`)
+## 3. Próximas Etapas do Plano Único (`E5` → `E8`)
 
 Executar **uma etapa por vez**, sempre com CI verde + validação no MEmu + `/ux-review`:
 
 1. ~~**`E0`..`E2` — Fundação, Agenda, Tarefas/Kanban e `ProjectEditorSheet`**~~ ✅ *Concluídas (`E2` final local aguardando CI)*
-2. **`E3` — Objetivos, Cadastro Rápido e `✦ IA`:** ✅ *Código implementado localmente; validar build/testes no CI + MEmu (paisagem e retrato).*
-3. **`E4` — Mercado *(PRÓXIMA ETAPA APÓS VALIDAR `E3`)*:** eliminar duplicação `Destaques` × `Acompanhamento` (`AUD-14` *(confirmar decisão #4 da Seção 5)*) e ticker/bolsa duplicado em `Ações`, promover `Acompanhamento`/`Alertas` nos filtros, modernizar `MarketAlertEditorSheet`, remover último `FilterChip` em `MarketHistoryChart` e fatiar `MarketScreen.kt`.
-4. **`E5` — Finanças:** aplicar decisão aprovada de sub-abas/Cartões/Orçamentos (`AUD-15` *(confirmar decisões #1 e #2 da Seção 5)*), remover `SegmentedButton` roxo-lavanda em `RecurringRuleEditorSheet` (`AUD-23`), modernizar editores de `FinanceEditors.kt` e fatiar `FinanceScreen.kt` + `FinanceEditors.kt`.
-5. **`E6` — Home, Eventos, `MoreScreen`, Tema Claro e UI Final:** corrigir contraste `HomeMarketPulseStrip` sob Halftone (`AUD-17`), deduplicar `Próximo compromisso` × `Compromissos de hoje` (`AUD-25`), corrigir dock de `EventFullDetailScreen` em Tema Claro (`AUD-18`), respeitar `isReducedMotionEnabled()` na `NexusHalftoneSphere` (`AUD-20`), suavizar recorte superior da `LazyColumn` em `EventsScreen`, agrupar `MoreScreen` (`AUD-16`), modernizar `Task`/`Appointment`/`EventEditorSheet` e concluir fatiamento de UI (`EntityEditors`, `EventsScreen`, `HomeScreen`, `MoreSettings...`, `RoutineAssistantScreen`, `MainActivity`).
-6. **`E7` — Lote 4 Modular (Camada de Dados) + `INT-01`/`INT-03`:** fatiar sem mudar comportamento `NexusDaos`, `MarketQuote/HistoryRemoteDataSource`, `BackupManager`, `BackupMergeEngine`, `StructuredInputProcessor`, `NexusRepository` e `NexusViewModel`, 1 arquivo por sub-lote com CI verde.
-7. **`E8` — Frente E (Hardware Real) e Sincronização Documental Final:** profiling em aparelho físico + atualização autorizada de `docs/01..05`.
+2. **`E3` & `E4` — Objetivos/IA + Mercado Fatiado:** ✅ *Código implementado localmente (`MarketScreen` fatiado `< 600L`); validar build/testes no CI + MEmu.*
+3. **`E5` — Finanças *(PRÓXIMA ETAPA APÓS CONFIRMAR DECISÕES #1/#2)*:** aplicar consolidação de sub-abas/Cartões/Orçamentos (`AUD-15`), remover `SegmentedButton` roxo-lavanda em `RecurringRuleEditorSheet` (`AUD-23`), modernizar editores de `FinanceEditors.kt` e fatiar `FinanceScreen.kt` + `FinanceEditors.kt`.
+4. **`E6` — Home, Eventos, `MoreScreen`, Tema Claro e UI Final:** deduplicar `Próximo compromisso` × `Compromissos de hoje` (`AUD-25`), corrigir dock de `EventFullDetailScreen` em Tema Claro (`AUD-18`), `isReducedMotionEnabled()` na `NexusHalftoneSphere` (`AUD-20`), fade superior da `LazyColumn` em `EventsScreen`, agrupar `MoreScreen` (`AUD-16`), modernizar `EntityEditors` e concluir fatiamento de UI.
+5. **`E7` — Lote 4 Modular (Camada de Dados) + `INT-01`/`INT-03`:** fatiar sem mudar comportamento `NexusDaos`, `MarketQuote/HistoryRemoteDataSource`, `BackupManager`, `BackupMergeEngine`, `StructuredInputProcessor`, `NexusRepository` e `NexusViewModel`, 1 arquivo por sub-lote com CI verde.
+6. **`E8` — Frente E (Hardware Real) e Sincronização Documental Final:** profiling em aparelho físico + atualização autorizada de `docs/01..05`.
 
 ---
 
@@ -64,11 +63,11 @@ Executar **uma etapa por vez**, sempre com CI verde + validação no MEmu + `/ux
 
 ## 5. Pendências e Decisões que Aguardam Aprovação do Usuário
 
-Antes de iniciar **`E4`** e **`E5`**, confirmar com o usuário estas propostas de Product Design (`auditoria-ux/02_DIAGNOSTICO_AUDITORIA_UX_PRODUTO.md` §4):
+Antes de iniciar **`E5`**, confirmar com o usuário estas propostas de Product Design (`auditoria-ux/02_DIAGNOSTICO_AUDITORIA_UX_PRODUTO.md` §4):
 
 1. **Finanças (`E5` — proposta):** consolidar as 5 sub-abas de `Pessoal` em **3** (`Resumo | Lançamentos | Controle`), integrando Cartões como seção dedicada e movendo o log técnico `auditHistory` para Diagnósticos? *(Preserva 100% das tabelas Room e backups.)*
 2. **Orçamentos (`E5` — proposta):** manter Orçamentos tornando o limite **editável** ao tocar no card + botão `"Copiar do mês anterior"`?
-3. **Mercado (`E4` — proposta):** eliminar a repetição entre `Destaques` e `Acompanhamento` e promover `Acompanhamento` e `Alertas` a filtros de primeira classe?
+3. ~~**Mercado (`E4`):**~~ ✅ *Aplicado localmente (eliminação da repetição `Destaques` × `Acompanhamento`, filtros `Acompanhamento`/`Alertas` em 1 toque e fatiamento em `ui/screens/market/`).*
 
 ---
 
@@ -92,7 +91,7 @@ Antes de iniciar **`E4`** e **`E5`**, confirmar com o usuário estas propostas d
 
 ## 7. Arquivos Essenciais e Próximo Passo Exato
 
-- **Leitura mínima:** `PASSAGEM_DE_BASTAO_NEXUS.md` (este arquivo), `auditoria-ux/03_PLANO_UNICO_IMPLEMENTACAO.md` (`E4`..`E8`), `auditoria-ux/04_GOVERNANCA_DESIGN_SYSTEM_E_DOCS.md`, `auditoria-ux/02_DIAGNOSTICO_AUDITORIA_UX_PRODUTO.md`.
+- **Leitura mínima:** `PASSAGEM_DE_BASTAO_NEXUS.md` (este arquivo), `auditoria-ux/03_PLANO_UNICO_IMPLEMENTACAO.md` (`E5`..`E8`), `auditoria-ux/04_GOVERNANCA_DESIGN_SYSTEM_E_DOCS.md`, `auditoria-ux/02_DIAGNOSTICO_AUDITORIA_UX_PRODUTO.md`.
 - **Como continuar agora:**
-  1. Fazer staging seletivo de todas as alterações locais (`E2`/`E3` + Update In-Place + `MarketPulseStrip`/`MarketTickerConfigScreen`) e push para gerar a **build base** (`versionCode >= 100`).
-  2. Instalar esta build (substituindo a antiga de chave efêmera) e validar no celular/tablet: barra fina única na Home e Finanças, letreiro contínuo quando não couber, centralização estática com 1–2 favoritos e long-press abrindo `Barra de cotações`. Depois seguir para **`E4`** (Mercado) testando update direto por cima.
+  1. Fazer staging seletivo das alterações locais (`E2`/`E3`/`E4` + Update In-Place + `MarketPulseStrip`) e push para gerar/validar a build no CI (`versionCode >= 100`) e testar Mercado + Barra de Cotações no MEmu/aparelho.
+  2. Confirmar decisões #1/#2 da Seção 5 e executar **`E5` — Finanças** (`FinanceScreen` + `FinanceEditors`).
