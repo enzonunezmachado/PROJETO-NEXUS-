@@ -48,11 +48,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import com.nexus.app.ui.theme.LocalGlassEnabled
 import com.nexus.app.ui.theme.LocalHazeState
-import androidx.compose.material3.Text
-import com.nexus.app.ui.theme.LocalGlassEnabled
-import com.nexus.app.ui.theme.LocalHazeStateButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
