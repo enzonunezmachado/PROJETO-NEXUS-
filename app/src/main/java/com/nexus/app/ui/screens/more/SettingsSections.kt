@@ -209,33 +209,6 @@ internal fun SettingsGreetingCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Efeito Vidro (Estilo Apple)",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = palette.textPrimary
-                )
-                Text(
-                    text = "Ativa transparência e desfoque em tempo real nos botões",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = palette.textSecondary
-                )
-            }
-            NexusSwitch(
-                checked = visualPrefs.isGlassEffectEnabled,
-                onCheckedChange = NexusVisualPreferencesStore::setGlassEffectEnabled
-            )
-        }
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
                 Text("Exibir saudação no dashboard", style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
                 Text(
                     text = DateTimeUtils.formatGreeting(userNameInput.ifBlank { settings.userName }, greetingTemplateInput),
