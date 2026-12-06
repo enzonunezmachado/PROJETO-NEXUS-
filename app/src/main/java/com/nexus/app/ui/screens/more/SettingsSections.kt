@@ -62,6 +62,33 @@ internal fun SettingsVisualExperienceCard() {
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
+                    text = "Efeito Vidro (Estilo Apple)",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = palette.textPrimary
+                )
+                Text(
+                    text = "Ativa transparência e desfoque em tempo real nos botões",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.textSecondary
+                )
+            }
+            NexusSwitch(
+                checked = visualPrefs.isGlassEffectEnabled,
+                onCheckedChange = NexusVisualPreferencesStore::setGlassEffectEnabled
+            )
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
                     text = "Iluminação ambiente (Ambient Glow)",
                     style = MaterialTheme.typography.titleMedium,
                     color = palette.textPrimary
@@ -174,6 +201,33 @@ internal fun SettingsGreetingCard(
 ) {
     val palette = LocalNexusPalette.current
     NexusCard(modifier = Modifier.fillMaxWidth(), elevated = true) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Efeito Vidro (Estilo Apple)",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = palette.textPrimary
+                )
+                Text(
+                    text = "Ativa transparência e desfoque em tempo real nos botões",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.textSecondary
+                )
+            }
+            NexusSwitch(
+                checked = visualPrefs.isGlassEffectEnabled,
+                onCheckedChange = NexusVisualPreferencesStore::setGlassEffectEnabled
+            )
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+
         Row(
             modifier = Modifier
                 .fillMaxWidth()

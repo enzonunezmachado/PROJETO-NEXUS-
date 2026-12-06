@@ -8,7 +8,11 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.chrisbanes.haze.HazeState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -156,6 +160,8 @@ private val LightPalette = NexusPalette(
 )
 
 val LocalNexusPalette = staticCompositionLocalOf { DarkPalette }
+val LocalGlassEnabled = staticCompositionLocalOf { false }
+val LocalHazeState = staticCompositionLocalOf<HazeState?> { null }
 
 private val NexusTypography = Typography(
     headlineMedium = TextStyle(
@@ -236,7 +242,15 @@ fun NexusTheme(
         )
     }
 
-    CompositionLocalProvider(LocalNexusPalette provides palette) {
+    val visualPrefs by NexusVisualPreferencesStore.state.collectAsStateWithLifecycle()
+    val isGlassEnabled = visualPrefs.isGlassEffectEnabled
+    val hazeState = remember(isGlassEnabled) { if (isGlassEnabled) HazeState() else null }
+
+    CompositionLocalProvider(
+        LocalNexusPalette provides palette,
+        LocalGlassEnabled provides isGlassEnabled,
+        LocalHazeState provides hazeState
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = NexusTypography,

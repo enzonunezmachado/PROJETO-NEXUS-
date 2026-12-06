@@ -50,7 +50,8 @@ data class NexusVisualPrefsState(
     val marketTickerEnabled: Boolean = true,
     val marketTickerMarqueeEnabled: Boolean = true,
     val marketTickerSpeed: MarketTickerSpeed = MarketTickerSpeed.NORMAL,
-    val marketTickerUseFavorites: Boolean = true
+    val marketTickerUseFavorites: Boolean = true,
+    val isGlassEffectEnabled: Boolean = false
 )
 
 object NexusVisualPreferencesStore {
@@ -65,6 +66,7 @@ object NexusVisualPreferencesStore {
     private const val KEY_MARKET_TICKER_MARQUEE = "market_ticker_marquee_enabled"
     private const val KEY_MARKET_TICKER_SPEED = "market_ticker_speed"
     private const val KEY_MARKET_TICKER_USE_FAVORITES = "market_ticker_use_favorites"
+    private const val KEY_GLASS_EFFECT_ENABLED = "is_glass_effect_enabled"
 
     private var prefs: SharedPreferences? = null
 
@@ -105,6 +107,7 @@ object NexusVisualPreferencesStore {
             )
         }.getOrDefault(MarketTickerSpeed.NORMAL)
         val tickerUseFavorites = sp.getBoolean(KEY_MARKET_TICKER_USE_FAVORITES, true)
+        val glassEffectEnabled = sp.getBoolean(KEY_GLASS_EFFECT_ENABLED, false)
 
         _state.value = NexusVisualPrefsState(
             ambientGlowEnabled = glowEnabled,
@@ -116,13 +119,19 @@ object NexusVisualPreferencesStore {
             marketTickerEnabled = tickerEnabled,
             marketTickerMarqueeEnabled = tickerMarquee,
             marketTickerSpeed = tickerSpeed,
-            marketTickerUseFavorites = tickerUseFavorites
+            marketTickerUseFavorites = tickerUseFavorites,
+            isGlassEffectEnabled = glassEffectEnabled
         )
     }
 
     fun setAmbientGlowEnabled(enabled: Boolean) {
         _state.update { it.copy(ambientGlowEnabled = enabled) }
         prefs?.edit()?.putBoolean(KEY_GLOW_ENABLED, enabled)?.apply()
+    }
+
+    fun setGlassEffectEnabled(enabled: Boolean) {
+        _state.update { it.copy(isGlassEffectEnabled = enabled) }
+        prefs?.edit()?.putBoolean(KEY_GLASS_EFFECT_ENABLED, enabled)?.apply()
     }
 
     fun setAmbientGlowIntensity(intensity: AmbientGlowIntensity) {
