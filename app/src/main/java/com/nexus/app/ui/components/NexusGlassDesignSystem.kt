@@ -281,6 +281,7 @@ internal fun appleSpecularBorderBrush(): Brush = Brush.linearGradient(
 )
 
 @OptIn(ExperimentalHazeMaterialsApi::class)
+@Composable
 internal fun Modifier.appleGlassSurface(
     shape: Shape,
     hazeState: HazeState,
