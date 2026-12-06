@@ -50,6 +50,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -63,6 +64,12 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import com.nexus.app.ui.theme.LocalGlassEnabled
+import com.nexus.app.ui.theme.LocalHazeState
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.materials.CupertinoMaterials
+import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nexus.app.ui.theme.LocalNexusPalette
@@ -264,6 +271,47 @@ fun NexusHalftoneSphere(
     )
 }
 
+internal fun appleSpecularBorderBrush(): Brush = Brush.linearGradient(
+    colors = listOf(
+        Color.White.copy(alpha = 0.65f),
+        Color.White.copy(alpha = 0.10f)
+    ),
+    start = Offset.Zero,
+    end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY)
+)
+
+@OptIn(ExperimentalHazeMaterialsApi::class)
+internal fun Modifier.appleGlassSurface(
+    shape: Shape,
+    hazeState: HazeState,
+    isDark: Boolean,
+    elevated: Boolean = false
+): Modifier = this
+    .shadow(
+        elevation = if (elevated) 12.dp else 8.dp,
+        shape = shape,
+        ambientColor = Color.Black.copy(alpha = 0.32f),
+        spotColor = Color.Black.copy(alpha = 0.42f)
+    )
+    .clip(shape)
+    .hazeEffect(
+        state = hazeState,
+        style = CupertinoMaterials.ultraThin()
+    )
+    .background(
+        color = if (isDark) {
+            Color.White.copy(alpha = if (elevated) 0.11f else 0.08f)
+        } else {
+            Color.White.copy(alpha = if (elevated) 0.38f else 0.30f)
+        },
+        shape = shape
+    )
+    .border(
+        width = 1.dp,
+        brush = appleSpecularBorderBrush(),
+        shape = shape
+    )
+
 /**
  * Superfície translúcida monocromática com gradiente especular e borda hairline de 1dp.
  */
@@ -277,6 +325,9 @@ fun NexusGlassSurface(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val palette = LocalNexusPalette.current
+    val isGlassEnabled = LocalGlassEnabled.current
+    val hazeState = LocalHazeState.current
+    val useAppleGlass = isGlassEnabled && hazeState != null
     val fillBrush = remember(palette.isDark, elevated) {
         if (palette.isDark) {
             val topAlpha = if (elevated) 0.13f else 0.085f
@@ -326,9 +377,20 @@ fun NexusGlassSurface(
     }
 
     Box(
-        modifier = interactiveModifier
-            .background(fillBrush, shape)
-            .border(BorderStroke(1.dp, borderBrush), shape)
+        modifier = interactiveModifier.then(
+            if (useAppleGlass) {
+                Modifier.appleGlassSurface(
+                    shape = shape,
+                    hazeState = hazeState!!,
+                    isDark = palette.isDark,
+                    elevated = elevated
+                )
+            } else {
+                Modifier
+                    .background(fillBrush, shape)
+                    .border(BorderStroke(1.dp, borderBrush), shape)
+            }
+        )
     ) {
         Column(
             modifier = Modifier.padding(contentPadding),
@@ -349,6 +411,9 @@ fun NexusGlassPill(
     content: @Composable RowScope.() -> Unit
 ) {
     val palette = LocalNexusPalette.current
+    val isGlassEnabled = LocalGlassEnabled.current
+    val hazeState = LocalHazeState.current
+    val useAppleGlass = isGlassEnabled && hazeState != null && !selected
     val shape = CircleShape
     val bgBrush = remember(palette.isDark, selected) {
         if (selected) {
@@ -387,9 +452,20 @@ fun NexusGlassPill(
 
     Row(
         modifier = baseMod
-            .background(bgBrush, shape)
             .then(
-                if (!selected) Modifier.border(BorderStroke(1.dp, borderColor), shape) else Modifier
+                if (useAppleGlass) {
+                    Modifier.appleGlassSurface(
+                        shape = shape,
+                        hazeState = hazeState!!,
+                        isDark = palette.isDark
+                    )
+                } else {
+                    Modifier
+                        .background(bgBrush, shape)
+                        .then(
+                            if (!selected) Modifier.border(BorderStroke(1.dp, borderColor), shape) else Modifier
+                        )
+                }
             )
             .padding(contentPadding),
         verticalAlignment = Alignment.CenterVertically,
@@ -450,14 +526,28 @@ fun <T> NexusGlassSegmentedControl(
     compact: Boolean = false
 ) {
     val palette = LocalNexusPalette.current
+    val isGlassEnabled = LocalGlassEnabled.current
+    val hazeState = LocalHazeState.current
+    val useAppleGlass = isGlassEnabled && hazeState != null
     val trackColor = if (palette.isDark) Color(0xFF141416).copy(alpha = 0.84f) else palette.surfaceElevated.copy(alpha = 0.88f)
     val borderColor = if (palette.isDark) Color.White.copy(alpha = 0.16f) else palette.border
 
     Box(
         modifier = modifier
             .clip(CircleShape)
-            .background(trackColor, CircleShape)
-            .border(BorderStroke(1.dp, borderColor), CircleShape)
+            .then(
+                if (useAppleGlass) {
+                    Modifier.appleGlassSurface(
+                        shape = CircleShape,
+                        hazeState = hazeState!!,
+                        isDark = palette.isDark
+                    )
+                } else {
+                    Modifier
+                        .background(trackColor, CircleShape)
+                        .border(BorderStroke(1.dp, borderColor), CircleShape)
+                }
+            )
             .padding(if (compact) 3.dp else 4.dp)
     ) {
         Row(
@@ -509,6 +599,9 @@ fun <T> NexusFloatingGlassDock(
     useGeminiOrb: Boolean = false
 ) {
     val palette = LocalNexusPalette.current
+    val isGlassEnabled = LocalGlassEnabled.current
+    val hazeState = LocalHazeState.current
+    val useAppleGlass = isGlassEnabled && hazeState != null
     val dockBrush = remember(palette.isDark) {
         if (palette.isDark) {
             Brush.verticalGradient(
@@ -563,8 +656,20 @@ fun <T> NexusFloatingGlassDock(
                     .weight(1f)
                     .height(58.dp)
                     .clip(RoundedCornerShape(29.dp))
-                    .background(dockBrush, RoundedCornerShape(29.dp))
-                    .border(BorderStroke(1.dp, dockBorder), RoundedCornerShape(29.dp))
+                    .then(
+                        if (useAppleGlass) {
+                            Modifier.appleGlassSurface(
+                                shape = RoundedCornerShape(29.dp),
+                                hazeState = hazeState!!,
+                                isDark = palette.isDark,
+                                elevated = true
+                            )
+                        } else {
+                            Modifier
+                                .background(dockBrush, RoundedCornerShape(29.dp))
+                                .border(BorderStroke(1.dp, dockBorder), RoundedCornerShape(29.dp))
+                        }
+                    )
                     .padding(horizontal = 6.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
@@ -613,25 +718,51 @@ fun <T> NexusFloatingGlassDock(
             }
 
             // Botão orbital tátil destacado à direita
-            Surface(
-                modifier = Modifier
-                    .size(56.dp)
-                    .nexusTactileClickable(pressedScale = 0.92f, onClick = onQuickAction),
-                shape = CircleShape,
-                color = palette.highlight,
-                contentColor = palette.background,
-                shadowElevation = 10.dp
-            ) {
-                Box(contentAlignment = Alignment.Center) {
+            if (useAppleGlass) {
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .appleGlassSurface(
+                            shape = CircleShape,
+                            hazeState = hazeState!!,
+                            isDark = palette.isDark,
+                            elevated = true
+                        )
+                        .nexusTactileClickable(pressedScale = 0.92f, onClick = onQuickAction),
+                    contentAlignment = Alignment.Center
+                ) {
                     if (useGeminiOrb) {
-                        NexusGeminiSparkleIcon(size = 22.dp, tint = palette.background)
+                        NexusGeminiSparkleIcon(size = 22.dp, tint = palette.highlight)
                     } else {
                         Icon(
                             imageVector = Icons.Outlined.Add,
                             contentDescription = "Cadastro rápido",
-                            tint = palette.background,
+                            tint = palette.highlight,
                             modifier = Modifier.size(24.dp)
                         )
+                    }
+                }
+            } else {
+                Surface(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .nexusTactileClickable(pressedScale = 0.92f, onClick = onQuickAction),
+                    shape = CircleShape,
+                    color = palette.highlight,
+                    contentColor = palette.background,
+                    shadowElevation = 10.dp
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        if (useGeminiOrb) {
+                            NexusGeminiSparkleIcon(size = 22.dp, tint = palette.background)
+                        } else {
+                            Icon(
+                                imageVector = Icons.Outlined.Add,
+                                contentDescription = "Cadastro rápido",
+                                tint = palette.background,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
                     }
                 }
             }

@@ -48,7 +48,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.nexus.app.ui.theme.LocalGlassEnabled
+import com.nexus.app.ui.theme.LocalHazeState
+import androidx.compose.material3.Text
+import com.nexus.app.ui.theme.LocalGlassEnabled
+import com.nexus.app.ui.theme.LocalHazeStateButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -361,6 +365,32 @@ fun NexusPrimaryButton(
     leadingIcon: ImageVector? = null
 ) {
     val palette = LocalNexusPalette.current
+    val useAppleGlass = LocalGlassEnabled.current && LocalHazeState.current != null && !isDestructive
+    if (useAppleGlass) {
+        AppleGlassButton(
+            onClick = onClick,
+            modifier = modifier.heightIn(min = 48.dp),
+            enabled = enabled,
+            shape = RoundedCornerShape(16.dp),
+            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp)
+        ) {
+            if (leadingIcon != null) {
+                Icon(
+                    imageVector = leadingIcon,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+            }
+            Text(
+                text = text,
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        return
+    }
     val containerColor = if (isDestructive) palette.danger else palette.highlight
     val contentColor = if (isDestructive) {
         Color.White
@@ -409,6 +439,34 @@ fun NexusSecondaryButton(
     leadingIcon: ImageVector? = null
 ) {
     val palette = LocalNexusPalette.current
+    val useAppleGlass = LocalGlassEnabled.current && LocalHazeState.current != null
+    if (useAppleGlass) {
+        AppleGlassButton(
+            onClick = onClick,
+            modifier = modifier.heightIn(min = 48.dp),
+            enabled = enabled,
+            shape = RoundedCornerShape(16.dp),
+            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp)
+        ) {
+            if (leadingIcon != null) {
+                Icon(
+                    imageVector = leadingIcon,
+                    contentDescription = null,
+                    tint = palette.textPrimary,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+            }
+            Text(
+                text = text,
+                style = MaterialTheme.typography.titleSmall,
+                color = palette.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        return
+    }
     val borderColor = if (palette.isDark) Color.White.copy(alpha = 0.18f) else palette.border
     OutlinedButton(
         onClick = onClick,

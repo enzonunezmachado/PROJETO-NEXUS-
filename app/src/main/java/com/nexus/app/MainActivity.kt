@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -329,15 +330,7 @@ private fun NexusAppRoot(
 
         Box(modifier = Modifier.fillMaxSize()) {
             Scaffold(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .then(
-                        if (isGlassEnabled && hazeState != null) {
-                            Modifier.hazeSource(hazeState)
-                        } else {
-                            Modifier
-                        }
-                    ),
+                modifier = Modifier.fillMaxSize(),
                 containerColor = palette.background,
                 snackbarHost = {
                     SnackbarHost(
@@ -370,6 +363,14 @@ private fun NexusAppRoot(
             ) { innerPadding ->
                 val contentModifier = Modifier
                     .fillMaxSize()
+                    .background(palette.background)
+                    .then(
+                        if (isGlassEnabled && hazeState != null) {
+                            Modifier.hazeSource(hazeState)
+                        } else {
+                            Modifier
+                        }
+                    )
                     .padding(innerPadding)
 
                 if (subRoute != SubRoute.None) {

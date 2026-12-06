@@ -4,8 +4,6 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -28,11 +26,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
@@ -40,11 +33,7 @@ import androidx.compose.ui.unit.dp
 import com.nexus.app.ui.theme.LocalGlassEnabled
 import com.nexus.app.ui.theme.LocalHazeState
 import com.nexus.app.ui.theme.LocalNexusPalette
-import dev.chrisbanes.haze.hazeEffect
-import dev.chrisbanes.haze.materials.CupertinoMaterials
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun AppleGlassButton(
     onClick: () -> Unit,
@@ -89,17 +78,6 @@ fun AppleGlassButton(
         label = "AppleGlassButtonScale"
     )
 
-    val specularBorderBrush = remember {
-        Brush.linearGradient(
-            colors = listOf(
-                Color.White.copy(alpha = 0.65f),
-                Color.White.copy(alpha = 0.10f)
-            ),
-            start = Offset.Zero,
-            end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY)
-        )
-    }
-
     Box(
         modifier = modifier
             .graphicsLayer {
@@ -107,28 +85,11 @@ fun AppleGlassButton(
                 scaleY = scale
                 alpha = if (enabled) 1f else 0.55f
             }
-            .shadow(
-                elevation = 10.dp,
+            .appleGlassSurface(
                 shape = shape,
-                ambientColor = Color.Black.copy(alpha = 0.35f),
-                spotColor = Color.Black.copy(alpha = 0.45f)
-            )
-            .clip(shape)
-            .hazeEffect(
-                state = hazeState,
-                style = CupertinoMaterials.ultraThin()
-            )
-            .background(
-                color = if (palette.isDark) {
-                    Color.White.copy(alpha = 0.08f)
-                } else {
-                    Color.White.copy(alpha = 0.32f)
-                }
-            )
-            .border(
-                width = 1.dp,
-                brush = specularBorderBrush,
-                shape = shape
+                hazeState = hazeState,
+                isDark = palette.isDark,
+                elevated = true
             )
             .clickable(
                 interactionSource = interactionSource,
