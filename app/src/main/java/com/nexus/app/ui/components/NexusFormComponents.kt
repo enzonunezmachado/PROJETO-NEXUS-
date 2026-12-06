@@ -49,8 +49,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import com.nexus.app.ui.theme.LocalBackdrop
 import com.nexus.app.ui.theme.LocalGlassEnabled
-import com.nexus.app.ui.theme.LocalHazeState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -363,7 +363,7 @@ fun NexusPrimaryButton(
     leadingIcon: ImageVector? = null
 ) {
     val palette = LocalNexusPalette.current
-    val useAppleGlass = LocalGlassEnabled.current && LocalHazeState.current != null && !isDestructive
+    val useAppleGlass = LocalGlassEnabled.current && LocalBackdrop.current != null && !isDestructive
     if (useAppleGlass) {
         AppleGlassButton(
             onClick = onClick,
@@ -437,7 +437,7 @@ fun NexusSecondaryButton(
     leadingIcon: ImageVector? = null
 ) {
     val palette = LocalNexusPalette.current
-    val useAppleGlass = LocalGlassEnabled.current && LocalHazeState.current != null
+    val useAppleGlass = LocalGlassEnabled.current && LocalBackdrop.current != null
     if (useAppleGlass) {
         AppleGlassButton(
             onClick = onClick,

@@ -12,7 +12,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.chrisbanes.haze.HazeState
+import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -161,7 +162,7 @@ private val LightPalette = NexusPalette(
 
 val LocalNexusPalette = staticCompositionLocalOf { DarkPalette }
 val LocalGlassEnabled = staticCompositionLocalOf { false }
-val LocalHazeState = staticCompositionLocalOf<HazeState?> { null }
+val LocalBackdrop = staticCompositionLocalOf<LayerBackdrop?> { null }
 
 private val NexusTypography = Typography(
     headlineMedium = TextStyle(
@@ -244,12 +245,12 @@ fun NexusTheme(
 
     val visualPrefs by NexusVisualPreferencesStore.state.collectAsStateWithLifecycle()
     val isGlassEnabled = visualPrefs.isGlassEffectEnabled
-    val hazeState = remember(isGlassEnabled) { if (isGlassEnabled) HazeState() else null }
+    val backdrop = if (isGlassEnabled) rememberLayerBackdrop() else null
 
     CompositionLocalProvider(
         LocalNexusPalette provides palette,
         LocalGlassEnabled provides isGlassEnabled,
-        LocalHazeState provides hazeState
+        LocalBackdrop provides backdrop
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

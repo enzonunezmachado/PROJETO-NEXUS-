@@ -30,8 +30,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.nexus.app.ui.theme.LocalBackdrop
 import com.nexus.app.ui.theme.LocalGlassEnabled
-import com.nexus.app.ui.theme.LocalHazeState
 import com.nexus.app.ui.theme.LocalNexusPalette
 
 @Composable
@@ -45,10 +45,10 @@ fun AppleGlassButton(
     content: @Composable RowScope.() -> Unit
 ) {
     val isGlassEnabled = LocalGlassEnabled.current
-    val hazeState = LocalHazeState.current
+    val backdrop = LocalBackdrop.current
     val palette = LocalNexusPalette.current
 
-    if (!isGlassEnabled || hazeState == null) {
+    if (!isGlassEnabled || backdrop == null) {
         Button(
             onClick = onClick,
             modifier = modifier.defaultMinSize(minHeight = 48.dp),
@@ -87,7 +87,7 @@ fun AppleGlassButton(
             }
             .appleGlassSurface(
                 shape = shape,
-                hazeState = hazeState,
+                backdrop = backdrop,
                 isDark = palette.isDark,
                 elevated = true
             )

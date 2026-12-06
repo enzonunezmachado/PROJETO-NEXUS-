@@ -63,10 +63,10 @@ import com.nexus.app.ui.navigation.toBackSubRouteKind
 import com.nexus.app.ui.screens.GeminiSmartInputSheet
 import com.nexus.app.ui.screens.finance.FinanceHubSegment
 import com.nexus.app.ui.theme.LocalNexusPalette
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.nexus.app.ui.theme.LocalBackdrop
 import com.nexus.app.ui.theme.LocalGlassEnabled
-import com.nexus.app.ui.theme.LocalHazeState
 import com.nexus.app.ui.theme.NexusTheme
-import dev.chrisbanes.haze.hazeSource
 import com.nexus.app.ui.theme.NexusVisualPreferencesStore
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -326,7 +326,7 @@ private fun NexusAppRoot(
         }
 
         val isGlassEnabled = LocalGlassEnabled.current
-        val hazeState = LocalHazeState.current
+        val backdrop = LocalBackdrop.current
 
         Box(modifier = Modifier.fillMaxSize()) {
             Scaffold(
@@ -365,8 +365,8 @@ private fun NexusAppRoot(
                     .fillMaxSize()
                     .background(palette.background)
                     .then(
-                        if (isGlassEnabled && hazeState != null) {
-                            Modifier.hazeSource(hazeState)
+                        if (isGlassEnabled && backdrop != null) {
+                            Modifier.layerBackdrop(backdrop)
                         } else {
                             Modifier
                         }

@@ -64,12 +64,13 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.effects.vibrancy
+import com.nexus.app.ui.theme.LocalBackdrop
 import com.nexus.app.ui.theme.LocalGlassEnabled
-import com.nexus.app.ui.theme.LocalHazeState
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeEffect
-import dev.chrisbanes.haze.materials.CupertinoMaterials
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nexus.app.ui.theme.LocalNexusPalette
@@ -280,32 +281,40 @@ internal fun appleSpecularBorderBrush(): Brush = Brush.linearGradient(
     end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY)
 )
 
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 internal fun Modifier.appleGlassSurface(
     shape: Shape,
-    hazeState: HazeState,
+    backdrop: LayerBackdrop,
     isDark: Boolean,
     elevated: Boolean = false
 ): Modifier = this
     .shadow(
         elevation = if (elevated) 12.dp else 8.dp,
         shape = shape,
-        ambientColor = Color.Black.copy(alpha = 0.32f),
-        spotColor = Color.Black.copy(alpha = 0.42f)
+        ambientColor = Color.Black.copy(alpha = 0.35f),
+        spotColor = Color.Black.copy(alpha = 0.45f)
     )
-    .clip(shape)
-    .hazeEffect(
-        state = hazeState,
-        style = CupertinoMaterials.ultraThin()
-    )
-    .background(
-        color = if (isDark) {
-            Color.White.copy(alpha = if (elevated) 0.11f else 0.08f)
-        } else {
-            Color.White.copy(alpha = if (elevated) 0.38f else 0.30f)
+    .drawBackdrop(
+        backdrop = backdrop,
+        shape = { shape },
+        effects = {
+            vibrancy()
+            blur(if (elevated) 4.dp.toPx() else 3.dp.toPx())
+            lens(
+                refractionHeight = 12.dp.toPx(),
+                refractionAmount = 24.dp.toPx(),
+                chromaticAberration = true
+            )
         },
-        shape = shape
+        onDrawSurface = {
+            drawRect(
+                if (isDark) {
+                    Color.White.copy(alpha = if (elevated) 0.06f else 0.04f)
+                } else {
+                    Color.White.copy(alpha = if (elevated) 0.28f else 0.20f)
+                }
+            )
+        }
     )
     .border(
         width = 1.dp,
@@ -327,8 +336,8 @@ fun NexusGlassSurface(
 ) {
     val palette = LocalNexusPalette.current
     val isGlassEnabled = LocalGlassEnabled.current
-    val hazeState = LocalHazeState.current
-    val useAppleGlass = isGlassEnabled && hazeState != null
+    val backdrop = LocalBackdrop.current
+    val useAppleGlass = isGlassEnabled && backdrop != null
     val fillBrush = remember(palette.isDark, elevated) {
         if (palette.isDark) {
             val topAlpha = if (elevated) 0.13f else 0.085f
@@ -382,7 +391,7 @@ fun NexusGlassSurface(
             if (useAppleGlass) {
                 Modifier.appleGlassSurface(
                     shape = shape,
-                    hazeState = hazeState!!,
+                    backdrop = backdrop!!,
                     isDark = palette.isDark,
                     elevated = elevated
                 )
@@ -413,8 +422,8 @@ fun NexusGlassPill(
 ) {
     val palette = LocalNexusPalette.current
     val isGlassEnabled = LocalGlassEnabled.current
-    val hazeState = LocalHazeState.current
-    val useAppleGlass = isGlassEnabled && hazeState != null && !selected
+    val backdrop = LocalBackdrop.current
+    val useAppleGlass = isGlassEnabled && backdrop != null && !selected
     val shape = CircleShape
     val bgBrush = remember(palette.isDark, selected) {
         if (selected) {
@@ -457,7 +466,7 @@ fun NexusGlassPill(
                 if (useAppleGlass) {
                     Modifier.appleGlassSurface(
                         shape = shape,
-                        hazeState = hazeState!!,
+                        backdrop = backdrop!!,
                         isDark = palette.isDark
                     )
                 } else {
@@ -528,8 +537,8 @@ fun <T> NexusGlassSegmentedControl(
 ) {
     val palette = LocalNexusPalette.current
     val isGlassEnabled = LocalGlassEnabled.current
-    val hazeState = LocalHazeState.current
-    val useAppleGlass = isGlassEnabled && hazeState != null
+    val backdrop = LocalBackdrop.current
+    val useAppleGlass = isGlassEnabled && backdrop != null
     val trackColor = if (palette.isDark) Color(0xFF141416).copy(alpha = 0.84f) else palette.surfaceElevated.copy(alpha = 0.88f)
     val borderColor = if (palette.isDark) Color.White.copy(alpha = 0.16f) else palette.border
 
@@ -540,7 +549,7 @@ fun <T> NexusGlassSegmentedControl(
                 if (useAppleGlass) {
                     Modifier.appleGlassSurface(
                         shape = CircleShape,
-                        hazeState = hazeState!!,
+                        backdrop = backdrop!!,
                         isDark = palette.isDark
                     )
                 } else {
@@ -601,8 +610,8 @@ fun <T> NexusFloatingGlassDock(
 ) {
     val palette = LocalNexusPalette.current
     val isGlassEnabled = LocalGlassEnabled.current
-    val hazeState = LocalHazeState.current
-    val useAppleGlass = isGlassEnabled && hazeState != null
+    val backdrop = LocalBackdrop.current
+    val useAppleGlass = isGlassEnabled && backdrop != null
     val dockBrush = remember(palette.isDark) {
         if (palette.isDark) {
             Brush.verticalGradient(
@@ -661,7 +670,7 @@ fun <T> NexusFloatingGlassDock(
                         if (useAppleGlass) {
                             Modifier.appleGlassSurface(
                                 shape = RoundedCornerShape(29.dp),
-                                hazeState = hazeState!!,
+                                backdrop = backdrop!!,
                                 isDark = palette.isDark,
                                 elevated = true
                             )
@@ -725,7 +734,7 @@ fun <T> NexusFloatingGlassDock(
                         .size(56.dp)
                         .appleGlassSurface(
                             shape = CircleShape,
-                            hazeState = hazeState!!,
+                            backdrop = backdrop!!,
                             isDark = palette.isDark,
                             elevated = true
                         )
