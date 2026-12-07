@@ -4,41 +4,53 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.speech.RecognizerIntent
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,9 +60,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -66,10 +83,12 @@ import com.nexus.app.data.ai.appfunctions.NexusAiLaunchRequest
 import com.nexus.app.data.db.entity.CategoryEntity
 import com.nexus.app.data.db.entity.CreditCardEntity
 import com.nexus.app.ui.components.NexusGeminiSparkleIcon
+import com.nexus.app.ui.components.NexusAmbientHalftoneBackground
+import com.nexus.app.ui.components.NexusGlassPill
+import com.nexus.app.ui.components.NexusHalftoneSphere
 import com.nexus.app.ui.theme.LocalNexusPalette
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NexusAiSheet(
     aiService: NexusAiService,
@@ -85,7 +104,7 @@ fun NexusAiSheet(
 ) {
     val palette = LocalNexusPalette.current
     val scope = rememberCoroutineScope()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    BackHandler(onBack = onDismiss)
 
     var activeMode by remember(launchRequest) {
         mutableStateOf(launchRequest?.mode ?: NexusAiTabMode.SMART_INPUT)
@@ -221,28 +240,64 @@ fun NexusAiSheet(
         }
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        sheetMaxWidth = 640.dp,
-        containerColor = if (palette.isDark) Color(0xFF0E0E10) else palette.surface,
+    val hasResult = (activeMode == NexusAiTabMode.SMART_INPUT && previewPlan != null) ||
+        (activeMode == NexusAiTabMode.PRIVATE_QUERY && queryAnswer != null)
+
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = palette.background,
         contentColor = palette.textPrimary
     ) {
         Box(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.TopCenter
         ) {
+            NexusAmbientHalftoneBackground(
+                seed = 7,
+                modifier = Modifier.alpha(0.26f)
+            )
+
             Column(
                 modifier = Modifier
                     .widthIn(max = 640.dp)
-                    .fillMaxWidth()
+                    .fillMaxSize()
+                    .statusBarsPadding()
                     .imePadding()
                     .navigationBarsPadding()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp)
+                    .padding(horizontal = 20.dp, vertical = 12.dp)
                     .padding(bottom = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    NexusGlassPill(
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        onClick = onDismiss
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                            contentDescription = "Voltar",
+                            tint = palette.textPrimary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Voltar",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = palette.textPrimary
+                        )
+                    }
+                    Text(
+                        text = if (isBusy) "Processando..." else "NEXUS IA",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (isBusy) palette.info else palette.textSecondary
+                    )
+                }
+
                 // Cabeçalho + status dinâmico do modelo + Memória + API Key
                 AiSheetHeaderBar(
                     hasSavedKey = hasSavedKey,
@@ -251,6 +306,14 @@ fun NexusAiSheet(
                     showApiKeyPanel = showApiKeyPanel,
                     onOpenMemory = { showMemoryDialog = true },
                     onToggleApiKeyPanel = { showApiKeyPanel = !showApiKeyPanel }
+                )
+
+                // Núcleo Halftone vivo da IA no centro da tela
+                AiHalftoneCoreOrb(
+                    isBusy = isBusy,
+                    isComposing = promptText.isNotBlank(),
+                    compact = hasResult || showApiKeyPanel,
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
                 )
 
                 // Alternador de Modo: Criar (Entrada) | Consultar (Privado)
@@ -550,6 +613,108 @@ fun NexusAiSheet(
                 )
             },
             onNotify = onNotify
+        )
+    }
+}
+
+@Composable
+private fun AiHalftoneCoreOrb(
+    isBusy: Boolean,
+    isComposing: Boolean,
+    compact: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalNexusPalette.current
+    val orbSize by animateDpAsState(
+        targetValue = if (compact) 104.dp else 156.dp,
+        animationSpec = spring(dampingRatio = 0.78f, stiffness = 280f),
+        label = "AiOrbSize"
+    )
+    val transition = rememberInfiniteTransition(label = "AiOrbTransition")
+    val ringRotation by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = if (isBusy) 2200 else 9000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "AiOrbRingRotation"
+    )
+    val pulseFactor by transition.animateFloat(
+        initialValue = 0.96f,
+        targetValue = 1.06f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = if (isBusy) 720 else 2400, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "AiOrbPulse"
+    )
+    val activeScale by animateFloatAsState(
+        targetValue = when {
+            isBusy -> pulseFactor
+            isComposing -> 1.02f
+            else -> 1f
+        },
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 320f),
+        label = "AiOrbScale"
+    )
+    val glowAlpha by animateFloatAsState(
+        targetValue = when {
+            isBusy -> 0.34f
+            isComposing -> 0.18f
+            else -> 0.10f
+        },
+        animationSpec = tween(durationMillis = 360),
+        label = "AiOrbGlowAlpha"
+    )
+    val ringColor = if (isBusy) palette.info else palette.highlight
+
+    Box(
+        modifier = modifier
+            .size(orbSize + 24.dp)
+            .graphicsLayer {
+                scaleX = activeScale
+                scaleY = activeScale
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        ringColor.copy(alpha = glowAlpha),
+                        Color.Transparent
+                    )
+                ),
+                radius = size.minDimension / 2f
+            )
+            if (isBusy || isComposing) {
+                val stroke = Stroke(width = if (isBusy) 2.2.dp.toPx() else 1.2.dp.toPx(), cap = StrokeCap.Round)
+                drawArc(
+                    color = ringColor.copy(alpha = if (isBusy) 0.78f else 0.30f),
+                    startAngle = ringRotation,
+                    sweepAngle = if (isBusy) 110f else 75f,
+                    useCenter = false,
+                    style = stroke
+                )
+                drawArc(
+                    color = ringColor.copy(alpha = if (isBusy) 0.45f else 0.18f),
+                    startAngle = ringRotation + 180f,
+                    sweepAngle = if (isBusy) 90f else 55f,
+                    useCenter = false,
+                    style = stroke
+                )
+            }
+        }
+
+        NexusHalftoneSphere(
+            modifier = Modifier.size(orbSize),
+            spacingDp = if (compact) 8.5.dp else 10.dp,
+            maxDotRadiusDp = if (compact) 3.1.dp else 3.8.dp,
+            minDotRadiusDp = 0.55.dp,
+            animateBreathing = true,
+            cycleDurationMs = if (isBusy) 1350 else if (isComposing) 3000 else 5200,
+            waveAmplitude = if (isBusy) 0.16f else if (isComposing) 0.11f else 0.085f
         )
     }
 }

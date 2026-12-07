@@ -191,7 +191,9 @@ fun NexusHalftoneSphere(
     maxDotRadiusDp: Dp = 4.1.dp,
     minDotRadiusDp: Dp = 0.65.dp,
     animateBreathing: Boolean = true,
-    dotColor: Color? = null
+    dotColor: Color? = null,
+    cycleDurationMs: Int = 5200,
+    waveAmplitude: Float = 0.085f
 ) {
     val palette = LocalNexusPalette.current
     val context = LocalContext.current
@@ -205,7 +207,7 @@ fun NexusHalftoneSphere(
             initialValue = 0f,
             targetValue = (2.0 * PI).toFloat(),
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 5200, easing = LinearEasing),
+                animation = tween(durationMillis = cycleDurationMs.coerceAtLeast(600), easing = LinearEasing),
                 repeatMode = RepeatMode.Restart
             ),
             label = "HalftonePhase"
@@ -265,7 +267,7 @@ fun NexusHalftoneSphere(
                 val phase = phaseState.value
                 for (i in 0 until count) {
                     val wave = if (effectiveAnimate) {
-                        sin((phase - norms[i] * 4.4f).toDouble()).toFloat() * 0.085f
+                        sin((phase - norms[i] * 4.4f).toDouble()).toFloat() * waveAmplitude
                     } else {
                         0f
                     }
