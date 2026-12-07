@@ -312,13 +312,38 @@ fun WidgetsHubScreen(
     val widgetSpecs = remember {
         listOf(
             WidgetCatalogSpec(
+                title = "NEXUS — IA Dinâmico",
+                description = "Briefing inteligente configurável por prompt com atualização periódica, capa de evento e checkboxes interativos.",
+                receiverClassName = "com.nexus.app.widgets.AiDynamicWidgetReceiver"
+            ),
+            WidgetCatalogSpec(
+                title = "NEXUS — Eventos & Capas",
+                description = "Próximos eventos com foto de capa arredondada, contagem regressiva e local.",
+                receiverClassName = "com.nexus.app.widgets.EventsWidgetReceiver"
+            ),
+            WidgetCatalogSpec(
+                title = "NEXUS — Barra Rápida 4x1",
+                description = "Dock compacto em 1 linha com blocos configuráveis de Tarefas, Agenda, Evento, Caixa e atalho IA.",
+                receiverClassName = "com.nexus.app.widgets.PulseBarWidgetReceiver"
+            ),
+            WidgetCatalogSpec(
+                title = "NEXUS — Mercado 4x1",
+                description = "Até 3 ativos favoritos com preço, variação e mini-gráfico sparkline.",
+                receiverClassName = "com.nexus.app.widgets.MarketBarWidgetReceiver"
+            ),
+            WidgetCatalogSpec(
+                title = "NEXUS — Barra NEXUS IA",
+                description = "Barra direta com esfera Halftone Orbit e atalhos para Criar, Consultar e Voz.",
+                receiverClassName = "com.nexus.app.widgets.AiBarWidgetReceiver"
+            ),
+            WidgetCatalogSpec(
                 title = "NEXUS — Meu Dia",
                 description = "Data de hoje, compromissos, tarefas com prazo hoje, contagem de pendentes/concluídas e atalhos diretos.",
                 receiverClassName = "com.nexus.app.widgets.MyDayWidgetReceiver"
             ),
             WidgetCatalogSpec(
                 title = "NEXUS — Minhas Tarefas",
-                description = "Lista priorizada por urgência e prazo com conclusão em 2 etapas diretamente no widget e bloqueio de tarefas bloqueadas.",
+                description = "Lista priorizada por urgência e prazo com conclusão em 2 etapas diretamente no widget e barra de prioridade.",
                 receiverClassName = "com.nexus.app.widgets.MyTasksWidgetReceiver"
             ),
             WidgetCatalogSpec(
@@ -328,7 +353,7 @@ fun WidgetsHubScreen(
             ),
             WidgetCatalogSpec(
                 title = "NEXUS — Resumo NEXUS",
-                description = "Painel consolidado de tarefas, compromissos, eventos, vencimentos e metas financeiras.",
+                description = "Painel consolidado com miniatura da capa do próximo evento, tarefas, compromissos, vencimentos e metas.",
                 receiverClassName = "com.nexus.app.widgets.NexusSummaryWidgetReceiver"
             )
         )
@@ -374,9 +399,10 @@ fun WidgetsHubScreen(
                 val component = remember(spec.receiverClassName, context) {
                     ComponentName(context.packageName, spec.receiverClassName)
                 }
-                val activeCount = remember(component, appWidgetManager) {
-                    runCatching { appWidgetManager.getAppWidgetIds(component).size }.getOrDefault(0)
+                val activeIds = remember(component, appWidgetManager) {
+                    runCatching { appWidgetManager.getAppWidgetIds(component).toList() }.getOrDefault(emptyList())
                 }
+                val activeCount = activeIds.size
                 NexusCard(modifier = Modifier.fillMaxWidth(), elevated = true) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -403,25 +429,44 @@ fun WidgetsHubScreen(
                         color = palette.textSecondary
                     )
                     Spacer(modifier = Modifier.height(12.dp))
-                    NexusSecondaryButton(
-                        text = if (supportsPinning) "Fixar na tela inicial" else "Como adicionar na tela inicial",
-                        leadingIcon = Icons.Outlined.Widgets,
-                        onClick = {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && supportsPinning) {
-                                val requested = runCatching {
-                                    appWidgetManager.requestPinAppWidget(component, null, null)
-                                }.getOrDefault(false)
-                                if (requested) {
-                                    onNotifyMessage("Solicitação enviada ao launcher do Android")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        NexusSecondaryButton(
+                            text = if (supportsPinning) "Fixar na tela inicial" else "Como adicionar",
+                            leadingIcon = Icons.Outlined.Widgets,
+                            onClick = {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && supportsPinning) {
+                                    val requested = runCatching {
+                                        appWidgetManager.requestPinAppWidget(component, null, null)
+                                    }.getOrDefault(false)
+                                    if (requested) {
+                                        onNotifyMessage("Solicitação enviada ao launcher do Android")
+                                    } else {
+                                        onNotifyMessage("Este launcher não permitiu fixar automaticamente; adicione pela tela inicial.")
+                                    }
                                 } else {
-                                    onNotifyMessage("Este launcher não permitiu fixar automaticamente; adicione pela tela inicial.")
+                                    onNotifyMessage("Pressione e segure na tela inicial do Android → Widgets → NEXUS.")
                                 }
-                            } else {
-                                onNotifyMessage("Pressione e segure na tela inicial do Android → Widgets → NEXUS.")
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (activeIds.isNotEmpty() && spec.receiverClassName != "com.nexus.app.widgets.AiBarWidgetReceiver") {
+                            NexusSecondaryButton(
+                                text = "Configurar",
+                                onClick = {
+                                    context.startActivity(
+                                        com.nexus.app.widgets.NexusWidgetNavigation.openWidgetConfigIntent(
+                                            context = context,
+                                            appWidgetId = activeIds.first()
+                                        )
+                                    )
+                                },
+                                modifier = Modifier.weight(0.7f)
+                            )
+                        }
+                    }
                 }
             }
 
@@ -434,7 +479,7 @@ fun WidgetsHubScreen(
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "1. Pressione e segure uma área vazia da tela inicial do Android.\n2. Toque em Widgets e procure por NEXUS.\n3. Arraste um dos 4 widgets (Meu Dia, Minhas Tarefas, Financeiro ou Resumo NEXUS).\n4. Redimensione livremente e toque no ícone de engrenagem no widget para configurar modo compacto e seções.",
+                        text = "1. Pressione e segure uma área vazia da tela inicial do Android.\n2. Toque em Widgets e procure por NEXUS.\n3. Escolha entre os 9 widgets (IA Dinâmico, Eventos & Capas, Barra Rápida 4x1, Mercado 4x1, Barra NEXUS IA, Meu Dia, Minhas Tarefas, Financeiro ou Resumo NEXUS).\n4. Redimensione livremente e toque no ícone de engrenagem no widget (ou em Configurar acima) para personalizar.",
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.textSecondary
                     )

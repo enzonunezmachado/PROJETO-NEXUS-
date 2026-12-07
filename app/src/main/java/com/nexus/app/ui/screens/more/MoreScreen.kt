@@ -61,7 +61,7 @@ fun MoreScreen(
         Triple(Icons.Outlined.DashboardCustomize, "Personalizar Dashboard", "Ative, oculte, reordene blocos e ajuste a tela inicial") to onOpenCustomizeDashboard,
         Triple(Icons.Outlined.FormatQuote, "Biblioteca de Frases", "Frases diárias personalizadas, rotação offline e importação") to onOpenQuoteLibrary,
         Triple(Icons.Outlined.NotificationsActive, "Assistente de Rotina e Notificações", "Briefing diário, revisão noturna, horário de silêncio e lembretes") to onOpenRoutineAssistant,
-        Triple(Icons.Outlined.Widgets, "Widgets da Tela Inicial", "Adicione e sincronize os 4 widgets do NEXUS na tela do aparelho") to onOpenWidgets
+        Triple(Icons.Outlined.Widgets, "Widgets da Tela Inicial", "Adicione, configure e sincronize os 9 widgets do NEXUS na tela do aparelho") to onOpenWidgets
     )
     val dataEntries = listOf(
         Triple(Icons.Outlined.Search, "Pesquisa global", "Encontre tarefas, objetivos, projetos, eventos, compromissos e finanças") to onOpenSearch,
