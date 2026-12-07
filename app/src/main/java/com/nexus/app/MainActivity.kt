@@ -63,8 +63,11 @@ import com.nexus.app.ui.navigation.toBackSubRouteKind
 import com.nexus.app.ui.screens.GeminiSmartInputSheet
 import com.nexus.app.ui.screens.finance.FinanceHubSegment
 import com.nexus.app.ui.theme.LocalNexusPalette
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.nexus.app.ui.theme.LocalBackdrop
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import com.nexus.app.ui.theme.LocalGlassBackdrop
 import com.nexus.app.ui.theme.LocalGlassEnabled
 import com.nexus.app.ui.theme.NexusTheme
 import com.nexus.app.ui.theme.NexusVisualPreferencesStore
@@ -326,7 +329,7 @@ private fun NexusAppRoot(
         }
 
         val isGlassEnabled = LocalGlassEnabled.current
-        val backdrop = LocalBackdrop.current
+        val glassBackdrop = LocalGlassBackdrop.current
 
         Box(modifier = Modifier.fillMaxSize()) {
             Scaffold(
@@ -365,8 +368,17 @@ private fun NexusAppRoot(
                     .fillMaxSize()
                     .background(palette.background)
                     .then(
-                        if (isGlassEnabled && backdrop != null) {
-                            Modifier.layerBackdrop(backdrop)
+                        if (isGlassEnabled && glassBackdrop != null) {
+                            Modifier
+                                .onGloballyPositioned { coords ->
+                                    glassBackdrop.contentOriginInRoot = coords.positionInRoot()
+                                }
+                                .drawWithContent {
+                                    glassBackdrop.layer.record {
+                                        this@drawWithContent.drawContent()
+                                    }
+                                    drawLayer(glassBackdrop.layer)
+                                }
                         } else {
                             Modifier
                         }

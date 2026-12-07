@@ -8,13 +8,17 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.kyant.backdrop.backdrops.LayerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.rememberGraphicsLayer
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -160,9 +164,14 @@ private val LightPalette = NexusPalette(
     )
 )
 
+@Stable
+class NexusGlassBackdropState(val layer: GraphicsLayer) {
+    var contentOriginInRoot by mutableStateOf(Offset.Zero)
+}
+
 val LocalNexusPalette = staticCompositionLocalOf { DarkPalette }
 val LocalGlassEnabled = staticCompositionLocalOf { false }
-val LocalBackdrop = staticCompositionLocalOf<LayerBackdrop?> { null }
+val LocalGlassBackdrop = staticCompositionLocalOf<NexusGlassBackdropState?> { null }
 
 private val NexusTypography = Typography(
     headlineMedium = TextStyle(
@@ -245,12 +254,13 @@ fun NexusTheme(
 
     val visualPrefs by NexusVisualPreferencesStore.state.collectAsStateWithLifecycle()
     val isGlassEnabled = visualPrefs.isGlassEffectEnabled
-    val backdrop = if (isGlassEnabled) rememberLayerBackdrop() else null
+    val glassLayer = if (isGlassEnabled) rememberGraphicsLayer() else null
+    val glassBackdrop = remember(glassLayer) { glassLayer?.let { NexusGlassBackdropState(it) } }
 
     CompositionLocalProvider(
         LocalNexusPalette provides palette,
         LocalGlassEnabled provides isGlassEnabled,
-        LocalBackdrop provides backdrop
+        LocalGlassBackdrop provides glassBackdrop
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

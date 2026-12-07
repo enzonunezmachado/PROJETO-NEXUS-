@@ -9,6 +9,10 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import android.graphics.RenderEffect
+import android.graphics.RuntimeShader
+import android.graphics.Shader
+import android.os.Build
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -44,11 +48,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -56,21 +63,22 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import com.kyant.backdrop.backdrops.LayerBackdrop
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.effects.vibrancy
-import com.nexus.app.ui.theme.LocalBackdrop
+import com.nexus.app.ui.theme.LocalGlassBackdrop
 import com.nexus.app.ui.theme.LocalGlassEnabled
+import com.nexus.app.ui.theme.NexusGlassBackdropState
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nexus.app.ui.theme.LocalNexusPalette
@@ -272,55 +280,128 @@ fun NexusHalftoneSphere(
     )
 }
 
+private const val LIQUID_GLASS_AGSL = """
+uniform shader content;
+uniform float2 resolution;
+
+half4 main(float2 fragCoord) {
+    float2 uv = fragCoord / max(resolution, float2(1.0));
+    float2 centered = uv - 0.5;
+    float edgeX = smoothstep(0.32, 0.5, abs(centered.x));
+    float edgeY = smoothstep(0.28, 0.5, abs(centered.y));
+    float edge = clamp(max(edgeX, edgeY), 0.0, 1.0);
+
+    float2 offset = centered * edge * 18.0;
+    float2 chroma = centered * edge * 3.5;
+
+    half r = content.eval(fragCoord - offset - chroma).r;
+    half g = content.eval(fragCoord - offset).g;
+    half b = content.eval(fragCoord - offset + chroma).b;
+    half a = content.eval(fragCoord - offset).a;
+
+    float rim = smoothstep(0.42, 0.5, max(abs(centered.x), abs(centered.y)));
+    half3 color = half3(r, g, b) + half3(rim * 0.08);
+    return half4(color, a);
+}
+"""
+
 internal fun appleSpecularBorderBrush(): Brush = Brush.linearGradient(
     colors = listOf(
-        Color.White.copy(alpha = 0.65f),
-        Color.White.copy(alpha = 0.10f)
+        Color.White.copy(alpha = 0.72f),
+        Color.White.copy(alpha = 0.14f),
+        Color.White.copy(alpha = 0.34f)
     ),
     start = Offset.Zero,
     end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY)
 )
 
 @Composable
-internal fun Modifier.appleGlassSurface(
-    shape: Shape,
-    backdrop: LayerBackdrop,
-    isDark: Boolean,
-    elevated: Boolean = false
-): Modifier = this
-    .shadow(
-        elevation = if (elevated) 12.dp else 8.dp,
-        shape = shape,
-        ambientColor = Color.Black.copy(alpha = 0.35f),
-        spotColor = Color.Black.copy(alpha = 0.45f)
-    )
-    .drawBackdrop(
-        backdrop = backdrop,
-        shape = { shape },
-        effects = {
-            vibrancy()
-            blur(if (elevated) 4.dp.toPx() else 3.dp.toPx())
-            lens(
-                refractionHeight = 12.dp.toPx(),
-                refractionAmount = 24.dp.toPx(),
-                chromaticAberration = true
-            )
-        },
-        onDrawSurface = {
-            drawRect(
-                if (isDark) {
-                    Color.White.copy(alpha = if (elevated) 0.06f else 0.04f)
-                } else {
-                    Color.White.copy(alpha = if (elevated) 0.28f else 0.20f)
+internal fun AppleGlassBackdropLayer(
+    backdrop: NexusGlassBackdropState,
+    modifier: Modifier = Modifier
+) {
+    var elementOriginInRoot by remember { mutableStateOf(Offset.Zero) }
+    val shader = remember {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            runCatching { RuntimeShader(LIQUID_GLASS_AGSL) }.getOrNull()
+        } else {
+            null
+        }
+    }
+    Box(
+        modifier = modifier
+            .onGloballyPositioned { coords ->
+                elementOriginInRoot = coords.positionInRoot()
+            }
+            .graphicsLayer {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && shader != null) {
+                    shader.setFloatUniform("resolution", size.width, size.height)
+                    val blurEffect = RenderEffect.createBlurEffect(6f, 6f, Shader.TileMode.CLAMP)
+                    val lensEffect = RenderEffect.createRuntimeShaderEffect(shader, "content")
+                    renderEffect = RenderEffect.createChainEffect(lensEffect, blurEffect).asComposeRenderEffect()
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    renderEffect = RenderEffect.createBlurEffect(10f, 10f, Shader.TileMode.CLAMP).asComposeRenderEffect()
                 }
+            }
+            .drawBehind {
+                val dx = backdrop.contentOriginInRoot.x - elementOriginInRoot.x
+                val dy = backdrop.contentOriginInRoot.y - elementOriginInRoot.y
+                translate(left = dx, top = dy) {
+                    drawLayer(backdrop.layer)
+                }
+            }
+    )
+}
+
+@Composable
+internal fun rememberAppleGlassFillBrush(isDark: Boolean, elevated: Boolean = false): Brush =
+    remember(isDark, elevated) {
+        if (isDark) {
+            Brush.linearGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = if (elevated) 0.16f else 0.12f),
+                    Color.White.copy(alpha = 0.03f),
+                    Color.White.copy(alpha = if (elevated) 0.10f else 0.07f)
+                ),
+                start = Offset.Zero,
+                end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY)
+            )
+        } else {
+            Brush.linearGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = if (elevated) 0.58f else 0.48f),
+                    Color.White.copy(alpha = 0.24f),
+                    Color.White.copy(alpha = if (elevated) 0.42f else 0.32f)
+                ),
+                start = Offset.Zero,
+                end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY)
             )
         }
-    )
-    .border(
-        width = 1.dp,
-        brush = appleSpecularBorderBrush(),
-        shape = shape
-    )
+    }
+
+@Composable
+internal fun Modifier.appleGlassSurface(
+    shape: Shape,
+    isDark: Boolean,
+    elevated: Boolean = false
+): Modifier {
+    val fillBrush = rememberAppleGlassFillBrush(isDark = isDark, elevated = elevated)
+
+    return this
+        .shadow(
+            elevation = if (elevated) 12.dp else 8.dp,
+            shape = shape,
+            ambientColor = Color.Black.copy(alpha = 0.35f),
+            spotColor = Color.Black.copy(alpha = 0.45f)
+        )
+        .clip(shape)
+        .background(fillBrush, shape)
+        .border(
+            width = 1.dp,
+            brush = appleSpecularBorderBrush(),
+            shape = shape
+        )
+}
 
 /**
  * Superfície translúcida monocromática com gradiente especular e borda hairline de 1dp.
@@ -336,8 +417,8 @@ fun NexusGlassSurface(
 ) {
     val palette = LocalNexusPalette.current
     val isGlassEnabled = LocalGlassEnabled.current
-    val backdrop = LocalBackdrop.current
-    val useAppleGlass = isGlassEnabled && backdrop != null
+    val backdrop = LocalGlassBackdrop.current
+    val useAppleGlass = isGlassEnabled
     val fillBrush = remember(palette.isDark, elevated) {
         if (palette.isDark) {
             val topAlpha = if (elevated) 0.13f else 0.085f
@@ -391,7 +472,6 @@ fun NexusGlassSurface(
             if (useAppleGlass) {
                 Modifier.appleGlassSurface(
                     shape = shape,
-                    backdrop = backdrop!!,
                     isDark = palette.isDark,
                     elevated = elevated
                 )
@@ -422,8 +502,8 @@ fun NexusGlassPill(
 ) {
     val palette = LocalNexusPalette.current
     val isGlassEnabled = LocalGlassEnabled.current
-    val backdrop = LocalBackdrop.current
-    val useAppleGlass = isGlassEnabled && backdrop != null && !selected
+    val backdrop = LocalGlassBackdrop.current
+    val useAppleGlass = isGlassEnabled && !selected
     val shape = CircleShape
     val bgBrush = remember(palette.isDark, selected) {
         if (selected) {
@@ -466,7 +546,6 @@ fun NexusGlassPill(
                 if (useAppleGlass) {
                     Modifier.appleGlassSurface(
                         shape = shape,
-                        backdrop = backdrop!!,
                         isDark = palette.isDark
                     )
                 } else {
@@ -537,8 +616,8 @@ fun <T> NexusGlassSegmentedControl(
 ) {
     val palette = LocalNexusPalette.current
     val isGlassEnabled = LocalGlassEnabled.current
-    val backdrop = LocalBackdrop.current
-    val useAppleGlass = isGlassEnabled && backdrop != null
+    val backdrop = LocalGlassBackdrop.current
+    val useAppleGlass = isGlassEnabled
     val trackColor = if (palette.isDark) Color(0xFF141416).copy(alpha = 0.84f) else palette.surfaceElevated.copy(alpha = 0.88f)
     val borderColor = if (palette.isDark) Color.White.copy(alpha = 0.16f) else palette.border
 
@@ -549,7 +628,6 @@ fun <T> NexusGlassSegmentedControl(
                 if (useAppleGlass) {
                     Modifier.appleGlassSurface(
                         shape = CircleShape,
-                        backdrop = backdrop!!,
                         isDark = palette.isDark
                     )
                 } else {
@@ -610,8 +688,8 @@ fun <T> NexusFloatingGlassDock(
 ) {
     val palette = LocalNexusPalette.current
     val isGlassEnabled = LocalGlassEnabled.current
-    val backdrop = LocalBackdrop.current
-    val useAppleGlass = isGlassEnabled && backdrop != null
+    val backdrop = LocalGlassBackdrop.current
+    val useAppleGlass = isGlassEnabled
     val dockBrush = remember(palette.isDark) {
         if (palette.isDark) {
             Brush.verticalGradient(
@@ -661,29 +739,40 @@ fun <T> NexusFloatingGlassDock(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
+            val dockShape = RoundedCornerShape(29.dp)
+            Box(
                 modifier = Modifier
                     .weight(1f)
                     .height(58.dp)
-                    .clip(RoundedCornerShape(29.dp))
-                    .then(
-                        if (useAppleGlass) {
-                            Modifier.appleGlassSurface(
-                                shape = RoundedCornerShape(29.dp),
-                                backdrop = backdrop!!,
-                                isDark = palette.isDark,
-                                elevated = true
-                            )
-                        } else {
-                            Modifier
-                                .background(dockBrush, RoundedCornerShape(29.dp))
-                                .border(BorderStroke(1.dp, dockBorder), RoundedCornerShape(29.dp))
-                        }
+                    .shadow(
+                        elevation = if (useAppleGlass) 12.dp else 0.dp,
+                        shape = dockShape,
+                        ambientColor = Color.Black.copy(alpha = 0.35f),
+                        spotColor = Color.Black.copy(alpha = 0.45f)
                     )
-                    .padding(horizontal = 6.dp, vertical = 5.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                    .clip(dockShape)
             ) {
+                if (useAppleGlass && backdrop != null) {
+                    AppleGlassBackdropLayer(
+                        backdrop = backdrop,
+                        modifier = Modifier.matchParentSize()
+                    )
+                }
+                val glassFill = if (useAppleGlass) {
+                    rememberAppleGlassFillBrush(isDark = palette.isDark, elevated = true)
+                } else {
+                    dockBrush
+                }
+                val glassBorder = if (useAppleGlass) appleSpecularBorderBrush() else dockBorder
+                Row(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(glassFill, dockShape)
+                        .border(BorderStroke(1.dp, glassBorder), dockShape)
+                        .padding(horizontal = 6.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
                 tabs.forEach { tab ->
                     val isSelected = tab.id == selectedTab
                     val itemShape = RoundedCornerShape(24.dp)
@@ -725,31 +814,48 @@ fun <T> NexusFloatingGlassDock(
                         )
                     }
                 }
+                }
             }
 
             // Botão orbital tátil destacado à direita
             if (useAppleGlass) {
+                val orbFill = rememberAppleGlassFillBrush(isDark = palette.isDark, elevated = true)
                 Box(
                     modifier = Modifier
                         .size(56.dp)
-                        .appleGlassSurface(
+                        .shadow(
+                            elevation = 12.dp,
                             shape = CircleShape,
-                            backdrop = backdrop!!,
-                            isDark = palette.isDark,
-                            elevated = true
+                            ambientColor = Color.Black.copy(alpha = 0.35f),
+                            spotColor = Color.Black.copy(alpha = 0.45f)
                         )
+                        .clip(CircleShape)
                         .nexusTactileClickable(pressedScale = 0.92f, onClick = onQuickAction),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (useGeminiOrb) {
-                        NexusGeminiSparkleIcon(size = 22.dp, tint = palette.highlight)
-                    } else {
-                        Icon(
-                            imageVector = Icons.Outlined.Add,
-                            contentDescription = "Cadastro rápido",
-                            tint = palette.highlight,
-                            modifier = Modifier.size(24.dp)
+                    if (backdrop != null) {
+                        AppleGlassBackdropLayer(
+                            backdrop = backdrop,
+                            modifier = Modifier.matchParentSize()
                         )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(orbFill, CircleShape)
+                            .border(1.dp, appleSpecularBorderBrush(), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (useGeminiOrb) {
+                            NexusGeminiSparkleIcon(size = 22.dp, tint = palette.highlight)
+                        } else {
+                            Icon(
+                                imageVector = Icons.Outlined.Add,
+                                contentDescription = "Cadastro rápido",
+                                tint = palette.highlight,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
                     }
                 }
             } else {
