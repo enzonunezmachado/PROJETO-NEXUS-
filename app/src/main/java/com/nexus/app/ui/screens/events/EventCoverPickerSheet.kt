@@ -87,7 +87,12 @@ internal fun EventCoverPickerSheet(
     currentCoverUri: String?,
     currentMonochrome: Boolean,
     onDismiss: () -> Unit,
-    onApplyCover: (coverUri: String?, monochrome: Boolean) -> Unit
+    onApplyCover: (coverUri: String?, monochrome: Boolean) -> Unit,
+    onToggleStyle: (monochrome: Boolean) -> Unit = { mono ->
+        if (!currentCoverUri.isNullOrBlank()) {
+            onApplyCover(currentCoverUri, mono)
+        }
+    }
 ) {
     val palette = LocalNexusPalette.current
     val context = LocalContext.current
@@ -148,7 +153,7 @@ internal fun EventCoverPickerSheet(
                 onSelect = { (mono, _) ->
                     monochrome = mono
                     if (!currentCoverUri.isNullOrBlank()) {
-                        onApplyCover(currentCoverUri, mono)
+                        onToggleStyle(mono)
                     }
                 },
                 modifier = Modifier.fillMaxWidth()

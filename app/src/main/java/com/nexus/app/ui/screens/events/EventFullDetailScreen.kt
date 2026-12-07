@@ -512,6 +512,11 @@ fun EventFullDetailScreen(
             onApplyCover = { newUri, mono ->
                 onUpdateCover(ev.id, newUri, mono)
                 showCoverPicker = false
+            },
+            onToggleStyle = { mono ->
+                if (!ev.coverUri.isNullOrBlank()) {
+                    onUpdateCover(ev.id, ev.coverUri, mono)
+                }
             }
         )
     }
