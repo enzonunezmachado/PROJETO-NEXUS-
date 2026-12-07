@@ -4,6 +4,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -32,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nexus.app.BuildConfig
 import com.nexus.app.core.DateTimeUtils
 import com.nexus.app.data.db.NexusDatabase
@@ -43,10 +45,13 @@ import com.nexus.app.domain.model.NexusDateFormat
 import com.nexus.app.ui.FactoryResetUiState
 import com.nexus.app.ui.components.ConfirmDangerDialog
 import com.nexus.app.ui.components.NexusCard
+import com.nexus.app.ui.components.NexusGlassSegmentedControl
 import com.nexus.app.ui.components.NexusSecondaryButton
 import com.nexus.app.ui.components.NexusSwitch
 import com.nexus.app.ui.components.SectionHeader
 import com.nexus.app.ui.theme.LocalNexusPalette
+import com.nexus.app.ui.theme.NexusThemeMode
+import com.nexus.app.ui.theme.NexusVisualPreferencesStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -136,24 +141,33 @@ fun SettingsScreen(
             item { SectionHeader(title = "Aparência") }
             item {
                 NexusCard(modifier = Modifier.fillMaxWidth(), elevated = true) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    val visualPrefs by NexusVisualPreferencesStore.state.collectAsStateWithLifecycle()
+                    val systemDark = isSystemInDarkTheme()
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Tema escuro", style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
-                            Text(
-                                text = if (settings.darkTheme) "Escuro minimalista ativo" else "Tema claro ativo",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = palette.textSecondary
-                            )
-                        }
-                        NexusSwitch(
-                            checked = settings.darkTheme,
-                            onCheckedChange = { dark -> onSaveSettings(settings.userName, dark) }
+                        Text("Tema do aplicativo", style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
+                        Text(
+                            text = when (visualPrefs.themeMode) {
+                                NexusThemeMode.SYSTEM -> "Segue o padrão do sistema (${if (systemDark) "Escuro" else "Claro"})"
+                                NexusThemeMode.LIGHT -> "Tema claro ativo"
+                                NexusThemeMode.DARK -> "Tema escuro minimalista ativo"
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = palette.textSecondary
+                        )
+                        NexusGlassSegmentedControl(
+                            options = NexusThemeMode.entries.toList(),
+                            selected = visualPrefs.themeMode,
+                            labelOf = { it.label },
+                            onSelect = { mode ->
+                                NexusVisualPreferencesStore.setThemeMode(mode)
+                                if (mode != NexusThemeMode.SYSTEM) {
+                                    onSaveSettings(settings.userName, mode == NexusThemeMode.DARK)
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
                 }

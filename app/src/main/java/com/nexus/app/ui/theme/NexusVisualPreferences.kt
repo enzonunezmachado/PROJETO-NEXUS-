@@ -28,6 +28,12 @@ enum class DashboardToneMode(val label: String) {
     SUBTLE_ACCENTS("Toques sutis")
 }
 
+enum class NexusThemeMode(val label: String) {
+    SYSTEM("Sistema"),
+    LIGHT("Claro"),
+    DARK("Escuro")
+}
+
 enum class MarketTickerSpeed(val label: String, val velocityDpPerSec: Float) {
     SLOW("Lenta", 24f),
     NORMAL("Normal", 36f),
@@ -51,7 +57,8 @@ data class NexusVisualPrefsState(
     val marketTickerMarqueeEnabled: Boolean = true,
     val marketTickerSpeed: MarketTickerSpeed = MarketTickerSpeed.NORMAL,
     val marketTickerUseFavorites: Boolean = true,
-    val isGlassEffectEnabled: Boolean = false
+    val isGlassEffectEnabled: Boolean = false,
+    val themeMode: NexusThemeMode = NexusThemeMode.SYSTEM
 )
 
 object NexusVisualPreferencesStore {
@@ -67,6 +74,7 @@ object NexusVisualPreferencesStore {
     private const val KEY_MARKET_TICKER_SPEED = "market_ticker_speed"
     private const val KEY_MARKET_TICKER_USE_FAVORITES = "market_ticker_use_favorites"
     private const val KEY_GLASS_EFFECT_ENABLED = "is_glass_effect_enabled"
+    private const val KEY_THEME_MODE = "theme_mode"
 
     private var prefs: SharedPreferences? = null
 
@@ -108,6 +116,12 @@ object NexusVisualPreferencesStore {
         }.getOrDefault(MarketTickerSpeed.NORMAL)
         val tickerUseFavorites = sp.getBoolean(KEY_MARKET_TICKER_USE_FAVORITES, true)
         val glassEffectEnabled = sp.getBoolean(KEY_GLASS_EFFECT_ENABLED, false)
+        val themeMode = runCatching {
+            NexusThemeMode.valueOf(
+                sp.getString(KEY_THEME_MODE, NexusThemeMode.SYSTEM.name)
+                    ?: NexusThemeMode.SYSTEM.name
+            )
+        }.getOrDefault(NexusThemeMode.SYSTEM)
 
         _state.value = NexusVisualPrefsState(
             ambientGlowEnabled = glowEnabled,
@@ -120,7 +134,8 @@ object NexusVisualPreferencesStore {
             marketTickerMarqueeEnabled = tickerMarquee,
             marketTickerSpeed = tickerSpeed,
             marketTickerUseFavorites = tickerUseFavorites,
-            isGlassEffectEnabled = glassEffectEnabled
+            isGlassEffectEnabled = glassEffectEnabled,
+            themeMode = themeMode
         )
     }
 
@@ -132,6 +147,11 @@ object NexusVisualPreferencesStore {
     fun setGlassEffectEnabled(enabled: Boolean) {
         _state.update { it.copy(isGlassEffectEnabled = enabled) }
         prefs?.edit()?.putBoolean(KEY_GLASS_EFFECT_ENABLED, enabled)?.apply()
+    }
+
+    fun setThemeMode(mode: NexusThemeMode) {
+        _state.update { it.copy(themeMode = mode) }
+        prefs?.edit()?.putString(KEY_THEME_MODE, mode.name)?.apply()
     }
 
     fun setAmbientGlowIntensity(intensity: AmbientGlowIntensity) {

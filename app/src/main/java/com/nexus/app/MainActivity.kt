@@ -7,6 +7,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -71,6 +72,7 @@ import androidx.compose.ui.layout.positionInRoot
 import com.nexus.app.ui.theme.LocalGlassBackdrop
 import com.nexus.app.ui.theme.LocalGlassEnabled
 import com.nexus.app.ui.theme.NexusTheme
+import com.nexus.app.ui.theme.NexusThemeMode
 import com.nexus.app.ui.theme.NexusVisualPreferencesStore
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -174,7 +176,15 @@ private fun NexusAppRoot(
     val inboxLastUpdateLog by viewModel.inboxLastUpdateLog.collectAsStateWithLifecycle()
     val inboxUpdateLogs by viewModel.inboxUpdateLogs.collectAsStateWithLifecycle()
 
-    NexusTheme(darkTheme = settings.darkTheme) {
+    val visualPrefs by NexusVisualPreferencesStore.state.collectAsStateWithLifecycle()
+    val systemDark = isSystemInDarkTheme()
+    val effectiveDarkTheme = when (visualPrefs.themeMode) {
+        NexusThemeMode.SYSTEM -> systemDark
+        NexusThemeMode.LIGHT -> false
+        NexusThemeMode.DARK -> true
+    }
+
+    NexusTheme(darkTheme = effectiveDarkTheme) {
         val palette = LocalNexusPalette.current
         val snackbarHostState = remember { SnackbarHostState() }
         val scope = rememberCoroutineScope()
