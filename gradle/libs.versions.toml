@@ -14,7 +14,7 @@ junit = "4.13.2"
 workRuntimeKtx = "2.10.0"
 glance = "1.1.1"
 coil = "2.7.0"
-backdrop = "2.0.1"
+backdrop = "1.0.3"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
