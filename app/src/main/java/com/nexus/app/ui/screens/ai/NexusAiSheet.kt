@@ -518,22 +518,6 @@ fun NexusAiSheet(
                         )
                     }
                 }
-
-                // Atalhos manuais discretos
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly
-                ) {
-                    TextButton(onClick = { onDismiss(); onCreateTaskManual() }) {
-                        Text("+ Tarefa manual", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
-                    }
-                    TextButton(onClick = { onDismiss(); onCreateAppointmentManual() }) {
-                        Text("+ Compromisso", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
-                    }
-                    TextButton(onClick = { onDismiss(); onCreateEventManual() }) {
-                        Text("+ Evento", style = MaterialTheme.typography.labelSmall, color = palette.textSecondary)
-                    }
-                }
             }
         }
     }

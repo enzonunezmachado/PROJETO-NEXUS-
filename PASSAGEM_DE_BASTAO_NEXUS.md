@@ -1,6 +1,6 @@
 # Passagem de Bastão — Projeto NEXUS (Ponto Único de Entrada)
 
-> **Data de Atualização:** `2026-12-07` · **Branch:** `main` · **Último Commit no `origin/main`:** `326bfe6` *(atualizado com `E8`, assinatura fixa `nexus-shared-debug.keystore`, Modo Vidro Estilo Apple opcional via AGSL nativo, fundo ambiente Halftone Orbit nas 5 abas, TopBar com degradê transparente, Compose BOM `2025.05.00` para prints estendidas, mini-mapa nativo em Compose + Coil CARTO/OSM, correção de tarja branca no Tema Claro, seletor de tema `Sistema | Claro | Escuro` e fix do modal de capa ao alternar estilo)*
+> **Data de Atualização:** `2026-12-07` · **Branch:** `main` · **Último Commit no `origin/main`:** `a95aa3d` *(atualizado com `E8`, assinatura fixa `nexus-shared-debug.keystore`, Modo Vidro Estilo Apple opcional via AGSL nativo, fundo ambiente Halftone Orbit nas 5 abas, TopBar com degradê transparente, Compose BOM `2025.05.00` para prints estendidas, mini-mapa nativo em Compose + Coil CARTO/OSM, correção de tarja branca no Tema Claro, seletor de tema `Sistema | Claro | Escuro`, fix do modal de capa e limpeza/aprimoramento do card de IA)*
 > **Progresso Acumulado:** **Etapas `E0`..`E8` + refinamentos visuais pós-`E8` implementados e validados no CI** · Próximo passo: **validação contínua em aparelho real / MEmu e decisão sobre limpeza de legado web na raiz antes do Ciclo Futuro**.
 
 ---
@@ -52,6 +52,7 @@
 - **Tema Claro sem tarja branca:** removido `Modifier.shadow(...)` que vazava por trás de superfícies translúcidas em `appleGlassSurface(...)` e suavizados `rememberAppleGlassFillBrush` / `appleSpecularBorderBrush` no modo claro (`NexusGlassDesignSystem.kt`).
 - **Seletor de Tema em 3 Modos (`Sistema | Claro | Escuro`):** `NexusThemeMode` em `NexusVisualPreferencesStore` com padrão `SYSTEM` na primeira instalação, conectado ao `isSystemInDarkTheme()` em `MainActivity.kt` e controle segmentado em `SettingsScreen.kt`.
 - **Editor de Capa de Evento sem fechar ao alternar estilo:** `EventCoverPickerSheet` e `EventFullDetailScreen` agora usam `onToggleStyle` para alternar entre `Colorida` e `Editorial P&B` mantendo o modal aberto para ajustes contínuos.
+- **Card de IA mais limpo e prompt aprimorado:** removidos os atalhos manuais redundantes (`+ Tarefa manual`, `+ Compromisso`, `+ Evento`) de `NexusAiSheet.kt` e reforçadas as instruções em `NexusGeminiSchemas.kt` para consolidar checklists/subtarefas sem fragmentar e separar múltiplos itens/pagamentos no mesmo pedido.
 
 ---
 
