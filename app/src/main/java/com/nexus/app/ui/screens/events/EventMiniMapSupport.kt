@@ -23,9 +23,15 @@ import java.nio.charset.StandardCharsets
 import java.util.Locale
 import kotlin.coroutines.resume
 import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.atan
 import kotlin.math.cos
 import kotlin.math.ln
+import kotlin.math.log2
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.pow
+import kotlin.math.sinh
 import kotlin.math.tan
 
 internal object EventMiniMapSupport {
@@ -46,6 +52,53 @@ internal object EventMiniMapSupport {
         val latRad = Math.toRadians(clampedLat)
         val fy = (1.0 - ln(tan(latRad) + 1.0 / cos(latRad)) / PI) / 2.0 * n
         return fx to fy
+    }
+
+    fun tileFractionToLatLon(
+        fx: Double,
+        fy: Double,
+        zoom: Int
+    ): Pair<Double, Double> {
+        val n = 2.0.pow(zoom.toDouble())
+        val lon = (fx / n * 360.0 - 180.0).coerceIn(-180.0, 180.0)
+        val latRad = atan(sinh(PI * (1.0 - 2.0 * fy / n)))
+        val lat = Math.toDegrees(latRad).coerceIn(-85.05112878, 85.05112878)
+        return lat to lon
+    }
+
+    data class MiniMapCameraTarget(
+        val latitude: Double,
+        val longitude: Double,
+        val zoom: Float
+    )
+
+    fun computeFramingCamera(
+        destLat: Double,
+        destLon: Double,
+        userLat: Double,
+        userLon: Double,
+        viewportWidthPx: Float,
+        viewportHeightPx: Float,
+        tileSizePx: Float
+    ): MiniMapCameraTarget {
+        val (dfx0, dfy0) = latLonToTileFraction(destLat, destLon, 0)
+        val (ufx0, ufy0) = latLonToTileFraction(userLat, userLon, 0)
+        val midFx0 = (dfx0 + ufx0) / 2.0
+        val midFy0 = (dfy0 + ufy0) / 2.0
+        val (midLat, midLon) = tileFractionToLatLon(midFx0, midFy0, 0)
+
+        val deltaX0 = abs(dfx0 - ufx0)
+        val deltaY0 = abs(dfy0 - ufy0)
+        if (deltaX0 < 1e-7 && deltaY0 < 1e-7) {
+            return MiniMapCameraTarget(midLat, midLon, 16f)
+        }
+        val safeW = max(viewportWidthPx * 0.58f, 1f).toDouble()
+        val safeH = max(viewportHeightPx * 0.48f, 1f).toDouble()
+        val tilePx = max(tileSizePx, 1f).toDouble()
+        val zx = if (deltaX0 > 1e-7) log2(safeW / (deltaX0 * tilePx)) else 16.0
+        val zy = if (deltaY0 > 1e-7) log2(safeH / (deltaY0 * tilePx)) else 16.0
+        val targetZoom = min(zx, zy).toFloat().coerceIn(2f, 16f)
+        return MiniMapCameraTarget(midLat, midLon, targetZoom)
     }
 
     fun buildCartoTileUrl(

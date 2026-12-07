@@ -3,6 +3,8 @@ package com.nexus.app.ui.screens.events
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -35,8 +37,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.MyLocation
-import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Remove
+import androidx.compose.material.icons.outlined.ZoomOutMap
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -48,6 +50,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,15 +63,18 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import com.nexus.app.ui.components.AmbientGlowPalette
 import com.nexus.app.ui.components.EventAmbientGlowExtractor
 import com.nexus.app.ui.components.NexusGlassPill
@@ -77,6 +83,7 @@ import com.nexus.app.ui.theme.NexusVisualPreferencesStore
 import com.nexus.app.ui.theme.isReducedMotionEnabled
 import kotlin.math.floor
 import kotlin.math.max
+import kotlin.math.pow
 import kotlin.math.roundToInt
 
 @Composable
@@ -103,14 +110,79 @@ internal fun EventLocationMiniMapCard(
 
     var resolvedLatLng by remember(fullAddressQuery) { mutableStateOf<Pair<Double, Double>?>(null) }
     var userLatLng by remember { mutableStateOf(readLastKnownUserLocation(context)) }
+    var pendingFrameBoth by remember { mutableStateOf(false) }
+    val coroutineScope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val tileSizePx = with(density) { 240.dp.toPx() }
+    var viewportSizePx by remember { mutableStateOf(IntSize.Zero) }
+    val zoomAnim = remember(fullAddressQuery) { Animatable(15f) }
+    var camStartLatLng by remember(fullAddressQuery) { mutableStateOf<Pair<Double, Double>?>(null) }
+    var camTargetLatLng by remember(fullAddressQuery) { mutableStateOf<Pair<Double, Double>?>(null) }
+    val camMoveProgress = remember(fullAddressQuery) { Animatable(1f) }
+    var isFramingBoth by remember(fullAddressQuery) { mutableStateOf(false) }
+    var tilesReady by remember(fullAddressQuery, palette.isDark) { mutableStateOf(false) }
+    var panOffsetPx by remember(fullAddressQuery) { mutableStateOf(Offset.Zero) }
+
+    fun animateCameraTo(targetLatLng: Pair<Double, Double>, targetZoom: Float, durationMs: Int) {
+        val currentBase = resolvedLatLng ?: return
+        val start = run {
+            val s = camStartLatLng ?: currentBase
+            val t = camTargetLatLng ?: currentBase
+            val p = camMoveProgress.value.toDouble()
+            (s.first + (t.first - s.first) * p) to (s.second + (t.second - s.second) * p)
+        }
+        camStartLatLng = start
+        camTargetLatLng = targetLatLng
+        panOffsetPx = Offset.Zero
+        val safeDuration = if (reducedMotion) 0 else durationMs
+        coroutineScope.launch {
+            launch {
+                camMoveProgress.snapTo(0f)
+                camMoveProgress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = safeDuration, easing = FastOutSlowInEasing)
+                )
+            }
+            launch {
+                zoomAnim.animateTo(
+                    targetValue = targetZoom.coerceIn(2f, 18f),
+                    animationSpec = tween(durationMillis = safeDuration, easing = FastOutSlowInEasing)
+                )
+            }
+        }
+    }
+
+    fun triggerFrameBoth(userCoords: Pair<Double, Double>) {
+        val destCoords = resolvedLatLng ?: return
+        val target = EventMiniMapSupport.computeFramingCamera(
+            destLat = destCoords.first,
+            destLon = destCoords.second,
+            userLat = userCoords.first,
+            userLon = userCoords.second,
+            viewportWidthPx = viewportSizePx.width.toFloat().coerceAtLeast(tileSizePx),
+            viewportHeightPx = viewportSizePx.height.toFloat().coerceAtLeast(tileSizePx * 0.7f),
+            tileSizePx = tileSizePx
+        )
+        isFramingBoth = true
+        animateCameraTo(
+            targetLatLng = target.latitude to target.longitude,
+            targetZoom = target.zoom,
+            durationMs = 1050
+        )
+    }
+
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) {
-        userLatLng = readLastKnownUserLocation(context)
+        val freshUser = readLastKnownUserLocation(context)
+        userLatLng = freshUser
+        if (pendingFrameBoth) {
+            pendingFrameBoth = false
+            if (freshUser != null) {
+                triggerFrameBoth(freshUser)
+            }
+        }
     }
-    var tilesReady by remember(fullAddressQuery, palette.isDark) { mutableStateOf(false) }
-    var mapZoom by remember(fullAddressQuery) { mutableIntStateOf(15) }
-    var panOffsetPx by remember(fullAddressQuery) { mutableStateOf(Offset.Zero) }
 
     LaunchedEffect(fullAddressQuery, address, city, state) {
         val candidates = listOf(
@@ -241,6 +313,7 @@ internal fun EventLocationMiniMapCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(mapHeight)
+                        .onSizeChanged { viewportSizePx = it }
                 ) {
                     VectorMiniMapBackdrop(
                         isDark = palette.isDark,
@@ -251,20 +324,28 @@ internal fun EventLocationMiniMapCard(
 
                     val coords = resolvedLatLng
                     if (coords != null) {
+                        val startLatLng = camStartLatLng ?: coords
+                        val targetLatLng = camTargetLatLng ?: coords
+                        val moveFraction = camMoveProgress.value.toDouble()
+                        val cameraLat = startLatLng.first + (targetLatLng.first - startLatLng.first) * moveFraction
+                        val cameraLon = startLatLng.second + (targetLatLng.second - startLatLng.second) * moveFraction
                         CartoTileMiniMap(
-                            latitude = coords.first,
-                            longitude = coords.second,
+                            cameraLatitude = cameraLat,
+                            cameraLongitude = cameraLon,
+                            destLatitude = coords.first,
+                            destLongitude = coords.second,
                             userLatitude = userLatLng?.first,
                             userLongitude = userLatLng?.second,
-                            zoom = mapZoom,
+                            zoomFloat = zoomAnim.value,
                             panOffsetPx = panOffsetPx,
                             isDark = palette.isDark,
                             pinColor = pinColor,
                             userPinColor = userPinColor,
                             onPanDelta = { delta ->
+                                isFramingBoth = false
                                 panOffsetPx = Offset(
-                                    x = (panOffsetPx.x + delta.x).coerceIn(-360f, 360f),
-                                    y = (panOffsetPx.y + delta.y).coerceIn(-360f, 360f)
+                                    x = (panOffsetPx.x + delta.x).coerceIn(-640f, 640f),
+                                    y = (panOffsetPx.y + delta.y).coerceIn(-640f, 640f)
                                 )
                             },
                             onTilesReady = { tilesReady = true },
@@ -287,21 +368,59 @@ internal fun EventLocationMiniMapCard(
 
                     MiniMapTopHud(
                         hasInteractiveMap = coords != null,
+                        isFramingBoth = isFramingBoth,
                         onZoomIn = {
-                            if (mapZoom < 18) {
-                                mapZoom += 1
+                            isFramingBoth = false
+                            val nextZoom = (zoomAnim.targetValue + 1f).coerceIn(2f, 18f)
+                            if (nextZoom != zoomAnim.targetValue) {
                                 panOffsetPx *= 2f
+                                coroutineScope.launch {
+                                    zoomAnim.animateTo(
+                                        targetValue = nextZoom,
+                                        animationSpec = tween(
+                                            durationMillis = if (reducedMotion) 0 else 280,
+                                            easing = FastOutSlowInEasing
+                                        )
+                                    )
+                                }
                             }
                         },
                         onZoomOut = {
-                            if (mapZoom > 11) {
-                                mapZoom -= 1
+                            isFramingBoth = false
+                            val nextZoom = (zoomAnim.targetValue - 1f).coerceIn(2f, 18f)
+                            if (nextZoom != zoomAnim.targetValue) {
                                 panOffsetPx *= 0.5f
+                                coroutineScope.launch {
+                                    zoomAnim.animateTo(
+                                        targetValue = nextZoom,
+                                        animationSpec = tween(
+                                            durationMillis = if (reducedMotion) 0 else 280,
+                                            easing = FastOutSlowInEasing
+                                        )
+                                    )
+                                }
+                            }
+                        },
+                        onFrameBoth = {
+                            val freshUser = readLastKnownUserLocation(context)
+                            if (freshUser != null) {
+                                userLatLng = freshUser
+                                triggerFrameBoth(freshUser)
+                            } else {
+                                pendingFrameBoth = true
+                                locationPermissionLauncher.launch(
+                                    arrayOf(
+                                        Manifest.permission.ACCESS_COARSE_LOCATION,
+                                        Manifest.permission.ACCESS_FINE_LOCATION
+                                    )
+                                )
                             }
                         },
                         onRecenter = {
-                            mapZoom = 15
-                            panOffsetPx = Offset.Zero
+                            isFramingBoth = false
+                            coords?.let { dest ->
+                                animateCameraTo(dest, 15f, durationMs = 650)
+                            }
                             if (userLatLng == null) {
                                 locationPermissionLauncher.launch(
                                     arrayOf(
@@ -312,8 +431,7 @@ internal fun EventLocationMiniMapCard(
                             } else {
                                 userLatLng = readLastKnownUserLocation(context)
                             }
-                        },
-                        onOpenExternal = { openInExternalMap(context, fullAddressQuery, coords) }
+                        }
                     )
                 }
 
@@ -332,11 +450,13 @@ internal fun EventLocationMiniMapCard(
 
 @Composable
 private fun CartoTileMiniMap(
-    latitude: Double,
-    longitude: Double,
+    cameraLatitude: Double,
+    cameraLongitude: Double,
+    destLatitude: Double,
+    destLongitude: Double,
     userLatitude: Double?,
     userLongitude: Double?,
-    zoom: Int,
+    zoomFloat: Float,
     panOffsetPx: Offset,
     isDark: Boolean,
     pinColor: Color,
@@ -347,15 +467,20 @@ private fun CartoTileMiniMap(
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
-    val tileSizeDp = 240.dp
+    val baseZoom = zoomFloat.roundToInt().coerceIn(2, 18)
+    val scale = 2.0.pow((zoomFloat - baseZoom).toDouble()).toFloat()
+    val tileSizeDp = 240.dp * scale
     val tileSizePx = with(density) { tileSizeDp.toPx() }
-    val (fx, fy) = remember(latitude, longitude, zoom) {
-        EventMiniMapSupport.latLonToTileFraction(latitude, longitude, zoom)
+    val (cfx, cfy) = remember(cameraLatitude, cameraLongitude, baseZoom) {
+        EventMiniMapSupport.latLonToTileFraction(cameraLatitude, cameraLongitude, baseZoom)
     }
-    val centerTileX = floor(fx).toInt()
-    val centerTileY = floor(fy).toInt()
-    val fracX = (fx - centerTileX).toFloat()
-    val fracY = (fy - centerTileY).toFloat()
+    val (dfx, dfy) = remember(destLatitude, destLongitude, baseZoom) {
+        EventMiniMapSupport.latLonToTileFraction(destLatitude, destLongitude, baseZoom)
+    }
+    val centerTileX = floor(cfx).toInt()
+    val centerTileY = floor(cfy).toInt()
+    val fracX = (cfx - centerTileX).toFloat()
+    val fracY = (cfy - centerTileY).toFloat()
     val tileColorFilter = remember(isDark) {
         if (isDark) {
             ColorFilter.colorMatrix(
@@ -390,10 +515,10 @@ private fun CartoTileMiniMap(
         val originY = boxCenterY - fracY * tileSizePx + panOffsetPx.y
 
         for (dy in -1..1) {
-            for (dx in -1..1) {
+            for (dx in -2..2) {
                 val tx = centerTileX + dx
                 val ty = centerTileY + dy
-                val tileUrl = EventMiniMapSupport.buildOsmTileUrl(zoom, tx, ty)
+                val tileUrl = EventMiniMapSupport.buildOsmTileUrl(baseZoom, tx, ty)
                 if (tileUrl.isNotBlank()) {
                     val ringDelayMs = when {
                         dx == 0 && dy == 0 -> 0L
@@ -441,11 +566,11 @@ private fun CartoTileMiniMap(
 
         // Pin azul NEXUS onde o usuário está (se permissão de localização concedida)
         if (userLatitude != null && userLongitude != null) {
-            val (ufx, ufy) = remember(userLatitude, userLongitude, zoom) {
-                EventMiniMapSupport.latLonToTileFraction(userLatitude, userLongitude, zoom)
+            val (ufx, ufy) = remember(userLatitude, userLongitude, baseZoom) {
+                EventMiniMapSupport.latLonToTileFraction(userLatitude, userLongitude, baseZoom)
             }
-            val userOffsetX = boxCenterX + ((ufx - fx).toFloat() * tileSizePx) + panOffsetPx.x
-            val userOffsetY = boxCenterY + ((ufy - fy).toFloat() * tileSizePx) + panOffsetPx.y
+            val userOffsetX = boxCenterX + ((ufx - cfx).toFloat() * tileSizePx) + panOffsetPx.x
+            val userOffsetY = boxCenterY + ((ufy - cfy).toFloat() * tileSizePx) + panOffsetPx.y
             val userPinRadiusPx = with(density) { 12.dp.toPx() }
             Box(
                 modifier = Modifier
@@ -474,14 +599,16 @@ private fun CartoTileMiniMap(
             }
         }
 
-        // Pin vermelho pulsante na coordenada de destino do evento
+        // Pin vermelho na coordenada de destino do evento
+        val destOffsetX = boxCenterX + ((dfx - cfx).toFloat() * tileSizePx) + panOffsetPx.x
+        val destOffsetY = boxCenterY + ((dfy - cfy).toFloat() * tileSizePx) + panOffsetPx.y
         val pinRadiusPx = with(density) { 14.dp.toPx() }
         Box(
             modifier = Modifier
                 .offset {
                     IntOffset(
-                        x = (boxCenterX + panOffsetPx.x - pinRadiusPx).roundToInt(),
-                        y = (boxCenterY + panOffsetPx.y - pinRadiusPx).roundToInt()
+                        x = (destOffsetX - pinRadiusPx).roundToInt(),
+                        y = (destOffsetY - pinRadiusPx).roundToInt()
                     )
                 }
                 .size(28.dp),
@@ -554,10 +681,11 @@ private fun MiniMapSubtleGlowCanvas(
 @Composable
 private fun MiniMapTopHud(
     hasInteractiveMap: Boolean,
+    isFramingBoth: Boolean,
     onZoomIn: () -> Unit,
     onZoomOut: () -> Unit,
-    onRecenter: () -> Unit,
-    onOpenExternal: () -> Unit
+    onFrameBoth: () -> Unit,
+    onRecenter: () -> Unit
 ) {
     val palette = LocalNexusPalette.current
     val badgeTint = if (palette.isDark) Color.White else palette.textPrimary
@@ -583,11 +711,11 @@ private fun MiniMapTopHud(
             )
         }
 
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (hasInteractiveMap) {
+        if (hasInteractiveMap) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 NexusGlassPill(
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 5.dp),
                     onClick = onZoomOut
@@ -612,32 +740,26 @@ private fun MiniMapTopHud(
                 }
                 NexusGlassPill(
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 5.dp),
+                    onClick = onFrameBoth
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.ZoomOutMap,
+                        contentDescription = "Enquadrar minha localização e destino",
+                        tint = if (isFramingBoth) palette.info else badgeTint,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+                NexusGlassPill(
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 5.dp),
                     onClick = onRecenter
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.MyLocation,
-                        contentDescription = "Centralizar marcador",
+                        contentDescription = "Centralizar destino",
                         tint = badgeTint,
                         modifier = Modifier.size(14.dp)
                     )
                 }
-            }
-            NexusGlassPill(
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp),
-                onClick = onOpenExternal
-            ) {
-                Text(
-                    text = "Abrir",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (palette.isDark) Color.White.copy(alpha = 0.90f) else palette.textPrimary
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Icon(
-                    imageVector = Icons.Outlined.OpenInNew,
-                    contentDescription = "Abrir mapa externo",
-                    tint = if (palette.isDark) Color.White.copy(alpha = 0.90f) else palette.textPrimary,
-                    modifier = Modifier.size(12.dp)
-                )
             }
         }
     }
