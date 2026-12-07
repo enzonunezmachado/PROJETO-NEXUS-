@@ -110,4 +110,16 @@ class EventMiniMapUrlTest {
         assertNull(EventMiniMapSupport.parseNominatimFirstCoordinate("""[{"lat":"999","lon":"0"}]"""))
         assertNull(EventMiniMapSupport.parseNominatimFirstCoordinate("invalid-json"))
     }
+
+    @Test
+    fun cartoTileMath_computesExpectedWebMercatorTileAndUrls() {
+        val (fx, fy) = EventMiniMapSupport.latLonToTileFraction(-23.561414, -46.655881, 15)
+        assertEquals(12137, fx.toInt())
+        assertEquals(18619, fy.toInt())
+
+        val darkUrl = EventMiniMapSupport.buildCartoTileUrl(15, 12137, 18619, isDark = true)
+        val lightUrl = EventMiniMapSupport.buildCartoTileUrl(15, 12137, 18619, isDark = false)
+        assertTrue(darkUrl.contains("basemaps.cartocdn.com/dark_all/15/12137/18619@2x.png"))
+        assertTrue(lightUrl.contains("basemaps.cartocdn.com/light_all/15/12137/18619@2x.png"))
+    }
 }

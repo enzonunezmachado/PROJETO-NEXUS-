@@ -1,18 +1,5 @@
 package com.nexus.app.ui.screens.events
 
-import android.annotation.SuppressLint
-import android.content.Intent
-import android.graphics.Color as AndroidColor
-import android.os.Handler
-import android.os.Looper
-import android.view.MotionEvent
-import android.view.View
-import android.webkit.JavascriptInterface
-import android.webkit.WebResourceError
-import android.webkit.WebResourceRequest
-import android.webkit.WebSettings
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -23,6 +10,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -33,9 +21,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
@@ -51,19 +41,26 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nexus.app.ui.components.AmbientGlowPalette
 import com.nexus.app.ui.components.EventAmbientGlowExtractor
@@ -71,7 +68,9 @@ import com.nexus.app.ui.components.NexusGlassPill
 import com.nexus.app.ui.theme.LocalNexusPalette
 import com.nexus.app.ui.theme.NexusVisualPreferencesStore
 import com.nexus.app.ui.theme.isReducedMotionEnabled
+import kotlin.math.floor
 import kotlin.math.max
+import kotlin.math.roundToInt
 
 @Composable
 internal fun EventLocationMiniMapCard(
@@ -96,8 +95,9 @@ internal fun EventLocationMiniMapCard(
     if (fullAddressQuery.isBlank()) return
 
     var resolvedLatLng by remember(fullAddressQuery) { mutableStateOf<Pair<Double, Double>?>(null) }
-    var leafletReady by remember(fullAddressQuery, palette.isDark) { mutableStateOf(false) }
-    var webViewRef by remember { mutableStateOf<WebView?>(null) }
+    var tilesReady by remember(fullAddressQuery, palette.isDark) { mutableStateOf(false) }
+    var mapZoom by remember(fullAddressQuery) { mutableIntStateOf(15) }
+    var panOffsetPx by remember(fullAddressQuery) { mutableStateOf(Offset.Zero) }
 
     LaunchedEffect(fullAddressQuery, address, city, state) {
         val candidates = listOf(
@@ -231,31 +231,26 @@ internal fun EventLocationMiniMapCard(
                     VectorMiniMapBackdrop(
                         isDark = palette.isDark,
                         pinColor = pinColor,
-                        showCenterPin = !leafletReady,
+                        showCenterPin = !tilesReady,
                         modifier = Modifier.fillMaxSize()
                     )
 
                     val coords = resolvedLatLng
                     if (coords != null) {
-                        val mapHtml = remember(coords, titleText, subtitleText, palette.isDark) {
-                            EventMiniMapSupport.buildLeafletMapHtml(
-                                latitude = coords.first,
-                                longitude = coords.second,
-                                markerTitle = titleText,
-                                markerSubtitle = subtitleText,
-                                isDark = palette.isDark
-                            )
-                        }
-                        val renderKey = remember(coords, palette.isDark, titleText) {
-                            "${coords.first},${coords.second},${palette.isDark},$titleText"
-                        }
-
-                        LeafletOsmWebView(
-                            mapHtml = mapHtml,
-                            renderKey = renderKey,
-                            onWebViewReady = { webViewRef = it },
-                            onTilesReady = { leafletReady = true },
-                            onMapError = { leafletReady = false },
+                        CartoTileMiniMap(
+                            latitude = coords.first,
+                            longitude = coords.second,
+                            zoom = mapZoom,
+                            panOffsetPx = panOffsetPx,
+                            isDark = palette.isDark,
+                            pinColor = pinColor,
+                            onPanDelta = { delta ->
+                                panOffsetPx = Offset(
+                                    x = (panOffsetPx.x + delta.x).coerceIn(-360f, 360f),
+                                    y = (panOffsetPx.y + delta.y).coerceIn(-360f, 360f)
+                                )
+                            },
+                            onTilesReady = { tilesReady = true },
                             modifier = Modifier.fillMaxSize()
                         )
                     }
@@ -276,22 +271,20 @@ internal fun EventLocationMiniMapCard(
                     MiniMapTopHud(
                         hasInteractiveMap = coords != null,
                         onZoomIn = {
-                            webViewRef?.evaluateJavascript(
-                                "window.__nexusZoomIn && window.__nexusZoomIn();",
-                                null
-                            )
+                            if (mapZoom < 18) {
+                                mapZoom += 1
+                                panOffsetPx *= 2f
+                            }
                         },
                         onZoomOut = {
-                            webViewRef?.evaluateJavascript(
-                                "window.__nexusZoomOut && window.__nexusZoomOut();",
-                                null
-                            )
+                            if (mapZoom > 11) {
+                                mapZoom -= 1
+                                panOffsetPx *= 0.5f
+                            }
                         },
                         onRecenter = {
-                            webViewRef?.evaluateJavascript(
-                                "window.__nexusRecenter && window.__nexusRecenter();",
-                                null
-                            )
+                            mapZoom = 15
+                            panOffsetPx = Offset.Zero
                         },
                         onOpenExternal = { openInExternalMap(context, fullAddressQuery, coords) }
                     )
@@ -310,112 +303,109 @@ internal fun EventLocationMiniMapCard(
     }
 }
 
-@SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
 @Composable
-private fun LeafletOsmWebView(
-    mapHtml: String,
-    renderKey: String,
-    onWebViewReady: (WebView?) -> Unit,
+private fun CartoTileMiniMap(
+    latitude: Double,
+    longitude: Double,
+    zoom: Int,
+    panOffsetPx: Offset,
+    isDark: Boolean,
+    pinColor: Color,
+    onPanDelta: (Offset) -> Unit,
     onTilesReady: () -> Unit,
-    onMapError: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val mainHandler = remember { Handler(Looper.getMainLooper()) }
-    var activeWebView by remember { mutableStateOf<WebView?>(null) }
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    val tileSizeDp = 240.dp
+    val tileSizePx = with(density) { tileSizeDp.toPx() }
+    val (fx, fy) = remember(latitude, longitude, zoom) {
+        EventMiniMapSupport.latLonToTileFraction(latitude, longitude, zoom)
+    }
+    val centerTileX = floor(fx).toInt()
+    val centerTileY = floor(fy).toInt()
+    val fracX = (fx - centerTileX).toFloat()
+    val fracY = (fy - centerTileY).toFloat()
 
-    DisposableEffect(Unit) {
-        onDispose {
-            activeWebView?.let { wv ->
-                wv.stopLoading()
-                wv.removeJavascriptInterface("NexusMapBridge")
-                wv.destroy()
+    BoxWithConstraints(
+        modifier = modifier
+            .clipToBounds()
+            .pointerInput(Unit) {
+                detectDragGestures { change, dragAmount ->
+                    change.consume()
+                    onPanDelta(dragAmount)
+                }
             }
-            activeWebView = null
-            onWebViewReady(null)
+    ) {
+        val boxCenterX = constraints.maxWidth / 2f
+        val boxCenterY = constraints.maxHeight / 2f
+        val originX = boxCenterX - fracX * tileSizePx + panOffsetPx.x
+        val originY = boxCenterY - fracY * tileSizePx + panOffsetPx.y
+
+        for (dy in -1..1) {
+            for (dx in -1..1) {
+                val tx = centerTileX + dx
+                val ty = centerTileY + dy
+                val primaryUrl = EventMiniMapSupport.buildCartoTileUrl(zoom, tx, ty, isDark)
+                val fallbackUrl = EventMiniMapSupport.buildOsmTileFallbackUrl(zoom, tx, ty)
+                if (primaryUrl.isNotBlank()) {
+                    var useFallback by remember(primaryUrl) { mutableStateOf(false) }
+                    val tileUrl = if (useFallback && fallbackUrl.isNotBlank()) fallbackUrl else primaryUrl
+                    AsyncImage(
+                        model = ImageRequest.Builder(context)
+                            .data(tileUrl)
+                            .crossfade(true)
+                            .addHeader("User-Agent", "NEXUS-Android/5.3")
+                            .build(),
+                        contentDescription = null,
+                        contentScale = ContentScale.FillBounds,
+                        onSuccess = { onTilesReady() },
+                        onError = {
+                            if (!useFallback && fallbackUrl.isNotBlank()) {
+                                useFallback = true
+                            }
+                        },
+                        modifier = Modifier
+                            .offset {
+                                IntOffset(
+                                    x = (originX + dx * tileSizePx).roundToInt(),
+                                    y = (originY + dy * tileSizePx).roundToInt()
+                                )
+                            }
+                            .size(tileSizeDp)
+                    )
+                }
+            }
+        }
+
+        // Pin NEXUS pulsante na coordenada exata do evento
+        val pinRadiusPx = with(density) { 14.dp.toPx() }
+        Box(
+            modifier = Modifier
+                .offset {
+                    IntOffset(
+                        x = (boxCenterX + panOffsetPx.x - pinRadiusPx).roundToInt(),
+                        y = (boxCenterY + panOffsetPx.y - pinRadiusPx).roundToInt()
+                    )
+                }
+                .size(28.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .background(pinColor.copy(alpha = 0.28f))
+            )
+            Box(
+                modifier = Modifier
+                    .size(13.dp)
+                    .clip(CircleShape)
+                    .background(pinColor)
+                    .border(2.dp, if (isDark) Color(0xFF0A0C0F) else Color.White, CircleShape)
+            )
         }
     }
-
-    AndroidView(
-        modifier = modifier,
-        factory = { ctx ->
-            WebView(ctx).apply {
-                setBackgroundColor(AndroidColor.TRANSPARENT)
-                setLayerType(View.LAYER_TYPE_HARDWARE, null)
-                overScrollMode = View.OVER_SCROLL_NEVER
-                isVerticalScrollBarEnabled = false
-                isHorizontalScrollBarEnabled = false
-                settings.javaScriptEnabled = true
-                settings.domStorageEnabled = true
-                settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-                settings.allowFileAccess = false
-                settings.allowContentAccess = false
-
-                addJavascriptInterface(
-                    object {
-                        @JavascriptInterface
-                        fun onTilesReady() {
-                            mainHandler.post { onTilesReady() }
-                        }
-
-                        @JavascriptInterface
-                        fun onMapError() {
-                            mainHandler.post { onMapError() }
-                        }
-                    },
-                    "NexusMapBridge"
-                )
-
-                webViewClient = object : WebViewClient() {
-                    override fun shouldOverrideUrlLoading(
-                        view: WebView?,
-                        request: WebResourceRequest?
-                    ): Boolean {
-                        val url = request?.url ?: return false
-                        if (url.scheme == "https" && url.host?.endsWith("openstreetmap.org") == true) {
-                            runCatching {
-                                ctx.startActivity(Intent(Intent.ACTION_VIEW, url))
-                            }
-                            return true
-                        }
-                        return false
-                    }
-
-                    override fun onReceivedError(
-                        view: WebView?,
-                        request: WebResourceRequest?,
-                        error: WebResourceError?
-                    ) {
-                        if (request?.isForMainFrame == true) {
-                            mainHandler.post { onMapError() }
-                        }
-                    }
-                }
-
-                setOnTouchListener { v, event ->
-                    when (event.actionMasked) {
-                        MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
-                            v.parent?.requestDisallowInterceptTouchEvent(true)
-                        }
-                        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                            v.parent?.requestDisallowInterceptTouchEvent(false)
-                        }
-                    }
-                    false
-                }
-
-                tag = renderKey
-                loadDataWithBaseURL("https://localhost/", mapHtml, "text/html", "UTF-8", null)
-                activeWebView = this
-                onWebViewReady(this)
-            }
-        },
-        update = { webView ->
-            if (webView.tag != renderKey) {
-                webView.tag = renderKey
-                webView.loadDataWithBaseURL("https://localhost/", mapHtml, "text/html", "UTF-8", null)
-            }
-        }
-    )
 }
 
 @Composable

@@ -18,6 +18,11 @@ import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.util.Locale
 import kotlin.coroutines.resume
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.ln
+import kotlin.math.pow
+import kotlin.math.tan
 
 internal object EventMiniMapSupport {
     const val OSM_TILE_URL = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -25,6 +30,44 @@ internal object EventMiniMapSupport {
         "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
     const val CARTO_LIGHT_TILE_URL =
         "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
+
+    fun latLonToTileFraction(
+        latitude: Double,
+        longitude: Double,
+        zoom: Int
+    ): Pair<Double, Double> {
+        val n = 2.0.pow(zoom.toDouble())
+        val fx = (longitude + 180.0) / 360.0 * n
+        val clampedLat = latitude.coerceIn(-85.05112878, 85.05112878)
+        val latRad = Math.toRadians(clampedLat)
+        val fy = (1.0 - ln(tan(latRad) + 1.0 / cos(latRad)) / PI) / 2.0 * n
+        return fx to fy
+    }
+
+    fun buildCartoTileUrl(
+        zoom: Int,
+        x: Int,
+        y: Int,
+        isDark: Boolean
+    ): String {
+        val maxIndex = (1 shl zoom) - 1
+        if (y !in 0..maxIndex) return ""
+        val wrappedX = ((x % (maxIndex + 1)) + (maxIndex + 1)) % (maxIndex + 1)
+        val sub = listOf("a", "b", "c", "d")[(wrappedX + y).mod(4)]
+        val style = if (isDark) "dark_all" else "light_all"
+        return "https://$sub.basemaps.cartocdn.com/$style/$zoom/$wrappedX/$y@2x.png"
+    }
+
+    fun buildOsmTileFallbackUrl(
+        zoom: Int,
+        x: Int,
+        y: Int
+    ): String {
+        val maxIndex = (1 shl zoom) - 1
+        if (y !in 0..maxIndex) return ""
+        val wrappedX = ((x % (maxIndex + 1)) + (maxIndex + 1)) % (maxIndex + 1)
+        return "https://tile.openstreetmap.org/$zoom/$wrappedX/$y.png"
+    }
     const val LEAFLET_CSS_URL = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
     const val LEAFLET_JS_URL = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
     const val LEAFLET_MARKER_ICON_2X_URL =
