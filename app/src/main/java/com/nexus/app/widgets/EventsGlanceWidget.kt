@@ -239,7 +239,7 @@ private fun EventsWidgetContent(
                     )
                     Spacer(modifier = GlanceModifier.width(6.dp))
                     Text(
-                        text = "${DateTimeUtils.formatShortDate(hero.startAt)} · $timeLabel",
+                        text = "${DateTimeUtils.formatDayMonth(DateTimeUtils.epochToLocalDate(hero.startAt))} · $timeLabel",
                         style = TextStyle(
                             color = NexusWidgetColors.TextSecondary,
                             fontSize = 10.sp,
@@ -317,7 +317,7 @@ private fun EventsWidgetContent(
                             maxLines = 1
                         )
                         val meta = listOf(
-                            "${DateTimeUtils.formatShortDate(row.startAt)} · ${DateTimeUtils.formatTime(row.startAt)}",
+                            "${DateTimeUtils.formatDayMonth(DateTimeUtils.epochToLocalDate(row.startAt))} · ${DateTimeUtils.formatTime(row.startAt)}",
                             row.locationLabel
                         ).filter { it.isNotBlank() }.joinToString(" · ")
                         Text(
@@ -389,6 +389,6 @@ private fun formatEventCountdown(startAtEpoch: Long): String {
         days <= 0L -> "Hoje"
         days == 1L -> "Amanhã"
         days <= 30L -> "Em ${days}d"
-        else -> DateTimeUtils.formatShortDate(startAtEpoch)
+        else -> DateTimeUtils.formatDayMonth(eventDate)
     }
 }

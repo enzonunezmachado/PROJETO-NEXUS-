@@ -207,127 +207,6 @@ internal fun AiDiscretionShieldCard(
 }
 
 @Composable
-private fun AiFormattedMarkdownText(text: String) {
-    val palette = LocalNexusPalette.current
-    val lines = remember(text) { text.lines() }
-
-    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        lines.forEach { rawLine ->
-            val trimmed = rawLine.trim()
-            when {
-                trimmed.isEmpty() -> {
-                    Spacer(modifier = Modifier.height(4.dp))
-                }
-                trimmed.startsWith("#") -> {
-                    val headingText = trimmed.trimStart('#').trim()
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = parseInlineMarkdown(
-                            text = headingText,
-                            boldColor = palette.highlight,
-                            italicColor = palette.textSecondary,
-                            codeColor = palette.info
-                        ),
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                        color = palette.highlight
-                    )
-                }
-                trimmed.startsWith("* ") || trimmed.startsWith("- ") || trimmed.startsWith("• ") -> {
-                    val bulletContent = trimmed.drop(2).trim()
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.Top
-                    ) {
-                        Text(
-                            text = "•",
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                            color = palette.accentNeon
-                        )
-                        Text(
-                            text = parseInlineMarkdown(
-                                text = bulletContent,
-                                boldColor = palette.highlight,
-                                italicColor = palette.textSecondary,
-                                codeColor = palette.info
-                            ),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = palette.textPrimary,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-                else -> {
-                    Text(
-                        text = parseInlineMarkdown(
-                            text = trimmed,
-                            boldColor = palette.highlight,
-                            italicColor = palette.textSecondary,
-                            codeColor = palette.info
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = palette.textPrimary
-                    )
-                }
-            }
-        }
-    }
-}
-
-private fun parseInlineMarkdown(
-    text: String,
-    boldColor: Color,
-    italicColor: Color,
-    codeColor: Color
-): AnnotatedString = buildAnnotatedString {
-    var i = 0
-    while (i < text.length) {
-        when {
-            text.startsWith("**", i) -> {
-                val end = text.indexOf("**", i + 2)
-                if (end > i + 2) {
-                    withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = boldColor)) {
-                        append(text.substring(i + 2, end))
-                    }
-                    i = end + 2
-                } else {
-                    append(text[i])
-                    i++
-                }
-            }
-            text[i] == '*' -> {
-                val end = text.indexOf('*', i + 1)
-                if (end > i + 1) {
-                    withStyle(SpanStyle(fontStyle = FontStyle.Italic, color = italicColor)) {
-                        append(text.substring(i + 1, end))
-                    }
-                    i = end + 1
-                } else {
-                    append(text[i])
-                    i++
-                }
-            }
-            text[i] == '`' -> {
-                val end = text.indexOf('`', i + 1)
-                if (end > i + 1) {
-                    withStyle(SpanStyle(fontWeight = FontWeight.Medium, color = codeColor)) {
-                        append(text.substring(i + 1, end))
-                    }
-                    i = end + 1
-                } else {
-                    append(text[i])
-                    i++
-                }
-            }
-            else -> {
-                append(text[i])
-                i++
-            }
-        }
-    }
-}
-
-@Composable
 internal fun AiPrivateQueryAnswerCard(answer: AiQueryAnswer) {
     val palette = LocalNexusPalette.current
 
@@ -415,6 +294,7 @@ internal fun AiPrivateQueryAnswerCard(answer: AiQueryAnswer) {
         }
     }
 }
+
 
 @Composable
 private fun AiFormattedMarkdownText(text: String) {
