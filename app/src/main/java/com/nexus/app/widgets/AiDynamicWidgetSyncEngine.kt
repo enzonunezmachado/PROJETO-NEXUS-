@@ -16,8 +16,8 @@ import androidx.work.workDataOf
 import com.nexus.app.NexusApplication
 import com.nexus.app.core.DateTimeUtils
 import com.nexus.app.data.ai.AndroidKeystoreAiKeyStore
-import com.nexus.app.data.ai.NexusAiPreferencesStore
 import com.nexus.app.data.ai.NexusGeminiClient
+import com.nexus.app.data.ai.SharedPrefsAiPreferencesStore
 import kotlinx.serialization.json.Json
 import java.util.concurrent.TimeUnit
 
@@ -56,8 +56,8 @@ object AiDynamicWidgetSyncEngine {
         val now = System.currentTimeMillis()
         val apiKey = runCatching { AndroidKeystoreAiKeyStore(context).getKey() }.getOrNull()
         if (!apiKey.isNullOrBlank()) {
-            val prefs = runCatching { NexusAiPreferencesStore(context) }.getOrNull()
-            val selectedModel = prefs?.getSelectedModel() ?: NexusGeminiClient.DEFAULT_MODEL
+            val prefs = runCatching { SharedPrefsAiPreferencesStore(context) }.getOrNull()
+            val selectedModel = prefs?.loadModelPreferences()?.selectedModelId ?: NexusGeminiClient.DEFAULT_MODEL
             val contextText = buildCompactContext(snapshots)
             val rawJson = runCatching {
                 NexusGeminiClient().generateDynamicWidgetLayout(
