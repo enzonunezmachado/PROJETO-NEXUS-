@@ -32,6 +32,9 @@ object NexusWidgetUpdater {
             runCatching { FinanceGlanceWidget().updateAll(appContext) }
             runCatching { NexusSummaryGlanceWidget().updateAll(appContext) }
             runCatching { EventsGlanceWidget().updateAll(appContext) }
+            runCatching { PulseBarGlanceWidget().updateAll(appContext) }
+            runCatching { MarketBarGlanceWidget().updateAll(appContext) }
+            runCatching { AiBarGlanceWidget().updateAll(appContext) }
         }
     }
 
@@ -57,6 +60,12 @@ object NexusWidgetUpdater {
                     runCatching { NexusSummaryGlanceWidget().update(appContext, glanceId) }
                 EventsWidgetReceiver::class.java.name ->
                     runCatching { EventsGlanceWidget().update(appContext, glanceId) }
+                PulseBarWidgetReceiver::class.java.name ->
+                    runCatching { PulseBarGlanceWidget().update(appContext, glanceId) }
+                MarketBarWidgetReceiver::class.java.name ->
+                    runCatching { MarketBarGlanceWidget().update(appContext, glanceId) }
+                AiBarWidgetReceiver::class.java.name ->
+                    runCatching { AiBarGlanceWidget().update(appContext, glanceId) }
             }
         }
     }

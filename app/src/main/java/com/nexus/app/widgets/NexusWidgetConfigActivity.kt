@@ -107,6 +107,9 @@ class NexusWidgetConfigActivity : ComponentActivity() {
             FinanceWidgetReceiver::class.java.name -> NexusWidgetType.FINANCE
             NexusSummaryWidgetReceiver::class.java.name -> NexusWidgetType.NEXUS_SUMMARY
             EventsWidgetReceiver::class.java.name -> NexusWidgetType.EVENTS
+            PulseBarWidgetReceiver::class.java.name -> NexusWidgetType.PULSE_BAR
+            MarketBarWidgetReceiver::class.java.name -> NexusWidgetType.MARKET_BAR
+            AiBarWidgetReceiver::class.java.name -> NexusWidgetType.AI_BAR
             else -> NexusWidgetType.MY_DAY
         }
     }
@@ -309,6 +312,69 @@ private fun WidgetConfigScreen(
                             subtitle = "Mostra a foto de capa local com cantos arredondados.",
                             checked = config.showEventCovers,
                             onCheckedChange = { config = config.copy(showEventCovers = it) }
+                        )
+                    }
+
+                    NexusWidgetType.PULSE_BAR -> {
+                        ConfigSwitchRow(
+                            title = "Bloco de Tarefas",
+                            subtitle = "Mostra concluídas/total e abre Tarefas.",
+                            checked = config.pulseShowTasks,
+                            onCheckedChange = { config = config.copy(pulseShowTasks = it) }
+                        )
+                        HorizontalDivider(color = palette.border, modifier = Modifier.padding(vertical = 8.dp))
+                        ConfigSwitchRow(
+                            title = "Bloco de Agenda",
+                            subtitle = "Mostra próximo horário de hoje.",
+                            checked = config.pulseShowAgenda,
+                            onCheckedChange = { config = config.copy(pulseShowAgenda = it) }
+                        )
+                        HorizontalDivider(color = palette.border, modifier = Modifier.padding(vertical = 8.dp))
+                        ConfigSwitchRow(
+                            title = "Bloco de Evento",
+                            subtitle = "Contagem para o próximo evento.",
+                            checked = config.pulseShowEvents,
+                            onCheckedChange = { config = config.copy(pulseShowEvents = it) }
+                        )
+                        HorizontalDivider(color = palette.border, modifier = Modifier.padding(vertical = 8.dp))
+                        ConfigSwitchRow(
+                            title = "Bloco Financeiro",
+                            subtitle = "Saldo informado ou pendências em atraso.",
+                            checked = config.pulseShowFinance,
+                            onCheckedChange = { config = config.copy(pulseShowFinance = it) }
+                        )
+                        HorizontalDivider(color = palette.border, modifier = Modifier.padding(vertical = 8.dp))
+                        ConfigSwitchRow(
+                            title = "Atalho NEXUS IA",
+                            subtitle = "Botão direto para abrir a IA.",
+                            checked = config.pulseShowAi,
+                            onCheckedChange = { config = config.copy(pulseShowAi = it) }
+                        )
+                    }
+
+                    NexusWidgetType.MARKET_BAR -> {
+                        Text(
+                            text = "Quantidade de ativos na barra (${config.marketMaxAssets})",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = palette.textPrimary
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(1, 2, 3).forEach { count ->
+                                FilterChip(
+                                    selected = config.marketMaxAssets == count,
+                                    onClick = { config = config.copy(marketMaxAssets = count) },
+                                    label = { Text("$count ativo(s)") }
+                                )
+                            }
+                        }
+                    }
+
+                    NexusWidgetType.AI_BAR -> {
+                        Text(
+                            text = "Barra direta com atalhos para Criar, Consultar e Voz.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.textSecondary
                         )
                     }
                 }

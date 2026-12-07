@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import com.nexus.app.MainActivity
+import com.nexus.app.notifications.NexusNotificationScheduler
 import java.time.LocalDate
 
 /**
@@ -87,6 +88,37 @@ object NexusWidgetNavigation {
             TARGET_EVENT,
             eventId
         )
+
+    fun openAiIntent(
+        context: Context,
+        mode: String = "create",
+        autoVoice: Boolean = false,
+        prompt: String? = null
+    ): Intent {
+        val builder = Uri.Builder()
+            .scheme(SCHEME)
+            .authority("ai")
+            .appendQueryParameter("mode", mode)
+        if (autoVoice) {
+            builder.appendQueryParameter("voice", "true")
+        }
+        if (!prompt.isNullOrBlank()) {
+            builder.appendQueryParameter("prompt", prompt)
+        }
+        return Intent(context, MainActivity::class.java).apply {
+            action = Intent.ACTION_VIEW
+            data = builder.build()
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
+    }
+
+    fun openMarketAssetIntent(context: Context, assetCode: String): Intent =
+        Intent(context, MainActivity::class.java).apply {
+            action = Intent.ACTION_VIEW
+            data = Uri.parse("$SCHEME://$HOST/market/$assetCode")
+            putExtra(NexusNotificationScheduler.EXTRA_MARKET_ASSET_CODE, assetCode)
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
 
     fun openWidgetConfigIntent(context: Context, appWidgetId: Int): Intent =
         Intent(context, NexusWidgetConfigActivity::class.java).apply {

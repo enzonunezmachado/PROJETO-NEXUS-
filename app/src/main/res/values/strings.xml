@@ -18,6 +18,15 @@
     <string name="widget_events_name">NEXUS • Eventos &amp; Capas</string>
     <string name="widget_events_desc">Próximos eventos com capa editorial, contagem regressiva e local.</string>
 
+    <string name="widget_pulse_bar_name">NEXUS • Barra Rápida 4x1</string>
+    <string name="widget_pulse_bar_desc">Dock compacto em 1 linha com tarefas, agenda, eventos, caixa e IA.</string>
+
+    <string name="widget_market_bar_name">NEXUS • Mercado 4x1</string>
+    <string name="widget_market_bar_desc">Seus ativos favoritos com preço, variação e mini-gráfico sparkline.</string>
+
+    <string name="widget_ai_bar_name">NEXUS • Barra NEXUS IA</string>
+    <string name="widget_ai_bar_desc">Acesso instantâneo para criar, consultar ou ditar por voz para a IA.</string>
+
     <string name="shortcut_ai_voice_short">Falar com IA</string>
     <string name="shortcut_ai_voice_long">Lançar por voz no NEXUS IA</string>
     <string name="shortcut_ai_create_short">Lançar com IA</string>

@@ -16,7 +16,10 @@ enum class NexusWidgetType(val title: String) {
     MY_TASKS("Minhas Tarefas"),
     FINANCE("Financeiro"),
     NEXUS_SUMMARY("Resumo NEXUS"),
-    EVENTS("Eventos & Capas")
+    EVENTS("Eventos & Capas"),
+    PULSE_BAR("Barra Rápida 4x1"),
+    MARKET_BAR("Mercado 4x1"),
+    AI_BAR("Barra NEXUS IA 4x1")
 }
 
 data class NexusWidgetInstanceConfig(
@@ -44,7 +47,15 @@ data class NexusWidgetInstanceConfig(
     val showFinanceSection: Boolean = true,
     val showGoalsSection: Boolean = true,
     // Eventos
-    val showEventCovers: Boolean = true
+    val showEventCovers: Boolean = true,
+    // Barra Rapida 4x1
+    val pulseShowTasks: Boolean = true,
+    val pulseShowAgenda: Boolean = true,
+    val pulseShowEvents: Boolean = true,
+    val pulseShowFinance: Boolean = true,
+    val pulseShowAi: Boolean = true,
+    // Mercado 4x1
+    val marketMaxAssets: Int = 3
 )
 
 data class MyDayAppointmentRow(

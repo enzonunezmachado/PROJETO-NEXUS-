@@ -7,8 +7,10 @@ import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
+import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 import android.net.Uri
@@ -16,6 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.InputStream
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 
@@ -123,5 +126,110 @@ object WidgetBitmapHelper {
             }
         }
         return max(1, min(inSampleSize, 16))
+    }
+
+    /**
+     * Renderiza um mini-grafico sparkline leve para widgets de mercado.
+     */
+    fun renderSparklineBitmap(
+        values: List<Double>,
+        widthPx: Int,
+        heightPx: Int,
+        strokeColorArgb: Int,
+        fillTopArgb: Int
+    ): Bitmap? {
+        if (values.size < 2 || widthPx <= 0 || heightPx <= 0) return null
+        val sampled = if (values.size > 36) {
+            val step = values.size.toFloat() / 36f
+            List(36) { idx -> values[min((idx * step).toInt(), values.lastIndex)] }
+        } else {
+            values
+        }
+        val minV = sampled.minOrNull() ?: return null
+        val maxV = sampled.maxOrNull() ?: return null
+        val span = max(maxV - minV, 1e-9)
+
+        val bitmap = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val padX = widthPx * 0.05f
+        val padY = heightPx * 0.14f
+        val drawW = widthPx - padX * 2f
+        val drawH = heightPx - padY * 2f
+
+        val linePath = Path()
+        val fillPath = Path()
+        sampled.forEachIndexed { idx, v ->
+            val x = padX + (idx.toFloat() / (sampled.lastIndex).toFloat()) * drawW
+            val normY = ((v - minV) / span).toFloat()
+            val y = padY + (1f - normY) * drawH
+            if (idx == 0) {
+                linePath.moveTo(x, y)
+                fillPath.moveTo(x, heightPx.toFloat())
+                fillPath.lineTo(x, y)
+            } else {
+                linePath.lineTo(x, y)
+                fillPath.lineTo(x, y)
+            }
+        }
+        fillPath.lineTo(padX + drawW, heightPx.toFloat())
+        fillPath.close()
+
+        val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            shader = LinearGradient(
+                0f,
+                padY,
+                0f,
+                heightPx.toFloat(),
+                fillTopArgb,
+                0x00000000,
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawPath(fillPath, fillPaint)
+
+        val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = max(2.2f, heightPx * 0.065f)
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+            color = strokeColorArgb
+        }
+        canvas.drawPath(linePath, strokePaint)
+        return bitmap
+    }
+
+    /**
+     * Renderiza uma miniatura da esfera Halftone Orbit do NEXUS para a barra da IA.
+     */
+    fun renderHalftoneOrbBitmap(
+        sizePx: Int,
+        dotColorArgb: Int
+    ): Bitmap {
+        val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val center = sizePx / 2f
+        val maxRadius = sizePx * 0.44f
+        val step = sizePx / 7.5f
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = dotColorArgb
+        }
+        var y = center - maxRadius
+        while (y <= center + maxRadius + 0.5f) {
+            var x = center - maxRadius
+            while (x <= center + maxRadius + 0.5f) {
+                val dist = hypot(x - center, y - center)
+                if (dist <= maxRadius) {
+                    val norm = 1f - (dist / maxRadius)
+                    val dotRadius = max(1f, step * 0.36f * (0.35f + norm * 0.75f))
+                    paint.alpha = ((0.28f + norm * 0.72f) * 255).toInt().coerceIn(40, 255)
+                    canvas.drawCircle(x, y, dotRadius, paint)
+                }
+                x += step
+            }
+            y += step
+        }
+        return bitmap
     }
 }

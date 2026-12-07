@@ -132,6 +132,42 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_events_info" />
         </receiver>
+
+        <receiver
+            android:name=".widgets.PulseBarWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_pulse_bar_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_pulse_bar_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.MarketBarWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_market_bar_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_market_bar_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widgets.AiBarWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_ai_bar_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_ai_bar_info" />
+        </receiver>
     </application>
 
 </manifest>

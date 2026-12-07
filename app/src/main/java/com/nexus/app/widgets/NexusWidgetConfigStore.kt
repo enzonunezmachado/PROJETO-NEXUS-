@@ -37,7 +37,13 @@ object NexusWidgetConfigStore {
             showEventsSection = p.getBoolean("${prefix}showEventsSection", true),
             showFinanceSection = p.getBoolean("${prefix}showFinanceSection", true),
             showGoalsSection = p.getBoolean("${prefix}showGoalsSection", true),
-            showEventCovers = p.getBoolean("${prefix}showEventCovers", true)
+            showEventCovers = p.getBoolean("${prefix}showEventCovers", true),
+            pulseShowTasks = p.getBoolean("${prefix}pulseShowTasks", true),
+            pulseShowAgenda = p.getBoolean("${prefix}pulseShowAgenda", true),
+            pulseShowEvents = p.getBoolean("${prefix}pulseShowEvents", true),
+            pulseShowFinance = p.getBoolean("${prefix}pulseShowFinance", true),
+            pulseShowAi = p.getBoolean("${prefix}pulseShowAi", true),
+            marketMaxAssets = p.getInt("${prefix}marketMaxAssets", 3).coerceIn(1, 3)
         )
     }
 
@@ -63,6 +69,12 @@ object NexusWidgetConfigStore {
             .putBoolean("${prefix}showFinanceSection", config.showFinanceSection)
             .putBoolean("${prefix}showGoalsSection", config.showGoalsSection)
             .putBoolean("${prefix}showEventCovers", config.showEventCovers)
+            .putBoolean("${prefix}pulseShowTasks", config.pulseShowTasks)
+            .putBoolean("${prefix}pulseShowAgenda", config.pulseShowAgenda)
+            .putBoolean("${prefix}pulseShowEvents", config.pulseShowEvents)
+            .putBoolean("${prefix}pulseShowFinance", config.pulseShowFinance)
+            .putBoolean("${prefix}pulseShowAi", config.pulseShowAi)
+            .putInt("${prefix}marketMaxAssets", config.marketMaxAssets.coerceIn(1, 3))
             .apply()
     }
 
