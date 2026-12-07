@@ -10,6 +10,7 @@ import android.view.View
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.animation.core.LinearEasing
@@ -98,8 +99,18 @@ internal fun EventLocationMiniMapCard(
     var leafletReady by remember(fullAddressQuery, palette.isDark) { mutableStateOf(false) }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
 
-    LaunchedEffect(fullAddressQuery) {
-        resolvedLatLng = geocodeAddressCoordinates(context, fullAddressQuery)
+    LaunchedEffect(fullAddressQuery, address, city, state) {
+        val candidates = listOf(
+            fullAddressQuery,
+            EventMiniMapSupport.buildAddressQuery("", address, city, state),
+            EventMiniMapSupport.buildAddressQuery("", "", city, state)
+        ).filter { it.isNotBlank() }.distinct()
+        var found: Pair<Double, Double>? = null
+        for (candidate in candidates) {
+            found = geocodeAddressCoordinates(context, candidate)
+            if (found != null) break
+        }
+        resolvedLatLng = found
     }
 
     var glowPalette by remember(coverUri, eventName, fullAddressQuery) {
@@ -329,14 +340,15 @@ private fun LeafletOsmWebView(
         factory = { ctx ->
             WebView(ctx).apply {
                 setBackgroundColor(AndroidColor.TRANSPARENT)
+                setLayerType(View.LAYER_TYPE_HARDWARE, null)
                 overScrollMode = View.OVER_SCROLL_NEVER
                 isVerticalScrollBarEnabled = false
                 isHorizontalScrollBarEnabled = false
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
+                settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
                 settings.allowFileAccess = false
                 settings.allowContentAccess = false
-                settings.userAgentString = "${settings.userAgentString} NEXUS/5.3"
 
                 addJavascriptInterface(
                     object {
@@ -392,7 +404,7 @@ private fun LeafletOsmWebView(
                 }
 
                 tag = renderKey
-                loadDataWithBaseURL("https://nexus.app/", mapHtml, "text/html", "UTF-8", null)
+                loadDataWithBaseURL("https://localhost/", mapHtml, "text/html", "UTF-8", null)
                 activeWebView = this
                 onWebViewReady(this)
             }
@@ -400,7 +412,7 @@ private fun LeafletOsmWebView(
         update = { webView ->
             if (webView.tag != renderKey) {
                 webView.tag = renderKey
-                webView.loadDataWithBaseURL("https://nexus.app/", mapHtml, "text/html", "UTF-8", null)
+                webView.loadDataWithBaseURL("https://localhost/", mapHtml, "text/html", "UTF-8", null)
             }
         }
     )

@@ -35,14 +35,16 @@ class EventMiniMapUrlTest {
             zoom = 15
         )
 
-        assertTrue(html.contains("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"))
+        assertTrue(html.contains(EventMiniMapSupport.CARTO_DARK_TILE_URL))
+        assertTrue(html.contains(EventMiniMapSupport.OSM_TILE_URL))
         assertTrue(html.contains("leaflet.css"))
         assertTrue(html.contains("leaflet.js"))
         assertTrue(html.contains("marker-icon-2x.png"))
         assertTrue(html.contains("marker-icon.png"))
         assertTrue(html.contains("marker-shadow.png"))
         assertTrue(html.contains("L.map('map'"))
-        assertTrue(html.contains("L.marker(center)"))
+        assertTrue(html.contains("L.marker(center"))
+        assertTrue(html.contains("nexus-pin-core"))
         assertTrue(html.contains("window.__nexusRecenter"))
         assertTrue(html.contains("window.__nexusZoomIn"))
         assertTrue(html.contains("window.__nexusZoomOut"))
@@ -63,6 +65,7 @@ class EventMiniMapUrlTest {
 
         assertFalse(html.contains("</script><img"))
         assertTrue(html.contains("\\u003C\\/script\\u003E"))
+        assertTrue(html.contains(EventMiniMapSupport.CARTO_LIGHT_TILE_URL))
         assertFalse(html.contains("invert(100%)"))
     }
 

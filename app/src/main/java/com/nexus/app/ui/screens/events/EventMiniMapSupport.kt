@@ -21,6 +21,10 @@ import kotlin.coroutines.resume
 
 internal object EventMiniMapSupport {
     const val OSM_TILE_URL = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+    const val CARTO_DARK_TILE_URL =
+        "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
+    const val CARTO_LIGHT_TILE_URL =
+        "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
     const val LEAFLET_CSS_URL = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
     const val LEAFLET_JS_URL = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
     const val LEAFLET_MARKER_ICON_2X_URL =
@@ -85,9 +89,10 @@ internal object EventMiniMapSupport {
         val lngStr = String.format(Locale.US, "%.6f", longitude)
         val safeTitle = escapeJsString(markerTitle.trim())
         val safeSubtitle = escapeJsString(markerSubtitle.trim())
+        val primaryTileUrl = if (isDark) CARTO_DARK_TILE_URL else CARTO_LIGHT_TILE_URL
         val darkCss = if (isDark) {
             """
-            .leaflet-tile-pane {
+            .osm-fallback-dark .leaflet-tile-pane {
                 filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(90%) grayscale(20%);
             }
             .leaflet-control-attribution {
@@ -116,7 +121,7 @@ internal object EventMiniMapSupport {
             <head>
                 <meta charset="utf-8" />
                 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-                <link rel="stylesheet" href="$LEAFLET_CSS_URL" crossorigin="" />
+                <link rel="stylesheet" href="$LEAFLET_CSS_URL" />
                 <style>
                     html, body, #map {
                         margin: 0;
@@ -126,12 +131,34 @@ internal object EventMiniMapSupport {
                         overflow: hidden;
                         background: transparent;
                     }
+                    .nexus-pin-wrap {
+                        position: relative;
+                        width: 24px;
+                        height: 24px;
+                    }
+                    .nexus-pin-halo {
+                        position: absolute;
+                        inset: 0;
+                        border-radius: 999px;
+                        background: rgba(124, 255, 178, 0.28);
+                    }
+                    .nexus-pin-core {
+                        position: absolute;
+                        left: 6px;
+                        top: 6px;
+                        width: 12px;
+                        height: 12px;
+                        border-radius: 999px;
+                        background: #7CFFB2;
+                        border: 2px solid #090B0E;
+                        box-shadow: 0 2px 8px rgba(0,0,0,0.45);
+                    }
                     $darkCss
                 </style>
             </head>
             <body>
                 <div id="map"></div>
-                <script src="$LEAFLET_JS_URL" crossorigin=""></script>
+                <script src="$LEAFLET_JS_URL"></script>
                 <script>
                     (function () {
                         if (typeof L === 'undefined') {
@@ -158,16 +185,33 @@ internal object EventMiniMapSupport {
                                 scrollWheelZoom: false
                             });
 
-                            var tiles = L.tileLayer('$OSM_TILE_URL', {
+                            var switchedToFallback = false;
+                            var tiles = L.tileLayer('$primaryTileUrl', {
+                                subdomains: 'abcd',
                                 maxZoom: 19,
-                                attribution: '&copy; OpenStreetMap'
+                                attribution: '&copy; OpenStreetMap &copy; CARTO'
                             }).addTo(map);
+
+                            tiles.on('tileerror', function () {
+                                if (!switchedToFallback) {
+                                    switchedToFallback = true;
+                                    document.getElementById('map').classList.add('osm-fallback-dark');
+                                    tiles.setUrl('$OSM_TILE_URL');
+                                }
+                            });
 
                             tiles.on('load', function () {
                                 if (window.NexusMapBridge) window.NexusMapBridge.onTilesReady();
                             });
 
-                            var marker = L.marker(center).addTo(map);
+                            var nexusPinIcon = L.divIcon({
+                                className: '',
+                                html: '<div class="nexus-pin-wrap"><div class="nexus-pin-halo"></div><div class="nexus-pin-core"></div></div>',
+                                iconSize: [24, 24],
+                                iconAnchor: [12, 12],
+                                popupAnchor: [0, -12]
+                            });
+                            var marker = L.marker(center, { icon: nexusPinIcon }).addTo(map);
                             var titleText = '$safeTitle';
                             var subtitleText = '$safeSubtitle';
                             if (titleText || subtitleText) {
