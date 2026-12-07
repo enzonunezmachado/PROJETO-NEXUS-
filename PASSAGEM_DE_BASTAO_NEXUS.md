@@ -1,13 +1,14 @@
 # Passagem de Bastão — Projeto NEXUS (Ponto Único de Entrada)
 
-> **Data de Atualização:** `2026-12-02` · **Branch:** `main` · **Último Commit no `origin/main`:** `f8e4b8c` *(modificações locais: `E2` final + `E3` + `E4` + `E5` + `E6.1` + `E6.2` + `E7` + `E8` + Update In-Place + Barra de Cotações aguardando commit/CI/MEmu)*
-> **Progresso Acumulado:** **Etapas `E0`..`E8` implementadas localmente (`E8`: otimizações Compose em Halftone/AmbientGlow/Home + sincronização completa de `docs/01..05` e `NEXUS_2_MASTERPLAN.md`)** · Próximo passo: **push para CI (`NEXUS Android Build`), validação final em aparelho real / MEmu e decisão sobre limpeza de legado web na raiz antes do Ciclo Futuro**.
+> **Data de Atualização:** `2026-12-07` · **Branch:** `main` · **Último Commit no `origin/main`:** `a4c52dc` *(atualizado com `E8`, assinatura fixa `nexus-shared-debug.keystore`, Modo Vidro Estilo Apple opcional via AGSL nativo, fundo ambiente Halftone Orbit nas 5 abas, TopBar com degradê transparente e Compose BOM `2025.05.00` para prints estendidas)*
+> **Progresso Acumulado:** **Etapas `E0`..`E8` + refinamentos visuais pós-`E8` implementados e validados no CI** · Próximo passo: **validação contínua em aparelho real / MEmu e decisão sobre limpeza de legado web na raiz antes do Ciclo Futuro**.
 
 ---
 
 ## 1. Estado Atual do Projeto
 
-- **Stack:** Android nativo · Kotlin `2.1.0` · Jetpack Compose BOM `2024.12.01` · Material 3 · Room `2.6.1` (`DATABASE_VERSION = 9`, 28 entidades, `MIGRATION_1_2..8_9`) · Backup JSON v9 (retrocompatível v1..v9) · Coil `2.7.0` · 4 widgets Glance `1.1.1` (intocados).
+- **Stack:** Android nativo · Kotlin `2.1.0` · Jetpack Compose BOM `2025.05.00` · Material 3 · Room `2.6.1` (`DATABASE_VERSION = 9`, 28 entidades, `MIGRATION_1_2..8_9`) · Backup JSON v9 (retrocompatível v1..v9) · Coil `2.7.0` · 4 widgets Glance `1.1.1` (intocados).
+- **Assinatura & Update por cima:** `app/signing/nexus-shared-debug.keystore` ativo no repositório (`SHA-256: D8:25:D8:67:28:54:A0:BC:8E:F9:4A:B5:07:0C:63:B8:53:8F:54:52:3D:31:EC:2A:3E:21:23:63:F5:66:B9:D2`), permitindo atualizar versões futuras do CI diretamente por cima sem perder banco Room, capas nem preferências.
 - **CI & Testes:** Último push (`f8e4b8c`, Run `#46779104368`) ✅ verde; **28 arquivos de teste unitário (`201` `@Test`)** no repositório. *(Ambiente local atual sem SDK/Gradle instalado: compilação e testes de `E2` final..`E8` aguardam execução no GitHub Actions após push.)*
 - **Emulador MEmu:** `C:\Program Files\Microvirt\MEmu\adb.exe` (`127.0.0.1:21503`), com os 3 backups oficiais (`GABRIEL`, `HELENA`, `RICARDO`) em `/sdcard/Download/` e capas em `/data/user/0/com.nexus.app/files/event_covers/`.
 - **Desambiguação de Frentes (não misturar):**
@@ -41,6 +42,12 @@
 3. **`E5`, `E4`, `E3` & `E2` final:**
    - **Finanças (`E5`):** `ui/screens/finance/` (11 arquivos) + `editors/` (6 arquivos), 3 sub-abas (`Resumo | Lançamentos | Controle`), Cartões integrados, `auditHistory` em Diagnósticos e cópia de orçamentos do mês anterior.
    - **Mercado + Rotina (`E4`/`E3`):** `ui/screens/market/`, `MarketPulseStrip` fino em 1 linha (`basicMarquee` + favoritos + toque longo), `ui/screens/planning/`, `ProjectEditorSheet`, keystore debug compartilhado + `versionCode = 100 + GITHUB_RUN_NUMBER`.
+
+### 2.3 Evoluções Pós-`E8` (Assinatura Fixa, Vidro Estilo Apple AGSL, Halftone Ambiente e Print Estendida)
+- **Keystore Debug Compartilhada:** adicionado `app/signing/nexus-shared-debug.keystore` para manter fingerprint SHA-256 único entre builds do GitHub Actions e permitir atualização in-place preservando dados, capas e configurações.
+- **Modo Opcional "Efeito Vidro (Estilo Apple)":** `isGlassEffectEnabled` (padrão `false`) persistido em `NexusVisualPreferencesStore`, toggle em `SettingsVisualExperienceCard`, `LocalGlassEnabled` + `LocalGlassBackdrop` (`NexusTheme.kt`), `AppleGlassButton.kt`, integração em `NexusPrimaryButton`/`NexusSecondaryButton` e `NexusGlassDesignSystem.kt` (`NexusFloatingGlassDock`, `NexusGlassPill`, `NexusGlassSegmentedControl`, `NexusGlassSurface`) usando shader AGSL nativo (`RuntimeShader` + `RenderEffect` no Android 13+) sem dependências externas.
+- **Identidade Halftone Orbit Ambiente & TopBar:** `NexusAmbientHalftoneBackground` fixo por trás das 5 abas principais (`Início`, `Tarefas`, `Agenda`, `Financeiro`, `Eventos`) + `Scaffold(containerColor = Color.Transparent)` + degradê vertical suave na `NexusMainTopBar`.
+- **Prints Estendidas (ScrollCapture):** atualização do `composeBom` para `2025.05.00` (Compose `1.8.x`) com correções nativas de `ScrollCapture` para `LazyColumn` e `AndroidComposeView`.
 
 ---
 

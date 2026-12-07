@@ -11,7 +11,7 @@ Toda a documentação oficial, arquitetura de UX, modelo de dados e diretrizes d
 
 * 📋 [`docs/README.md`](./docs/README.md) — **Protocolo de Leitura Mínima e Diretrizes para IAs**
 * 📱 [`docs/01_VISAO_E_UX.md`](./docs/01_VISAO_E_UX.md) — As 5 abas (`Hoje`, `Agenda`, `Tarefas`, `Planos`, `Dinheiro`) e arquitetura de telas
-* 🗄️ [`docs/02_MODELO_DE_DADOS.md`](./docs/02_MODELO_DE_DADOS.md) — 28 tabelas Room v8, DAOs, entidades e migrações
+* 🗄️ [`docs/02_MODELO_DE_DADOS.md`](./docs/02_MODELO_DE_DADOS.md) — 28 tabelas Room v9, DAOs, entidades e migrações (`MIGRATION_1_2..8_9`)
 * ⚖️ [`docs/03_REGRAS_DE_NEGOCIO.md`](./docs/03_REGRAS_DE_NEGOCIO.md) — Recorrência temporal, proteção financeira e contratos
 * 🎮 [`docs/04_ESTADO_ATUAL_E_BUGS.md`](./docs/04_ESTADO_ATUAL_E_BUGS.md) — "Save Game" do projeto, status de testes e histórico de correções
 * 💡 [`docs/05_IDEIAS_E_BACKLOG.md`](./docs/05_IDEIAS_E_BACKLOG.md) — Caderno vivo de novas ideias em linguagem natural
@@ -22,7 +22,7 @@ Toda a documentação oficial, arquitetura de UX, modelo de dados e diretrizes d
 
 ## 🛠️ Stack Tecnológica
 * **Linguagem:** Kotlin 2.1.0
-* **UI:** Jetpack Compose + Material 3 (Monocromático sóbrio)
-* **Banco de Dados:** Room 2.6.1 (SQLite local v8)
-* **Widgets:** Jetpack Glance
-* **CI/CD:** GitHub Actions (Build & Testes automatizados)
+* **UI:** Jetpack Compose (BOM `2025.05.00`) + Material 3 (**Monochrome Tactile Glass + Halftone Orbit**, com modo opcional **Efeito Vidro Estilo Apple** via shader AGSL nativo)
+* **Banco de Dados:** Room 2.6.1 (SQLite local v9, 28 tabelas)
+* **Widgets:** Jetpack Glance `1.1.1`
+* **CI/CD:** GitHub Actions (Build, Testes Unitários e APK Debug com keystore compartilhada para atualização por cima)
