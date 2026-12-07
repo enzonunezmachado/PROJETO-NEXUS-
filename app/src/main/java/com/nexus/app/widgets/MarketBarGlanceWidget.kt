@@ -86,8 +86,8 @@ class MarketBarGlanceWidget : GlanceAppWidget() {
         val items = codes.mapNotNull { code ->
             val quote = quoteStore.loadRecord(code)?.lastValidQuote ?: return@mapNotNull null
             val allHistory = historyStore.loadAllForAsset(code)
-            val series = allHistory[MarketHistoryRange.SEVEN_DAYS]?.series
-                ?: allHistory[MarketHistoryRange.ONE_DAY]?.series
+            val series = allHistory[MarketHistoryRange.W1]?.series
+                ?: allHistory[MarketHistoryRange.D1]?.series
                 ?: allHistory.values.firstOrNull()?.series
             val points = series?.points?.map { it.price }.orEmpty()
             val pct = quote.changePercent ?: 0.0
