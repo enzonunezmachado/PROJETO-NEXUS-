@@ -1,5 +1,8 @@
 package com.nexus.app.ui.screens.events
 
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -23,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -64,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.delay
 import com.nexus.app.ui.components.AmbientGlowPalette
 import com.nexus.app.ui.components.EventAmbientGlowExtractor
 import com.nexus.app.ui.components.NexusGlassPill
@@ -97,6 +102,12 @@ internal fun EventLocationMiniMapCard(
     if (fullAddressQuery.isBlank()) return
 
     var resolvedLatLng by remember(fullAddressQuery) { mutableStateOf<Pair<Double, Double>?>(null) }
+    var userLatLng by remember { mutableStateOf(readLastKnownUserLocation(context)) }
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        userLatLng = readLastKnownUserLocation(context)
+    }
     var tilesReady by remember(fullAddressQuery, palette.isDark) { mutableStateOf(false) }
     var mapZoom by remember(fullAddressQuery) { mutableIntStateOf(15) }
     var panOffsetPx by remember(fullAddressQuery) { mutableStateOf(Offset.Zero) }
@@ -222,7 +233,8 @@ internal fun EventLocationMiniMapCard(
                 .map { it.trim() }
                 .filter { it.isNotBlank() && !it.equals(titleText, ignoreCase = true) }
                 .joinToString(" · ")
-            val pinColor = if (palette.isDark) effectiveGlowPalette.primary else palette.accentNeon
+            val pinColor = palette.danger
+            val userPinColor = palette.info
 
             Column(modifier = Modifier.fillMaxWidth()) {
                 Box(
@@ -242,10 +254,13 @@ internal fun EventLocationMiniMapCard(
                         CartoTileMiniMap(
                             latitude = coords.first,
                             longitude = coords.second,
+                            userLatitude = userLatLng?.first,
+                            userLongitude = userLatLng?.second,
                             zoom = mapZoom,
                             panOffsetPx = panOffsetPx,
                             isDark = palette.isDark,
                             pinColor = pinColor,
+                            userPinColor = userPinColor,
                             onPanDelta = { delta ->
                                 panOffsetPx = Offset(
                                     x = (panOffsetPx.x + delta.x).coerceIn(-360f, 360f),
@@ -287,6 +302,16 @@ internal fun EventLocationMiniMapCard(
                         onRecenter = {
                             mapZoom = 15
                             panOffsetPx = Offset.Zero
+                            if (userLatLng == null) {
+                                locationPermissionLauncher.launch(
+                                    arrayOf(
+                                        Manifest.permission.ACCESS_COARSE_LOCATION,
+                                        Manifest.permission.ACCESS_FINE_LOCATION
+                                    )
+                                )
+                            } else {
+                                userLatLng = readLastKnownUserLocation(context)
+                            }
                         },
                         onOpenExternal = { openInExternalMap(context, fullAddressQuery, coords) }
                     )
@@ -309,10 +334,13 @@ internal fun EventLocationMiniMapCard(
 private fun CartoTileMiniMap(
     latitude: Double,
     longitude: Double,
+    userLatitude: Double?,
+    userLongitude: Double?,
     zoom: Int,
     panOffsetPx: Offset,
     isDark: Boolean,
     pinColor: Color,
+    userPinColor: Color,
     onPanDelta: (Offset) -> Unit,
     onTilesReady: () -> Unit,
     modifier: Modifier = Modifier
@@ -353,7 +381,8 @@ private fun CartoTileMiniMap(
                     change.consume()
                     onPanDelta(dragAmount)
                 }
-            }
+            },
+        contentAlignment = Alignment.TopStart
     ) {
         val boxCenterX = constraints.maxWidth / 2f
         val boxCenterY = constraints.maxHeight / 2f
@@ -366,30 +395,86 @@ private fun CartoTileMiniMap(
                 val ty = centerTileY + dy
                 val tileUrl = EventMiniMapSupport.buildOsmTileUrl(zoom, tx, ty)
                 if (tileUrl.isNotBlank()) {
-                    AsyncImage(
-                        model = ImageRequest.Builder(context)
-                            .data(tileUrl)
-                            .crossfade(true)
-                            .addHeader("User-Agent", "NEXUS-Android/5.3 (https://github.com/enzonunezmachado/PROJETO-NEXUS-)")
-                            .build(),
-                        contentDescription = null,
-                        contentScale = ContentScale.FillBounds,
-                        colorFilter = tileColorFilter,
-                        onSuccess = { onTilesReady() },
-                        modifier = Modifier
-                            .offset {
-                                IntOffset(
-                                    x = (originX + dx * tileSizePx).roundToInt(),
-                                    y = (originY + dy * tileSizePx).roundToInt()
-                                )
-                            }
-                            .size(tileSizeDp)
-                    )
+                    val ringDelayMs = when {
+                        dx == 0 && dy == 0 -> 0L
+                        dy == 0 -> 55L
+                        else -> 120L + (dx + 1) * 25L
+                    }
+                    var loadReady by remember(tileUrl) { mutableStateOf(ringDelayMs == 0L) }
+                    var retryCount by remember(tileUrl) { mutableIntStateOf(0) }
+                    LaunchedEffect(tileUrl) {
+                        if (!loadReady && ringDelayMs > 0L) {
+                            delay(ringDelayMs)
+                            loadReady = true
+                        }
+                    }
+                    if (loadReady) {
+                        val requestData = if (retryCount == 0) tileUrl else "$tileUrl?retry=$retryCount"
+                        AsyncImage(
+                            model = ImageRequest.Builder(context)
+                                .data(requestData)
+                                .crossfade(true)
+                                .addHeader("User-Agent", "NEXUS-Android/5.3 (https://github.com/enzonunezmachado/PROJETO-NEXUS-)")
+                                .build(),
+                            contentDescription = null,
+                            contentScale = ContentScale.FillBounds,
+                            colorFilter = tileColorFilter,
+                            onSuccess = { onTilesReady() },
+                            onError = {
+                                if (retryCount < 2) {
+                                    retryCount += 1
+                                }
+                            },
+                            modifier = Modifier
+                                .offset {
+                                    IntOffset(
+                                        x = (originX + dx * tileSizePx).roundToInt(),
+                                        y = (originY + dy * tileSizePx).roundToInt()
+                                    )
+                                }
+                                .requiredSize(tileSizeDp)
+                        )
+                    }
                 }
             }
         }
 
-        // Pin NEXUS pulsante na coordenada exata do evento
+        // Pin azul NEXUS onde o usuário está (se permissão de localização concedida)
+        if (userLatitude != null && userLongitude != null) {
+            val (ufx, ufy) = remember(userLatitude, userLongitude, zoom) {
+                EventMiniMapSupport.latLonToTileFraction(userLatitude, userLongitude, zoom)
+            }
+            val userOffsetX = boxCenterX + ((ufx - fx).toFloat() * tileSizePx) + panOffsetPx.x
+            val userOffsetY = boxCenterY + ((ufy - fy).toFloat() * tileSizePx) + panOffsetPx.y
+            val userPinRadiusPx = with(density) { 12.dp.toPx() }
+            Box(
+                modifier = Modifier
+                    .offset {
+                        IntOffset(
+                            x = (userOffsetX - userPinRadiusPx).roundToInt(),
+                            y = (userOffsetY - userPinRadiusPx).roundToInt()
+                        )
+                    }
+                    .size(24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clip(CircleShape)
+                        .background(userPinColor.copy(alpha = 0.28f))
+                )
+                Box(
+                    modifier = Modifier
+                        .size(11.dp)
+                        .clip(CircleShape)
+                        .background(userPinColor)
+                        .border(2.dp, Color.White, CircleShape)
+                )
+            }
+        }
+
+        // Pin vermelho pulsante na coordenada de destino do evento
         val pinRadiusPx = with(density) { 14.dp.toPx() }
         Box(
             modifier = Modifier
@@ -406,7 +491,7 @@ private fun CartoTileMiniMap(
                 modifier = Modifier
                     .size(28.dp)
                     .clip(CircleShape)
-                    .background(pinColor.copy(alpha = 0.28f))
+                    .background(pinColor.copy(alpha = 0.30f))
             )
             Box(
                 modifier = Modifier
