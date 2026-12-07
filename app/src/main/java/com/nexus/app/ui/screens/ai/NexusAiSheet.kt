@@ -7,6 +7,7 @@ import android.speech.RecognizerIntent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -61,6 +63,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -242,6 +245,12 @@ fun NexusAiSheet(
 
     val hasResult = (activeMode == NexusAiTabMode.SMART_INPUT && previewPlan != null) ||
         (activeMode == NexusAiTabMode.PRIVATE_QUERY && queryAnswer != null)
+    var isInputFocused by remember { mutableStateOf(false) }
+    val animatedInputMinHeight by animateDpAsState(
+        targetValue = if (isInputFocused || promptText.isNotBlank()) 128.dp else 84.dp,
+        animationSpec = spring(dampingRatio = 0.80f, stiffness = 320f),
+        label = "AiInputHeight"
+    )
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -252,22 +261,15 @@ fun NexusAiSheet(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.TopCenter
         ) {
-            NexusAmbientHalftoneBackground(
-                seed = 7,
-                modifier = Modifier.alpha(0.26f)
-            )
-
             Column(
                 modifier = Modifier
                     .widthIn(max = 640.dp)
                     .fillMaxSize()
                     .statusBarsPadding()
-                    .imePadding()
                     .navigationBarsPadding()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 12.dp)
-                    .padding(bottom = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                    .imePadding()
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -308,277 +310,309 @@ fun NexusAiSheet(
                     onToggleApiKeyPanel = { showApiKeyPanel = !showApiKeyPanel }
                 )
 
-                // Núcleo Halftone vivo da IA no centro da tela
-                AiHalftoneCoreOrb(
-                    isBusy = isBusy,
-                    isComposing = promptText.isNotBlank(),
-                    compact = hasResult || showApiKeyPanel,
-                    modifier = Modifier.align(Alignment.CenterHorizontally)
-                )
-
-                // Alternador de Modo: Criar (Entrada) | Consultar (Privado)
-                AiSheetModeTabs(
-                    activeMode = activeMode,
-                    onSelectMode = { mode ->
-                        if (activeMode != mode) {
-                            activeMode = mode
-                            apiError = null
-                        }
-                    }
-                )
-
-                if (showApiKeyPanel) {
-                    AiApiKeyConfigCard(
-                        hasSavedKey = hasSavedKey,
-                        maskedKey = maskedKey,
-                        apiKeyDraft = apiKeyDraft,
-                        modelPrefs = modelPrefs,
-                        isTestingConnection = isTestingConnection,
-                        isRefreshingModels = isRefreshingModels,
-                        connectionTestResult = connectionTestResult,
-                        onDraftChange = {
-                            apiKeyDraft = it
-                            connectionTestResult = null
-                        },
-                        onSaveKey = {
-                            val clean = apiKeyDraft.trim()
-                            if (clean.isEmpty()) {
-                                onNotify("Cole sua chave do Google AI Studio antes de salvar.")
-                                return@AiApiKeyConfigCard
-                            }
-                            aiService.saveApiKey(clean)
-                                .onSuccess {
-                                    hasSavedKey = aiService.hasApiKey()
-                                    maskedKey = aiService.maskedApiKey()
-                                    apiKeyDraft = ""
-                                    connectionTestResult = null
-                                    apiError = null
-                                    onNotify("Chave Gemini salva com criptografia no aparelho.")
-                                }
-                                .onFailure { err ->
-                                    onNotify(err.message ?: "Chave inválida.")
-                                }
-                        },
-                        onClearKey = {
-                            aiService.clearApiKey()
-                            hasSavedKey = false
-                            maskedKey = null
-                            apiKeyDraft = ""
-                            connectionTestResult = null
-                            onNotify("Chave Gemini removida. Modo offline ativo.")
-                        },
-                        onTestConnection = {
-                            if (isTestingConnection) return@AiApiKeyConfigCard
-                            isTestingConnection = true
-                            connectionTestResult = null
-                            scope.launch {
-                                val res = aiService.testConnection(
-                                    apiKeyOverride = apiKeyDraft.trim().takeIf { it.isNotEmpty() }
-                                )
-                                connectionTestResult = res
-                                modelPrefs = aiService.getModelPreferences()
-                                isTestingConnection = false
-                            }
-                        },
-                        onToggleAutoModel = { auto ->
-                            modelPrefs = aiService.setAutoModelSelection(auto)
-                        },
-                        onSelectModel = { modelId ->
-                            modelPrefs = aiService.setSelectedModel(modelId, autoSelect = false)
-                            onNotify("Modelo ativo definido para $modelId.")
-                        },
-                        onRefreshModels = {
-                            if (isRefreshingModels) return@AiApiKeyConfigCard
-                            isRefreshingModels = true
-                            scope.launch {
-                                aiService.refreshAvailableModels(
-                                    apiKeyOverride = apiKeyDraft.trim().takeIf { it.isNotEmpty() }
-                                ).onSuccess { updated ->
-                                    modelPrefs = updated
-                                    onNotify("${updated.cachedModels.size} modelo(s) Gemini encontrado(s).")
-                                }.onFailure { err ->
-                                    onNotify(err.message ?: "Não foi possível listar modelos.")
-                                }
-                                isRefreshingModels = false
-                            }
-                        }
-                    )
-                }
-
-                // Escudo de Discrição visível no Modo Consulta Privada
-                if (activeMode == NexusAiTabMode.PRIVATE_QUERY) {
-                    AiDiscretionShieldCard(
-                        config = discretionConfig,
-                        categories = categories,
-                        onUpdateConfig = { updated ->
-                            discretionConfig = aiService.updateDiscretionConfig(updated)
-                        }
-                    )
-                }
-
-                // Chips de exemplo conforme o modo ativo
-                AiExampleChipsRow(
-                    isSmartInputMode = activeMode == NexusAiTabMode.SMART_INPUT,
-                    onSelectPrompt = { sample ->
-                        promptText = sample
-                        previewPlan = null
-                        queryAnswer = null
-                        apiError = null
-                    }
-                )
-
-                // Legenda discreta + bolinha "?" ensinando a separar múltiplos itens corretamente
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = if (activeMode == NexusAiTabMode.SMART_INPUT) {
-                            "Dica: 1 item por linha ou ';' · prefixos Tarefa:, Evento:, Gasto:"
-                        } else {
-                            "Consulta privada: apenas o recorte necessário sai do aparelho"
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = palette.textSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                    if (activeMode == NexusAiTabMode.SMART_INPUT) {
-                        Spacer(modifier = Modifier.width(6.dp))
-                        AiGuideHelpDotButton(onClick = { showInputGuideDialog = true })
-                    }
-                }
-
-                // Campo de entrada com botão de Voz (RecognizerIntent pt-BR)
-                OutlinedTextField(
-                    value = promptText,
-                    onValueChange = {
-                        promptText = it
-                        if (previewPlan != null) previewPlan = null
-                        if (queryAnswer != null) queryAnswer = null
-                        if (apiError != null) apiError = null
-                    },
-                    minLines = 3,
-                    maxLines = 5,
-                    placeholder = {
-                        Text(
-                            if (activeMode == NexusAiTabMode.SMART_INPUT) {
-                                "Digite ou toque no microfone: ex. Amanhã 14h dentista, ou gastei R$ 45,90 no mercado"
-                            } else {
-                                "Pergunte em voz alta ou digite: ex. Quanto gastei essa semana? O que tenho livre sexta?"
-                            }
-                        )
-                    },
-                    trailingIcon = {
-                        IconButton(onClick = ::launchVoiceInput) {
-                            Icon(
-                                imageVector = Icons.Outlined.Mic,
-                                contentDescription = "Entrada por voz",
-                                tint = palette.accentNeon
-                            )
-                        }
-                    },
-                    shape = RoundedCornerShape(20.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = palette.highlight.copy(alpha = 0.6f),
-                        unfocusedBorderColor = palette.border,
-                        focusedTextColor = palette.textPrimary,
-                        unfocusedTextColor = palette.textPrimary
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                // Ação principal conforme modo ativo
-                Button(
-                    onClick = {
-                        if (activeMode == NexusAiTabMode.SMART_INPUT) {
-                            runSmartInputAnalysis(forceOffline = false)
-                        } else {
-                            runPrivateQuery()
-                        }
-                    },
-                    enabled = promptText.isNotBlank() && !isBusy,
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = palette.accentNeon,
-                        contentColor = palette.onAccentNeon
-                    ),
+                // Área central expansível: núcleo Halftone no centro ou conteúdo/resultado rolável
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                ) {
-                    if (isBusy) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                            color = palette.onAccentNeon
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = if (activeMode == NexusAiTabMode.SMART_INPUT) "Estruturando..." else "Consultando recorte...",
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    } else if (activeMode == NexusAiTabMode.SMART_INPUT) {
-                        NexusGeminiSparkleIcon(size = 16.dp, tint = palette.onAccentNeon)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = if (hasSavedKey) "Estruturar com IA" else "Estruturar no modo offline",
-                            fontWeight = FontWeight.SemiBold
-                        )
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentAlignment = if (hasResult || showApiKeyPanel || apiError != null) {
+                        Alignment.TopCenter
                     } else {
-                        Icon(
-                            imageVector = Icons.Outlined.Search,
-                            contentDescription = null,
-                            tint = palette.onAccentNeon,
-                            modifier = Modifier.size(18.dp)
+                        Alignment.Center
+                    }
+                ) {
+                    if (hasResult || showApiKeyPanel || apiError != null) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            AiHalftoneCoreOrb(
+                                isBusy = isBusy,
+                                isComposing = isInputFocused || promptText.isNotBlank(),
+                                compact = true,
+                                focused = isInputFocused,
+                                modifier = Modifier.align(Alignment.CenterHorizontally)
+                            )
+
+                            if (showApiKeyPanel) {
+                                AiApiKeyConfigCard(
+                                    hasSavedKey = hasSavedKey,
+                                    maskedKey = maskedKey,
+                                    apiKeyDraft = apiKeyDraft,
+                                    modelPrefs = modelPrefs,
+                                    isTestingConnection = isTestingConnection,
+                                    isRefreshingModels = isRefreshingModels,
+                                    connectionTestResult = connectionTestResult,
+                                    onDraftChange = {
+                                        apiKeyDraft = it
+                                        connectionTestResult = null
+                                    },
+                                    onSaveKey = {
+                                        val clean = apiKeyDraft.trim()
+                                        if (clean.isEmpty()) {
+                                            onNotify("Cole sua chave do Google AI Studio antes de salvar.")
+                                            return@AiApiKeyConfigCard
+                                        }
+                                        aiService.saveApiKey(clean)
+                                            .onSuccess {
+                                                hasSavedKey = aiService.hasApiKey()
+                                                maskedKey = aiService.maskedApiKey()
+                                                apiKeyDraft = ""
+                                                connectionTestResult = null
+                                                apiError = null
+                                                onNotify("Chave Gemini salva com criptografia no aparelho.")
+                                            }
+                                            .onFailure { err ->
+                                                onNotify(err.message ?: "Chave inválida.")
+                                            }
+                                    },
+                                    onClearKey = {
+                                        aiService.clearApiKey()
+                                        hasSavedKey = false
+                                        maskedKey = null
+                                        apiKeyDraft = ""
+                                        connectionTestResult = null
+                                        onNotify("Chave Gemini removida. Modo offline ativo.")
+                                    },
+                                    onTestConnection = {
+                                        if (isTestingConnection) return@AiApiKeyConfigCard
+                                        isTestingConnection = true
+                                        connectionTestResult = null
+                                        scope.launch {
+                                            val res = aiService.testConnection(
+                                                apiKeyOverride = apiKeyDraft.trim().takeIf { it.isNotEmpty() }
+                                            )
+                                            connectionTestResult = res
+                                            modelPrefs = aiService.getModelPreferences()
+                                            isTestingConnection = false
+                                        }
+                                    },
+                                    onToggleAutoModel = { auto ->
+                                        modelPrefs = aiService.setAutoModelSelection(auto)
+                                    },
+                                    onSelectModel = { modelId ->
+                                        modelPrefs = aiService.setSelectedModel(modelId, autoSelect = false)
+                                        onNotify("Modelo ativo definido para $modelId.")
+                                    },
+                                    onRefreshModels = {
+                                        if (isRefreshingModels) return@AiApiKeyConfigCard
+                                        isRefreshingModels = true
+                                        scope.launch {
+                                            aiService.refreshAvailableModels(
+                                                apiKeyOverride = apiKeyDraft.trim().takeIf { it.isNotEmpty() }
+                                            ).onSuccess { updated ->
+                                                modelPrefs = updated
+                                                onNotify("${updated.cachedModels.size} modelo(s) Gemini encontrado(s).")
+                                            }.onFailure { err ->
+                                                onNotify(err.message ?: "Não foi possível listar modelos.")
+                                            }
+                                            isRefreshingModels = false
+                                        }
+                                    }
+                                )
+                            }
+
+                            apiError?.let { error ->
+                                AiApiErrorBanner(
+                                    error = error,
+                                    canUseOfflineFallback = activeMode == NexusAiTabMode.SMART_INPUT && canFallbackOnError,
+                                    onOpenApiKeyConfig = { showApiKeyPanel = true },
+                                    onRetryCloud = {
+                                        if (activeMode == NexusAiTabMode.SMART_INPUT) {
+                                            runSmartInputAnalysis(forceOffline = false)
+                                        } else {
+                                            runPrivateQuery()
+                                        }
+                                    },
+                                    onUseOfflineExplicitly = if (activeMode == NexusAiTabMode.SMART_INPUT) {
+                                        { runSmartInputAnalysis(forceOffline = true) }
+                                    } else {
+                                        null
+                                    }
+                                )
+                            }
+
+                            if (activeMode == NexusAiTabMode.PRIVATE_QUERY) {
+                                queryAnswer?.let { answer ->
+                                    AiPrivateQueryAnswerCard(answer = answer)
+                                }
+                            }
+
+                            if (activeMode == NexusAiTabMode.SMART_INPUT) {
+                                previewPlan?.let { plan ->
+                                    AiPlanPreviewContainer(
+                                        plan = plan,
+                                        monochromeFilter = monochromeFilter,
+                                        onUpdatePlan = { previewPlan = it },
+                                        onConfirm = {
+                                            onConfirmPlan(plan)
+                                            onDismiss()
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        AiHalftoneCoreOrb(
+                            isBusy = isBusy,
+                            isComposing = isInputFocused || promptText.isNotBlank(),
+                            compact = false,
+                            focused = isInputFocused
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Consultar dados privados", fontWeight = FontWeight.SemiBold)
                     }
                 }
 
-                // Erro explícito da API em pt-BR
-                apiError?.let { error ->
-                    AiApiErrorBanner(
-                        error = error,
-                        canUseOfflineFallback = activeMode == NexusAiTabMode.SMART_INPUT && canFallbackOnError,
-                        onOpenApiKeyConfig = { showApiKeyPanel = true },
-                        onRetryCloud = {
+                // Dock inferior fixado lá embaixo (sobe suavemente com o teclado)
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    AiSheetModeTabs(
+                        activeMode = activeMode,
+                        onSelectMode = { mode ->
+                            if (activeMode != mode) {
+                                activeMode = mode
+                                apiError = null
+                            }
+                        }
+                    )
+
+                    AnimatedVisibility(visible = !isInputFocused) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (activeMode == NexusAiTabMode.PRIVATE_QUERY && !hasResult) {
+                                AiDiscretionShieldCard(
+                                    config = discretionConfig,
+                                    categories = categories,
+                                    onUpdateConfig = { updated ->
+                                        discretionConfig = aiService.updateDiscretionConfig(updated)
+                                    }
+                                )
+                            }
+
+                            AiExampleChipsRow(
+                                isSmartInputMode = activeMode == NexusAiTabMode.SMART_INPUT,
+                                onSelectPrompt = { sample ->
+                                    promptText = sample
+                                    previewPlan = null
+                                    queryAnswer = null
+                                    apiError = null
+                                }
+                            )
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = if (activeMode == NexusAiTabMode.SMART_INPUT) {
+                                        "Dica: 1 item por linha ou ';' · prefixos Tarefa:, Evento:, Gasto:"
+                                    } else {
+                                        "Consulta privada: apenas o recorte necessário sai do aparelho"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = palette.textSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                if (activeMode == NexusAiTabMode.SMART_INPUT) {
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    AiGuideHelpDotButton(onClick = { showInputGuideDialog = true })
+                                }
+                            }
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = promptText,
+                        onValueChange = {
+                            promptText = it
+                            if (previewPlan != null) previewPlan = null
+                            if (queryAnswer != null) queryAnswer = null
+                            if (apiError != null) apiError = null
+                        },
+                        minLines = 2,
+                        maxLines = 6,
+                        placeholder = {
+                            Text(
+                                if (activeMode == NexusAiTabMode.SMART_INPUT) {
+                                    "Digite ou toque no microfone: ex. Amanhã 14h dentista, ou gastei R$ 45,90 no mercado"
+                                } else {
+                                    "Pergunte em voz alta ou digite: ex. Quanto gastei essa semana? O que tenho livre sexta?"
+                                }
+                            )
+                        },
+                        trailingIcon = {
+                            IconButton(onClick = ::launchVoiceInput) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Mic,
+                                    contentDescription = "Entrada por voz",
+                                    tint = palette.accentNeon
+                                )
+                            }
+                        },
+                        shape = RoundedCornerShape(20.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = palette.highlight.copy(alpha = 0.6f),
+                            unfocusedBorderColor = palette.border,
+                            focusedTextColor = palette.textPrimary,
+                            unfocusedTextColor = palette.textPrimary
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = animatedInputMinHeight)
+                            .onFocusChanged { isInputFocused = it.isFocused }
+                    )
+
+                    Button(
+                        onClick = {
                             if (activeMode == NexusAiTabMode.SMART_INPUT) {
                                 runSmartInputAnalysis(forceOffline = false)
                             } else {
                                 runPrivateQuery()
                             }
                         },
-                        onUseOfflineExplicitly = if (activeMode == NexusAiTabMode.SMART_INPUT) {
-                            { runSmartInputAnalysis(forceOffline = true) }
+                        enabled = promptText.isNotBlank() && !isBusy,
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = palette.accentNeon,
+                            contentColor = palette.onAccentNeon
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                    ) {
+                        if (isBusy) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                                color = palette.onAccentNeon
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = if (activeMode == NexusAiTabMode.SMART_INPUT) "Estruturando..." else "Consultando recorte...",
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        } else if (activeMode == NexusAiTabMode.SMART_INPUT) {
+                            NexusGeminiSparkleIcon(size = 16.dp, tint = palette.onAccentNeon)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = if (hasSavedKey) "Estruturar com IA" else "Estruturar no modo offline",
+                                fontWeight = FontWeight.SemiBold
+                            )
                         } else {
-                            null
+                            Icon(
+                                imageVector = Icons.Outlined.Search,
+                                contentDescription = null,
+                                tint = palette.onAccentNeon,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Consultar dados privados", fontWeight = FontWeight.SemiBold)
                         }
-                    )
-                }
-
-                // Resultado do Modo Consulta Privada
-                if (activeMode == NexusAiTabMode.PRIVATE_QUERY) {
-                    queryAnswer?.let { answer ->
-                        AiPrivateQueryAnswerCard(answer = answer)
-                    }
-                }
-
-                // Prévia editável do Modo Entrada Inteligente
-                if (activeMode == NexusAiTabMode.SMART_INPUT) {
-                    previewPlan?.let { plan ->
-                        AiPlanPreviewContainer(
-                            plan = plan,
-                            monochromeFilter = monochromeFilter,
-                            onUpdatePlan = { previewPlan = it },
-                            onConfirm = {
-                                onConfirmPlan(plan)
-                                onDismiss()
-                            }
-                        )
                     }
                 }
             }
@@ -622,11 +656,16 @@ private fun AiHalftoneCoreOrb(
     isBusy: Boolean,
     isComposing: Boolean,
     compact: Boolean,
+    focused: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalNexusPalette.current
     val orbSize by animateDpAsState(
-        targetValue = if (compact) 104.dp else 156.dp,
+        targetValue = when {
+            compact -> 96.dp
+            focused -> 122.dp
+            else -> 184.dp
+        },
         animationSpec = spring(dampingRatio = 0.78f, stiffness = 280f),
         label = "AiOrbSize"
     )
