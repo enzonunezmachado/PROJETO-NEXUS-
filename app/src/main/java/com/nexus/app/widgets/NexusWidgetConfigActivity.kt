@@ -106,6 +106,7 @@ class NexusWidgetConfigActivity : ComponentActivity() {
             MyTasksWidgetReceiver::class.java.name -> NexusWidgetType.MY_TASKS
             FinanceWidgetReceiver::class.java.name -> NexusWidgetType.FINANCE
             NexusSummaryWidgetReceiver::class.java.name -> NexusWidgetType.NEXUS_SUMMARY
+            EventsWidgetReceiver::class.java.name -> NexusWidgetType.EVENTS
             else -> NexusWidgetType.MY_DAY
         }
     }
@@ -299,6 +300,15 @@ private fun WidgetConfigScreen(
                             subtitle = "Exibido quando houver metas cadastradas no banco.",
                             checked = config.showGoalsSection,
                             onCheckedChange = { config = config.copy(showGoalsSection = it) }
+                        )
+                    }
+
+                    NexusWidgetType.EVENTS -> {
+                        ConfigSwitchRow(
+                            title = "Exibir capas dos eventos",
+                            subtitle = "Mostra a foto de capa local com cantos arredondados.",
+                            checked = config.showEventCovers,
+                            onCheckedChange = { config = config.copy(showEventCovers = it) }
                         )
                     }
                 }

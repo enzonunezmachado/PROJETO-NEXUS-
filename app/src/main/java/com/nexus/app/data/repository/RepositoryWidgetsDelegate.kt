@@ -32,6 +32,7 @@ import com.nexus.app.domain.rules.DateRange
 import com.nexus.app.domain.rules.FinanceRules
 import com.nexus.app.domain.rules.RecurrenceEngine
 import com.nexus.app.widgets.AllWidgetSnapshots
+import com.nexus.app.widgets.EventsWidgetSnapshot
 import com.nexus.app.widgets.FinanceWidgetSnapshot
 import com.nexus.app.widgets.MyDayAppointmentRow
 import com.nexus.app.widgets.MyDayTaskRow
@@ -39,6 +40,7 @@ import com.nexus.app.widgets.MyDayWidgetSnapshot
 import com.nexus.app.widgets.MyTasksWidgetSnapshot
 import com.nexus.app.widgets.NexusSummaryWidgetSnapshot
 import com.nexus.app.widgets.WidgetDueTransactionRow
+import com.nexus.app.widgets.WidgetEventRow
 import com.nexus.app.widgets.WidgetOpenStatementRow
 import com.nexus.app.widgets.WidgetTaskRow
 import kotlinx.coroutines.Dispatchers
@@ -145,6 +147,12 @@ internal class RepositoryWidgetsDelegate(
                 goals = goals,
                 today = today,
                 nowEpoch = now,
+                taskRecurrences = recurrences,
+                recurrenceExceptions = exceptions
+            ),
+            events = buildEventsWidgetSnapshotImpl(
+                events = events,
+                today = today,
                 taskRecurrences = recurrences,
                 recurrenceExceptions = exceptions
             ),
@@ -516,5 +524,57 @@ internal fun buildNexusSummaryWidgetSnapshotImpl(
         goalsTotalTargetCents = goals.sumOf { it.targetAmountCents },
         goalsTotalCurrentCents = goals.sumOf { it.currentAmountCents },
         topGoalName = goals.firstOrNull()?.name
+    )
+}
+
+internal fun buildEventsWidgetSnapshotImpl(
+    events: List<EventEntity>,
+    today: LocalDate,
+    taskRecurrences: List<TaskRecurrenceEntity>,
+    recurrenceExceptions: List<RecurrenceExceptionEntity>
+): EventsWidgetSnapshot {
+    val startOfToday = DateTimeUtils.localDateToStartOfDayEpoch(today)
+    val materialized = events
+        .filter { it.eventStatus != EventLifecycleStatus.CANCELLED && it.endAt >= startOfToday }
+        .map { ev ->
+            WidgetEventRow(
+                id = ev.id,
+                name = ev.name,
+                startAt = ev.startAt,
+                endAt = ev.endAt,
+                locationLabel = ev.locationName.ifBlank { ev.address },
+                cityState = listOf(ev.city, ev.state).filter { it.isNotBlank() }.joinToString(" · "),
+                coverUri = ev.coverUri,
+                coverTintMonochrome = ev.coverTintMonochrome,
+                status = ev.eventStatus,
+                isVirtual = false
+            )
+        }
+    val virtual = RecurrenceEngine.projectVirtualEvents(
+        window = DateRange(today, today.plusDays(90)),
+        recurrences = taskRecurrences,
+        exceptions = recurrenceExceptions,
+        materializedEvents = events
+    )
+        .filter { it.recurrence.eventStatus != EventLifecycleStatus.CANCELLED && it.endAt >= startOfToday }
+        .map { proj ->
+            val ev = proj.toVirtualEventEntity()
+            WidgetEventRow(
+                id = ev.id,
+                name = ev.name,
+                startAt = ev.startAt,
+                endAt = ev.endAt,
+                locationLabel = ev.locationName.ifBlank { ev.address },
+                cityState = listOf(ev.city, ev.state).filter { it.isNotBlank() }.joinToString(" · "),
+                coverUri = ev.coverUri,
+                coverTintMonochrome = ev.coverTintMonochrome,
+                status = ev.eventStatus,
+                isVirtual = true
+            )
+        }
+    val allUpcoming = (materialized + virtual).sortedBy { it.startAt }
+    return EventsWidgetSnapshot(
+        events = allUpcoming.take(6),
+        totalUpcomingCount = allUpcoming.size
     )
 }

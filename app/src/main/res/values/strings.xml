@@ -15,6 +15,9 @@
     <string name="widget_summary_name">NEXUS • Resumo</string>
     <string name="widget_summary_desc">Visão compacta integrada de tarefas, compromissos, eventos, finanças e metas.</string>
 
+    <string name="widget_events_name">NEXUS • Eventos &amp; Capas</string>
+    <string name="widget_events_desc">Próximos eventos com capa editorial, contagem regressiva e local.</string>
+
     <string name="shortcut_ai_voice_short">Falar com IA</string>
     <string name="shortcut_ai_voice_long">Lançar por voz no NEXUS IA</string>
     <string name="shortcut_ai_create_short">Lançar com IA</string>

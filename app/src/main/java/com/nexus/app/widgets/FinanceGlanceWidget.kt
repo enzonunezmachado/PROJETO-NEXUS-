@@ -114,8 +114,8 @@ private fun FinanceWidgetContent(
                     modifier = GlanceModifier
                         .fillMaxWidth()
                         .background(NexusWidgetColors.Surface)
-                        .cornerRadius(8.dp)
-                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                        .cornerRadius(14.dp)
+                        .padding(horizontal = 10.dp, vertical = 8.dp)
                         .clickable(financeAction)
                 ) {
                     Text(
@@ -126,7 +126,7 @@ private fun FinanceWidgetContent(
                         text = DateTimeUtils.formatBrl(snapshot.declaredBalanceCents),
                         style = TextStyle(
                             color = if (snapshot.declaredBalanceCents >= 0L) NexusWidgetColors.Highlight else NexusWidgetColors.Danger,
-                            fontSize = if (tier == WidgetSizeTier.SMALL) 14.sp else 16.sp,
+                            fontSize = if (tier == WidgetSizeTier.SMALL) 15.sp else 18.sp,
                             fontWeight = FontWeight.Bold
                         ),
                         maxLines = 1
@@ -146,8 +146,8 @@ private fun FinanceWidgetContent(
                         modifier = GlanceModifier
                             .defaultWeight()
                             .background(NexusWidgetColors.Surface)
-                            .cornerRadius(8.dp)
-                            .padding(horizontal = 8.dp, vertical = 5.dp)
+                            .cornerRadius(12.dp)
+                            .padding(horizontal = 10.dp, vertical = 7.dp)
                     ) {
                         Text(
                             text = "Receitas prev. (mês)",
@@ -175,8 +175,8 @@ private fun FinanceWidgetContent(
                         modifier = GlanceModifier
                             .defaultWeight()
                             .background(NexusWidgetColors.Surface)
-                            .cornerRadius(8.dp)
-                            .padding(horizontal = 8.dp, vertical = 5.dp)
+                            .cornerRadius(12.dp)
+                            .padding(horizontal = 10.dp, vertical = 7.dp)
                     ) {
                         Text(
                             text = "Despesas prev. (mês)",

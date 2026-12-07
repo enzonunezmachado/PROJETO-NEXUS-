@@ -43,35 +43,35 @@ enum class WidgetSizeTier {
 
 object NexusWidgetColors {
     val Background: ColorProvider = DayNightColorProvider(
-        day = Color(0xFFD4D7DC),
+        day = Color(0xFFECEFF3),
         night = Color(0xFF050505)
     )
     val Surface: ColorProvider = DayNightColorProvider(
-        day = Color(0xFFE3E5E8),
-        night = Color(0xFF0C0C0C)
+        day = Color(0xFFFFFFFF),
+        night = Color(0xFF0D0E12)
     )
     val SurfaceElevated: ColorProvider = DayNightColorProvider(
-        day = Color(0xFFC9CED4),
-        night = Color(0xFF121212)
+        day = Color(0xFFE3E7EE),
+        night = Color(0xFF16181F)
     )
     val Border: ColorProvider = DayNightColorProvider(
-        day = Color(0xFFB0B6BF),
-        night = Color(0xFF242424)
+        day = Color(0xFFD0D6DF),
+        night = Color(0xFF24262E)
     )
     val TextMuted: ColorProvider = DayNightColorProvider(
-        day = Color(0xFF545B66),
-        night = Color(0xFF777777)
+        day = Color(0xFF5D6470),
+        night = Color(0xFF7D828C)
     )
     val TextSecondary: ColorProvider = DayNightColorProvider(
         day = Color(0xFF424852),
-        night = Color(0xFF9A9A9A)
+        night = Color(0xFFA2A7B2)
     )
     val TextPrimary: ColorProvider = DayNightColorProvider(
-        day = Color(0xFF121417),
-        night = Color(0xFFF2F2F2)
+        day = Color(0xFF111317),
+        night = Color(0xFFF3F4F6)
     )
     val Highlight: ColorProvider = DayNightColorProvider(
-        day = Color(0xFF121417),
+        day = Color(0xFF111317),
         night = Color(0xFFFFFFFF)
     )
 
@@ -80,6 +80,14 @@ object NexusWidgetColors {
         night = Color(0xFF34C759)
     )
     val OnPositive: ColorProvider = DayNightColorProvider(
+        day = Color(0xFFFFFFFF),
+        night = Color(0xFF050505)
+    )
+    val AccentNeon: ColorProvider = DayNightColorProvider(
+        day = Color(0xFF157A3D),
+        night = Color(0xFF7CFFB2)
+    )
+    val OnAccentNeon: ColorProvider = DayNightColorProvider(
         day = Color(0xFFFFFFFF),
         night = Color(0xFF050505)
     )
@@ -119,10 +127,37 @@ fun NexusWidgetShell(
         modifier = modifier
             .fillMaxSize()
             .background(NexusWidgetColors.Background)
-            .cornerRadius(16.dp)
-            .padding(12.dp),
+            .cornerRadius(22.dp)
+            .padding(13.dp),
         content = content
     )
+}
+
+@Composable
+fun NexusWidgetPill(
+    text: String,
+    textColor: ColorProvider = NexusWidgetColors.TextSecondary,
+    containerColor: ColorProvider = NexusWidgetColors.SurfaceElevated,
+    onClick: Action? = null
+) {
+    val baseMod = GlanceModifier
+        .background(containerColor)
+        .cornerRadius(10.dp)
+        .padding(horizontal = 8.dp, vertical = 4.dp)
+    Box(
+        modifier = if (onClick != null) baseMod.clickable(onClick) else baseMod,
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            style = TextStyle(
+                color = textColor,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Medium
+            ),
+            maxLines = 1
+        )
+    }
 }
 
 @Composable

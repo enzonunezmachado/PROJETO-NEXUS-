@@ -31,6 +31,7 @@ object NexusWidgetUpdater {
             runCatching { MyTasksGlanceWidget().updateAll(appContext) }
             runCatching { FinanceGlanceWidget().updateAll(appContext) }
             runCatching { NexusSummaryGlanceWidget().updateAll(appContext) }
+            runCatching { EventsGlanceWidget().updateAll(appContext) }
         }
     }
 
@@ -54,6 +55,8 @@ object NexusWidgetUpdater {
                     runCatching { FinanceGlanceWidget().update(appContext, glanceId) }
                 NexusSummaryWidgetReceiver::class.java.name ->
                     runCatching { NexusSummaryGlanceWidget().update(appContext, glanceId) }
+                EventsWidgetReceiver::class.java.name ->
+                    runCatching { EventsGlanceWidget().update(appContext, glanceId) }
             }
         }
     }

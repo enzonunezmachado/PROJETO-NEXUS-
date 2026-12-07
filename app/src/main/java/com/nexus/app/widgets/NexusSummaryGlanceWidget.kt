@@ -2,11 +2,14 @@ package com.nexus.app.widgets
 
 import android.appwidget.AppWidgetManager
 import android.content.Context
+import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
+import androidx.glance.Image
+import androidx.glance.ImageProvider
 import androidx.glance.LocalSize
 import androidx.glance.action.Action
 import androidx.glance.action.clickable
@@ -19,12 +22,15 @@ import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
 import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
 import androidx.glance.layout.Column
+import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
+import androidx.glance.layout.size
 import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
@@ -50,6 +56,19 @@ class NexusSummaryGlanceWidget : GlanceAppWidget() {
         }.getOrDefault(AppWidgetManager.INVALID_APPWIDGET_ID)
         val config = NexusWidgetConfigStore.load(context, appWidgetId, NexusWidgetType.NEXUS_SUMMARY)
         val state = NexusWidgetUpdater.loadSafeSnapshots(context)
+        val nextEventCoverBitmap: Bitmap? = if (state is WidgetDataState.Ready && config.showEventsSection) {
+            val ev = state.data.summary.nextEvent?.event
+            if (ev != null) {
+                WidgetBitmapHelper.loadRoundedCoverBitmap(
+                    context = context,
+                    coverUri = ev.coverUri,
+                    targetWidthPx = 96,
+                    targetHeightPx = 96,
+                    cornerRadiusPx = 18f,
+                    monochrome = ev.coverTintMonochrome
+                )
+            } else null
+        } else null
 
         provideContent {
             val tier = NexusWidgetSizes.tierFor(LocalSize.current)
@@ -66,6 +85,7 @@ class NexusSummaryGlanceWidget : GlanceAppWidget() {
                     context = context,
                     appWidgetId = appWidgetId,
                     snapshot = state.data.summary,
+                    nextEventCoverBitmap = nextEventCoverBitmap,
                     config = config,
                     tier = tier
                 )
@@ -79,6 +99,7 @@ private fun NexusSummaryWidgetContent(
     context: Context,
     appWidgetId: Int,
     snapshot: NexusSummaryWidgetSnapshot,
+    nextEventCoverBitmap: Bitmap?,
     config: NexusWidgetInstanceConfig,
     tier: WidgetSizeTier
 ) {
@@ -155,7 +176,8 @@ private fun NexusSummaryWidgetContent(
                             label = "Próximos eventos",
                             value = snapshot.upcomingEventsCount.toString(),
                             detail = detail,
-                            accentColor = NexusWidgetColors.TextPrimary,
+                            leadingBitmap = nextEventCoverBitmap,
+                            accentColor = NexusWidgetColors.AccentNeon,
                             onClick = eventsAction
                         )
                     }
@@ -214,43 +236,56 @@ private fun SummarySectionRow(
     value: String,
     detail: String?,
     accentColor: ColorProvider,
+    leadingBitmap: Bitmap? = null,
     onClick: Action
 ) {
-    Column(
+    Row(
         modifier = GlanceModifier
             .fillMaxWidth()
             .background(NexusWidgetColors.Surface)
-            .cornerRadius(8.dp)
-            .padding(horizontal = 8.dp, vertical = 5.dp)
-            .clickable(onClick)
+            .cornerRadius(12.dp)
+            .padding(horizontal = 10.dp, vertical = 6.dp)
+            .clickable(onClick),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = GlanceModifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = label,
-                style = TextStyle(color = NexusWidgetColors.TextSecondary, fontSize = 11.sp),
-                modifier = GlanceModifier.defaultWeight(),
-                maxLines = 1
+        if (leadingBitmap != null) {
+            Image(
+                provider = ImageProvider(leadingBitmap),
+                contentDescription = label,
+                contentScale = ContentScale.Crop,
+                modifier = GlanceModifier.size(30.dp)
             )
-            Spacer(modifier = GlanceModifier.width(6.dp))
-            Text(
-                text = value,
-                style = TextStyle(
-                    color = accentColor,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold
-                ),
-                maxLines = 1
-            )
+            Spacer(modifier = GlanceModifier.width(8.dp))
         }
-        if (!detail.isNullOrBlank()) {
-            Text(
-                text = detail,
-                style = TextStyle(color = NexusWidgetColors.TextMuted, fontSize = 10.sp),
-                maxLines = 1
-            )
+        Column(modifier = GlanceModifier.defaultWeight()) {
+            Row(
+                modifier = GlanceModifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = label,
+                    style = TextStyle(color = NexusWidgetColors.TextSecondary, fontSize = 11.sp),
+                    modifier = GlanceModifier.defaultWeight(),
+                    maxLines = 1
+                )
+                Spacer(modifier = GlanceModifier.width(6.dp))
+                Text(
+                    text = value,
+                    style = TextStyle(
+                        color = accentColor,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    maxLines = 1
+                )
+            }
+            if (!detail.isNullOrBlank()) {
+                Text(
+                    text = detail,
+                    style = TextStyle(color = NexusWidgetColors.TextMuted, fontSize = 10.sp),
+                    maxLines = 1
+                )
+            }
         }
     }
 }

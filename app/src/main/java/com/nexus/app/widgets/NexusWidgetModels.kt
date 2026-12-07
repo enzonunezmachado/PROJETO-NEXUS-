@@ -1,6 +1,7 @@
 package com.nexus.app.widgets
 
 import com.nexus.app.domain.model.AgendaItem
+import com.nexus.app.domain.model.EventLifecycleStatus
 import com.nexus.app.domain.model.EventWithDetails
 import com.nexus.app.domain.model.FinancialStatus
 import com.nexus.app.domain.model.StatementWithDetails
@@ -14,7 +15,8 @@ enum class NexusWidgetType(val title: String) {
     MY_DAY("Meu Dia"),
     MY_TASKS("Minhas Tarefas"),
     FINANCE("Financeiro"),
-    NEXUS_SUMMARY("Resumo NEXUS")
+    NEXUS_SUMMARY("Resumo NEXUS"),
+    EVENTS("Eventos & Capas")
 }
 
 data class NexusWidgetInstanceConfig(
@@ -40,7 +42,9 @@ data class NexusWidgetInstanceConfig(
     val showTodayAppointmentsSection: Boolean = true,
     val showEventsSection: Boolean = true,
     val showFinanceSection: Boolean = true,
-    val showGoalsSection: Boolean = true
+    val showGoalsSection: Boolean = true,
+    // Eventos
+    val showEventCovers: Boolean = true
 )
 
 data class MyDayAppointmentRow(
@@ -166,11 +170,32 @@ data class NexusSummaryWidgetSnapshot(
             goalsCount == 0
 }
 
+data class WidgetEventRow(
+    val id: String,
+    val name: String,
+    val startAt: Long,
+    val endAt: Long,
+    val locationLabel: String,
+    val cityState: String,
+    val coverUri: String?,
+    val coverTintMonochrome: Boolean,
+    val status: EventLifecycleStatus,
+    val isVirtual: Boolean
+)
+
+data class EventsWidgetSnapshot(
+    val events: List<WidgetEventRow>,
+    val totalUpcomingCount: Int
+) {
+    val isEmpty: Boolean get() = events.isEmpty()
+}
+
 data class AllWidgetSnapshots(
     val myDay: MyDayWidgetSnapshot,
     val myTasks: MyTasksWidgetSnapshot,
     val finance: FinanceWidgetSnapshot,
     val summary: NexusSummaryWidgetSnapshot,
+    val events: EventsWidgetSnapshot = EventsWidgetSnapshot(emptyList(), 0),
     val loadedAtEpoch: Long
 )
 

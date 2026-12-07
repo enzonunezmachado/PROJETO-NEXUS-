@@ -139,13 +139,28 @@ private fun MyTasksWidgetContent(
                     modifier = GlanceModifier
                         .fillMaxWidth()
                         .background(NexusWidgetColors.Surface)
-                        .cornerRadius(8.dp)
-                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                        .cornerRadius(12.dp)
+                        .padding(horizontal = 10.dp, vertical = 7.dp)
                 ) {
                     Row(
                         modifier = GlanceModifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        Box(
+                            modifier = GlanceModifier
+                                .width(3.dp)
+                                .height(24.dp)
+                                .background(
+                                    when {
+                                        task.isOverdue -> NexusWidgetColors.Danger
+                                        task.priority == TaskPriority.URGENT -> NexusWidgetColors.Danger
+                                        task.priority == TaskPriority.HIGH -> NexusWidgetColors.Warning
+                                        else -> NexusWidgetColors.Border
+                                    }
+                                )
+                                .cornerRadius(2.dp)
+                        ) {}
+                        Spacer(modifier = GlanceModifier.width(8.dp))
                         Column(
                             modifier = GlanceModifier
                                 .defaultWeight()
@@ -193,12 +208,12 @@ private fun MyTasksWidgetContent(
                         }
 
                         if (task.canCompleteFromWidget && !isAwaitingConfirm && tier != WidgetSizeTier.SMALL) {
-                            Spacer(modifier = GlanceModifier.width(6.dp))
+                            Spacer(modifier = GlanceModifier.width(8.dp))
                             Box(
                                 modifier = GlanceModifier
-                                    .size(26.dp)
+                                    .size(28.dp)
                                     .background(NexusWidgetColors.SurfaceElevated)
-                                    .cornerRadius(7.dp)
+                                    .cornerRadius(14.dp)
                                     .clickable(
                                         actionRunCallback<RequestCompleteTaskAction>(
                                             actionParametersOf(

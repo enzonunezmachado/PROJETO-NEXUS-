@@ -18,6 +18,7 @@ import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
 import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
@@ -162,13 +163,13 @@ private fun MyDayWidgetContent(
                 )
             } else {
                 visibleAppts.forEachIndexed { idx, appt ->
-                    if (idx > 0) Spacer(modifier = GlanceModifier.height(4.dp))
+                    if (idx > 0) Spacer(modifier = GlanceModifier.height(5.dp))
                     Row(
                         modifier = GlanceModifier
                             .fillMaxWidth()
                             .background(NexusWidgetColors.Surface)
-                            .cornerRadius(8.dp)
-                            .padding(horizontal = 8.dp, vertical = 6.dp)
+                            .cornerRadius(12.dp)
+                            .padding(horizontal = 10.dp, vertical = 7.dp)
                             .clickable(
                                 actionStartActivity(
                                     NexusWidgetNavigation.openAppointmentIntent(context, appt.id)
@@ -176,6 +177,14 @@ private fun MyDayWidgetContent(
                             ),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        Box(
+                            modifier = GlanceModifier
+                                .width(3.dp)
+                                .height(24.dp)
+                                .background(if (appt.hasConflict) NexusWidgetColors.Warning else NexusWidgetColors.Info)
+                                .cornerRadius(2.dp)
+                        ) {}
+                        Spacer(modifier = GlanceModifier.width(8.dp))
                         Column(modifier = GlanceModifier.defaultWeight()) {
                             Text(
                                 text = appt.title,
@@ -226,8 +235,8 @@ private fun MyDayWidgetContent(
                             modifier = GlanceModifier
                                 .fillMaxWidth()
                                 .background(NexusWidgetColors.SurfaceElevated)
-                                .cornerRadius(8.dp)
-                                .padding(horizontal = 8.dp, vertical = 5.dp)
+                                .cornerRadius(12.dp)
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
                                 .clickable(
                                     actionStartActivity(
                                         NexusWidgetNavigation.openTaskIntent(context, task.id)
@@ -235,6 +244,14 @@ private fun MyDayWidgetContent(
                                 ),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            Box(
+                                modifier = GlanceModifier
+                                    .width(3.dp)
+                                    .height(14.dp)
+                                    .background(if (task.isOverdue) NexusWidgetColors.Danger else NexusWidgetColors.AccentNeon)
+                                    .cornerRadius(2.dp)
+                            ) {}
+                            Spacer(modifier = GlanceModifier.width(8.dp))
                             Text(
                                 text = task.title,
                                 style = TextStyle(

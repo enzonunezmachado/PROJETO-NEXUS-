@@ -36,7 +36,8 @@ object NexusWidgetConfigStore {
             showTodayAppointmentsSection = p.getBoolean("${prefix}showTodayAppointmentsSection", true),
             showEventsSection = p.getBoolean("${prefix}showEventsSection", true),
             showFinanceSection = p.getBoolean("${prefix}showFinanceSection", true),
-            showGoalsSection = p.getBoolean("${prefix}showGoalsSection", true)
+            showGoalsSection = p.getBoolean("${prefix}showGoalsSection", true),
+            showEventCovers = p.getBoolean("${prefix}showEventCovers", true)
         )
     }
 
@@ -61,6 +62,7 @@ object NexusWidgetConfigStore {
             .putBoolean("${prefix}showEventsSection", config.showEventsSection)
             .putBoolean("${prefix}showFinanceSection", config.showFinanceSection)
             .putBoolean("${prefix}showGoalsSection", config.showGoalsSection)
+            .putBoolean("${prefix}showEventCovers", config.showEventCovers)
             .apply()
     }
 
