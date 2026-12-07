@@ -362,15 +362,27 @@ half4 main(float2 fragCoord) {
 }
 """
 
-internal fun appleSpecularBorderBrush(): Brush = Brush.linearGradient(
-    colors = listOf(
-        Color.White.copy(alpha = 0.72f),
-        Color.White.copy(alpha = 0.14f),
-        Color.White.copy(alpha = 0.34f)
-    ),
-    start = Offset.Zero,
-    end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY)
-)
+internal fun appleSpecularBorderBrush(isDark: Boolean = true): Brush = if (isDark) {
+    Brush.linearGradient(
+        colors = listOf(
+            Color.White.copy(alpha = 0.72f),
+            Color.White.copy(alpha = 0.14f),
+            Color.White.copy(alpha = 0.34f)
+        ),
+        start = Offset.Zero,
+        end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY)
+    )
+} else {
+    Brush.linearGradient(
+        colors = listOf(
+            Color.White.copy(alpha = 0.62f),
+            Color(0xFF9EA5B0).copy(alpha = 0.32f),
+            Color(0xFF9EA5B0).copy(alpha = 0.42f)
+        ),
+        start = Offset.Zero,
+        end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY)
+    )
+}
 
 @Composable
 internal fun AppleGlassBackdropLayer(
@@ -426,9 +438,8 @@ internal fun rememberAppleGlassFillBrush(isDark: Boolean, elevated: Boolean = fa
         } else {
             Brush.linearGradient(
                 colors = listOf(
-                    Color.White.copy(alpha = if (elevated) 0.58f else 0.48f),
-                    Color.White.copy(alpha = 0.24f),
-                    Color.White.copy(alpha = if (elevated) 0.42f else 0.32f)
+                    Color.White.copy(alpha = if (elevated) 0.70f else 0.62f),
+                    Color(0xFFE7EAEE).copy(alpha = if (elevated) 0.58f else 0.50f)
                 ),
                 start = Offset.Zero,
                 end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY)
@@ -445,17 +456,11 @@ internal fun Modifier.appleGlassSurface(
     val fillBrush = rememberAppleGlassFillBrush(isDark = isDark, elevated = elevated)
 
     return this
-        .shadow(
-            elevation = if (elevated) 12.dp else 8.dp,
-            shape = shape,
-            ambientColor = Color.Black.copy(alpha = 0.35f),
-            spotColor = Color.Black.copy(alpha = 0.45f)
-        )
         .clip(shape)
         .background(fillBrush, shape)
         .border(
             width = 1.dp,
-            brush = appleSpecularBorderBrush(),
+            brush = appleSpecularBorderBrush(isDark = isDark),
             shape = shape
         )
 }
@@ -820,7 +825,7 @@ fun <T> NexusFloatingGlassDock(
                 } else {
                     dockBrush
                 }
-                val glassBorder = if (useAppleGlass) appleSpecularBorderBrush() else dockBorder
+                val glassBorder = if (useAppleGlass) appleSpecularBorderBrush(isDark = palette.isDark) else dockBorder
                 Row(
                     modifier = Modifier
                         .matchParentSize()
@@ -900,7 +905,7 @@ fun <T> NexusFloatingGlassDock(
                         modifier = Modifier
                             .matchParentSize()
                             .background(orbFill, CircleShape)
-                            .border(1.dp, appleSpecularBorderBrush(), CircleShape),
+                            .border(1.dp, appleSpecularBorderBrush(isDark = palette.isDark), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         if (useGeminiOrb) {

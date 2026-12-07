@@ -1,6 +1,6 @@
 # Passagem de Bastão — Projeto NEXUS (Ponto Único de Entrada)
 
-> **Data de Atualização:** `2026-12-07` · **Branch:** `main` · **Último Commit no `origin/main`:** `a4c52dc` *(atualizado com `E8`, assinatura fixa `nexus-shared-debug.keystore`, Modo Vidro Estilo Apple opcional via AGSL nativo, fundo ambiente Halftone Orbit nas 5 abas, TopBar com degradê transparente e Compose BOM `2025.05.00` para prints estendidas)*
+> **Data de Atualização:** `2026-12-07` · **Branch:** `main` · **Último Commit no `origin/main`:** `7f0b783` *(atualizado com `E8`, assinatura fixa `nexus-shared-debug.keystore`, Modo Vidro Estilo Apple opcional via AGSL nativo, fundo ambiente Halftone Orbit nas 5 abas, TopBar com degradê transparente, Compose BOM `2025.05.00` para prints estendidas, mini-mapa CARTO/OSM funcional e correção de tarja branca no Tema Claro)*
 > **Progresso Acumulado:** **Etapas `E0`..`E8` + refinamentos visuais pós-`E8` implementados e validados no CI** · Próximo passo: **validação contínua em aparelho real / MEmu e decisão sobre limpeza de legado web na raiz antes do Ciclo Futuro**.
 
 ---
@@ -48,6 +48,8 @@
 - **Modo Opcional "Efeito Vidro (Estilo Apple)":** `isGlassEffectEnabled` (padrão `false`) persistido em `NexusVisualPreferencesStore`, toggle em `SettingsVisualExperienceCard`, `LocalGlassEnabled` + `LocalGlassBackdrop` (`NexusTheme.kt`), `AppleGlassButton.kt`, integração em `NexusPrimaryButton`/`NexusSecondaryButton` e `NexusGlassDesignSystem.kt` (`NexusFloatingGlassDock`, `NexusGlassPill`, `NexusGlassSegmentedControl`, `NexusGlassSurface`) usando shader AGSL nativo (`RuntimeShader` + `RenderEffect` no Android 13+) sem dependências externas.
 - **Identidade Halftone Orbit Ambiente & TopBar:** `NexusAmbientHalftoneBackground` fixo por trás das 5 abas principais (`Início`, `Tarefas`, `Agenda`, `Financeiro`, `Eventos`) + `Scaffold(containerColor = Color.Transparent)` + degradê vertical suave na `NexusMainTopBar`.
 - **Prints Estendidas (ScrollCapture):** atualização do `composeBom` para `2025.05.00` (Compose `1.8.x`) com correções nativas de `ScrollCapture` para `LazyColumn` e `AndroidComposeView`.
+- **Mini-mapa de Eventos (Gratuito sem Google Maps API):** `EventMiniMapSupport.kt` e `EventLocationMiniMapCard.kt` atualizados com tiles **CARTO Dark Matter / Positron** (fallback automático para `tile.openstreetmap.org`), pin customizado `L.divIcon`, geocoding resiliente em cascata e WebView com `LAYER_TYPE_HARDWARE`.
+- **Tema Claro sem tarja branca:** removido `Modifier.shadow(...)` que vazava por trás de superfícies translúcidas em `appleGlassSurface(...)` e suavizados `rememberAppleGlassFillBrush` / `appleSpecularBorderBrush` no modo claro (`NexusGlassDesignSystem.kt`).
 
 ---
 
