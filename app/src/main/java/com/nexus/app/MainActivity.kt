@@ -42,6 +42,7 @@ import com.nexus.app.domain.rules.resolveBackAction
 import com.nexus.app.ui.FinanceTabMode
 import com.nexus.app.ui.NexusViewModel
 import com.nexus.app.ui.components.ConfirmDiscardChangesDialog
+import com.nexus.app.ui.components.NexusAmbientHalftoneBackground
 import com.nexus.app.ui.components.NexusSnackbar
 import com.nexus.app.ui.navigation.ActiveDetail
 import com.nexus.app.ui.navigation.ActiveEditor
@@ -64,6 +65,7 @@ import com.nexus.app.ui.screens.GeminiSmartInputSheet
 import com.nexus.app.ui.screens.finance.FinanceHubSegment
 import com.nexus.app.ui.theme.LocalNexusPalette
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import com.nexus.app.ui.theme.LocalGlassBackdrop
@@ -331,63 +333,67 @@ private fun NexusAppRoot(
         val glassBackdrop = LocalGlassBackdrop.current
 
         Box(modifier = Modifier.fillMaxSize()) {
-            Scaffold(
-                modifier = Modifier.fillMaxSize(),
-                containerColor = palette.background,
-                snackbarHost = {
-                    SnackbarHost(
-                        hostState = snackbarHostState,
-                        modifier = Modifier
-                            .navigationBarsPadding()
-                            .padding(
-                                start = 16.dp,
-                                end = 16.dp,
-                                bottom = if (subRoute == SubRoute.None) 92.dp else 16.dp
-                            )
-                    ) { data ->
-                        NexusSnackbar(snackbarData = data)
-                    }
-                },
-                topBar = {
-                    if (subRoute == SubRoute.None) {
-                        NexusMainTopBar(
-                            hasRoutineAttention = hasRoutineAttention,
-                            onOpenSmartInput = {
-                                aiLaunchRequest = null
-                                showGeminiSmartSheet = true
-                            },
-                            onOpenRoutineAssistant = { navigateToSubRoute(SubRoute.RoutineAssistant(0)) },
-                            onOpenGlobalSearch = { navigateToSubRoute(SubRoute.GlobalSearch) },
-                            onOpenMoreMenu = { navigateToSubRoute(SubRoute.MoreMenu) }
-                        )
-                    }
-                }
-            ) { innerPadding ->
-                val contentModifier = Modifier
+            Box(
+                modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding)
+                    .background(palette.background)
+                    .then(
+                        if (isGlassEnabled && glassBackdrop != null) {
+                            Modifier
+                                .onGloballyPositioned { coords ->
+                                    glassBackdrop.contentOriginInRoot = coords.positionInRoot()
+                                }
+                                .drawWithContent {
+                                    drawContent()
+                                    glassBackdrop.layer.record {
+                                        this@drawWithContent.drawContent()
+                                    }
+                                }
+                        } else {
+                            Modifier
+                        }
+                    )
+            ) {
+                if (subRoute == SubRoute.None) {
+                    NexusAmbientHalftoneBackground(seed = currentTab.ordinal)
+                }
 
-                Box(
-                    modifier = Modifier
+                Scaffold(
+                    modifier = Modifier.fillMaxSize(),
+                    containerColor = Color.Transparent,
+                    snackbarHost = {
+                        SnackbarHost(
+                            hostState = snackbarHostState,
+                            modifier = Modifier
+                                .navigationBarsPadding()
+                                .padding(
+                                    start = 16.dp,
+                                    end = 16.dp,
+                                    bottom = if (subRoute == SubRoute.None) 92.dp else 16.dp
+                                )
+                        ) { data ->
+                            NexusSnackbar(snackbarData = data)
+                        }
+                    },
+                    topBar = {
+                        if (subRoute == SubRoute.None) {
+                            NexusMainTopBar(
+                                hasRoutineAttention = hasRoutineAttention,
+                                onOpenSmartInput = {
+                                    aiLaunchRequest = null
+                                    showGeminiSmartSheet = true
+                                },
+                                onOpenRoutineAssistant = { navigateToSubRoute(SubRoute.RoutineAssistant(0)) },
+                                onOpenGlobalSearch = { navigateToSubRoute(SubRoute.GlobalSearch) },
+                                onOpenMoreMenu = { navigateToSubRoute(SubRoute.MoreMenu) }
+                            )
+                        }
+                    }
+                ) { innerPadding ->
+                    val contentModifier = Modifier
                         .fillMaxSize()
-                        .background(palette.background)
-                        .then(
-                            if (isGlassEnabled && glassBackdrop != null) {
-                                Modifier
-                                    .onGloballyPositioned { coords ->
-                                        glassBackdrop.contentOriginInRoot = coords.positionInRoot()
-                                    }
-                                    .drawWithContent {
-                                        drawContent()
-                                        glassBackdrop.layer.record {
-                                            this@drawWithContent.drawContent()
-                                        }
-                                    }
-                            } else {
-                                Modifier
-                            }
-                        )
-                ) {
+                        .padding(innerPadding)
+
                     if (subRoute != SubRoute.None) {
                     NexusSubRouteHost(
                         activeRoute = subRoute,

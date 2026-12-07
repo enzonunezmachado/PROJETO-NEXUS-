@@ -30,9 +30,11 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -54,6 +56,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
@@ -278,6 +281,60 @@ fun NexusHalftoneSphere(
             }
         }
     )
+}
+
+/**
+ * Fundo ambiente fixo com múltiplas esferas Halftone Orbit respirando em camadas sutis,
+ * dando profundidade real para os cartões translúcidos e barras em vidro passarem por cima.
+ */
+@Composable
+fun NexusAmbientHalftoneBackground(
+    modifier: Modifier = Modifier,
+    seed: Int = 0
+) {
+    val palette = LocalNexusPalette.current
+    val topAlpha = if (palette.isDark) 0.78f else 0.65f
+    val midAlpha = if (palette.isDark) 0.28f else 0.20f
+    val bottomAlpha = if (palette.isDark) 0.34f else 0.24f
+    val yShift = ((seed % 3) - 1) * 26
+
+    Box(modifier = modifier.fillMaxSize()) {
+        NexusHalftoneSphere(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .offset(x = 58.dp, y = (-12 + yShift / 2).dp)
+                .size(220.dp)
+                .alpha(topAlpha),
+            spacingDp = 11.dp,
+            maxDotRadiusDp = 3.9.dp,
+            minDotRadiusDp = 0.6.dp,
+            animateBreathing = true
+        )
+
+        NexusHalftoneSphere(
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .offset(x = (-72).dp, y = (-28 + yShift).dp)
+                .size(204.dp)
+                .alpha(midAlpha),
+            spacingDp = 11.5.dp,
+            maxDotRadiusDp = 3.6.dp,
+            minDotRadiusDp = 0.55.dp,
+            animateBreathing = true
+        )
+
+        NexusHalftoneSphere(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .offset(x = 68.dp, y = (24 - yShift / 2).dp)
+                .size(252.dp)
+                .alpha(bottomAlpha),
+            spacingDp = 12.dp,
+            maxDotRadiusDp = 4.0.dp,
+            minDotRadiusDp = 0.6.dp,
+            animateBreathing = true
+        )
+    }
 }
 
 private const val LIQUID_GLASS_AGSL = """

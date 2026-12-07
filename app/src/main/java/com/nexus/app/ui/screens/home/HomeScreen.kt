@@ -40,7 +40,6 @@ import com.nexus.app.ui.components.MarketPulseStrip
 import com.nexus.app.ui.components.NexusCard
 import com.nexus.app.ui.components.NexusEmptyState
 import com.nexus.app.ui.components.NexusGlassPill
-import com.nexus.app.ui.components.NexusHalftoneSphere
 import com.nexus.app.ui.components.SectionHeader
 import com.nexus.app.ui.components.TaskRowCard
 import com.nexus.app.ui.components.resolveMarketPulseItems
@@ -104,18 +103,6 @@ fun HomeScreen(
             (personalization?.showMetricSummaryOnDashboard ?: true) &&
             (taskSummaryBlockConfig?.showPrimaryDetail == true) &&
             (todayAgendaBlockConfig?.showPrimaryDetail == true)
-
-        // Esfera Halftone flutuando discretamente no topo direito (assinatura visual do NEXUS)
-        NexusHalftoneSphere(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .offset(x = 58.dp, y = (-12).dp)
-                .size(220.dp),
-            spacingDp = 11.dp,
-            maxDotRadiusDp = 3.9.dp,
-            minDotRadiusDp = 0.6.dp,
-            animateBreathing = true
-        )
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
