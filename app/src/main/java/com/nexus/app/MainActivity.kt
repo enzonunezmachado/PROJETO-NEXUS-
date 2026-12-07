@@ -64,7 +64,6 @@ import com.nexus.app.ui.screens.GeminiSmartInputSheet
 import com.nexus.app.ui.screens.finance.FinanceHubSegment
 import com.nexus.app.ui.theme.LocalNexusPalette
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import com.nexus.app.ui.theme.LocalGlassBackdrop
@@ -366,26 +365,30 @@ private fun NexusAppRoot(
             ) { innerPadding ->
                 val contentModifier = Modifier
                     .fillMaxSize()
-                    .background(palette.background)
-                    .then(
-                        if (isGlassEnabled && glassBackdrop != null) {
-                            Modifier
-                                .onGloballyPositioned { coords ->
-                                    glassBackdrop.contentOriginInRoot = coords.positionInRoot()
-                                }
-                                .drawWithContent {
-                                    glassBackdrop.layer.record {
-                                        this@drawWithContent.drawContent()
-                                    }
-                                    drawLayer(glassBackdrop.layer)
-                                }
-                        } else {
-                            Modifier
-                        }
-                    )
                     .padding(innerPadding)
 
-                if (subRoute != SubRoute.None) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(palette.background)
+                        .then(
+                            if (isGlassEnabled && glassBackdrop != null) {
+                                Modifier
+                                    .onGloballyPositioned { coords ->
+                                        glassBackdrop.contentOriginInRoot = coords.positionInRoot()
+                                    }
+                                    .drawWithContent {
+                                        drawContent()
+                                        glassBackdrop.layer.record {
+                                            this@drawWithContent.drawContent()
+                                        }
+                                    }
+                            } else {
+                                Modifier
+                            }
+                        )
+                ) {
+                    if (subRoute != SubRoute.None) {
                     NexusSubRouteHost(
                         activeRoute = subRoute,
                         viewModel = viewModel,
@@ -478,6 +481,7 @@ private fun NexusAppRoot(
                         onOpenEditor = { activeEditor = it },
                         modifier = contentModifier
                     )
+                }
                 }
             }
 
