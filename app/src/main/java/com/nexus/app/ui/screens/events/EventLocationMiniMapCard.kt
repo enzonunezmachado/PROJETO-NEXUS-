@@ -52,6 +52,8 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -326,6 +328,22 @@ private fun CartoTileMiniMap(
     val centerTileY = floor(fy).toInt()
     val fracX = (fx - centerTileX).toFloat()
     val fracY = (fy - centerTileY).toFloat()
+    val tileColorFilter = remember(isDark) {
+        if (isDark) {
+            ColorFilter.colorMatrix(
+                ColorMatrix(
+                    floatArrayOf(
+                        -0.30f, -0.59f, -0.11f, 0f, 245f,
+                        -0.30f, -0.59f, -0.11f, 0f, 245f,
+                        -0.30f, -0.59f, -0.11f, 0f, 245f,
+                        0f, 0f, 0f, 1f, 0f
+                    )
+                )
+            )
+        } else {
+            ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
+        }
+    }
 
     BoxWithConstraints(
         modifier = modifier
@@ -346,25 +364,18 @@ private fun CartoTileMiniMap(
             for (dx in -1..1) {
                 val tx = centerTileX + dx
                 val ty = centerTileY + dy
-                val primaryUrl = EventMiniMapSupport.buildCartoTileUrl(zoom, tx, ty, isDark)
-                val fallbackUrl = EventMiniMapSupport.buildOsmTileFallbackUrl(zoom, tx, ty)
-                if (primaryUrl.isNotBlank()) {
-                    var useFallback by remember(primaryUrl) { mutableStateOf(false) }
-                    val tileUrl = if (useFallback && fallbackUrl.isNotBlank()) fallbackUrl else primaryUrl
+                val tileUrl = EventMiniMapSupport.buildOsmTileUrl(zoom, tx, ty)
+                if (tileUrl.isNotBlank()) {
                     AsyncImage(
                         model = ImageRequest.Builder(context)
                             .data(tileUrl)
                             .crossfade(true)
-                            .addHeader("User-Agent", "NEXUS-Android/5.3")
+                            .addHeader("User-Agent", "NEXUS-Android/5.3 (https://github.com/enzonunezmachado/PROJETO-NEXUS-)")
                             .build(),
                         contentDescription = null,
                         contentScale = ContentScale.FillBounds,
+                        colorFilter = tileColorFilter,
                         onSuccess = { onTilesReady() },
-                        onError = {
-                            if (!useFallback && fallbackUrl.isNotBlank()) {
-                                useFallback = true
-                            }
-                        },
                         modifier = Modifier
                             .offset {
                                 IntOffset(

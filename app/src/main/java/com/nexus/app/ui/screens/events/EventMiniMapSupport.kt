@@ -50,15 +50,10 @@ internal object EventMiniMapSupport {
         y: Int,
         isDark: Boolean
     ): String {
-        val maxIndex = (1 shl zoom) - 1
-        if (y !in 0..maxIndex) return ""
-        val wrappedX = ((x % (maxIndex + 1)) + (maxIndex + 1)) % (maxIndex + 1)
-        val sub = listOf("a", "b", "c", "d")[(wrappedX + y).mod(4)]
-        val style = if (isDark) "dark_all" else "light_all"
-        return "https://$sub.basemaps.cartocdn.com/$style/$zoom/$wrappedX/$y@2x.png"
+        return buildOsmTileUrl(zoom, x, y)
     }
 
-    fun buildOsmTileFallbackUrl(
+    fun buildOsmTileUrl(
         zoom: Int,
         x: Int,
         y: Int
@@ -68,6 +63,12 @@ internal object EventMiniMapSupport {
         val wrappedX = ((x % (maxIndex + 1)) + (maxIndex + 1)) % (maxIndex + 1)
         return "https://tile.openstreetmap.org/$zoom/$wrappedX/$y.png"
     }
+
+    fun buildOsmTileFallbackUrl(
+        zoom: Int,
+        x: Int,
+        y: Int
+    ): String = buildOsmTileUrl(zoom, x, y)
     const val LEAFLET_CSS_URL = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
     const val LEAFLET_JS_URL = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
     const val LEAFLET_MARKER_ICON_2X_URL =

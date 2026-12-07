@@ -117,9 +117,7 @@ class EventMiniMapUrlTest {
         assertEquals(12137, fx.toInt())
         assertEquals(18591, fy.toInt())
 
-        val darkUrl = EventMiniMapSupport.buildCartoTileUrl(15, 12137, 18591, isDark = true)
-        val lightUrl = EventMiniMapSupport.buildCartoTileUrl(15, 12137, 18591, isDark = false)
-        assertTrue(darkUrl.contains("basemaps.cartocdn.com/dark_all/15/12137/18591@2x.png"))
-        assertTrue(lightUrl.contains("basemaps.cartocdn.com/light_all/15/12137/18591@2x.png"))
+        val osmUrl = EventMiniMapSupport.buildOsmTileUrl(15, 12137, 18591)
+        assertEquals("https://tile.openstreetmap.org/15/12137/18591.png", osmUrl)
     }
 }
