@@ -33,11 +33,11 @@ class RequestCompleteTaskAction : ActionCallback {
             ?: AppWidgetManager.INVALID_APPWIDGET_ID
         val app = context.applicationContext as? NexusApplication ?: return
         if (!app.container.repository.canCompleteTaskFromWidget(taskId)) {
-            MyTasksGlanceWidget().update(context, glanceId)
+            NexusWidgetUpdater.updateWidgetById(context.applicationContext, appWidgetId)
             return
         }
         NexusWidgetConfigStore.setPendingCompleteTask(context, appWidgetId, taskId)
-        MyTasksGlanceWidget().update(context, glanceId)
+        NexusWidgetUpdater.updateWidgetById(context.applicationContext, appWidgetId)
     }
 }
 
@@ -66,6 +66,6 @@ class CancelCompleteTaskAction : ActionCallback {
         val appWidgetId = parameters[NexusWidgetActionKeys.AppWidgetId]
             ?: AppWidgetManager.INVALID_APPWIDGET_ID
         NexusWidgetConfigStore.clearPendingCompleteTask(context, appWidgetId)
-        MyTasksGlanceWidget().update(context, glanceId)
+        NexusWidgetUpdater.updateWidgetById(context.applicationContext, appWidgetId)
     }
 }

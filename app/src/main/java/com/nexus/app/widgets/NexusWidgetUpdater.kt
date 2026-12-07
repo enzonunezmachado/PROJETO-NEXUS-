@@ -35,6 +35,7 @@ object NexusWidgetUpdater {
             runCatching { PulseBarGlanceWidget().updateAll(appContext) }
             runCatching { MarketBarGlanceWidget().updateAll(appContext) }
             runCatching { AiBarGlanceWidget().updateAll(appContext) }
+            runCatching { AiDynamicGlanceWidget().updateAll(appContext) }
         }
     }
 
@@ -66,6 +67,8 @@ object NexusWidgetUpdater {
                     runCatching { MarketBarGlanceWidget().update(appContext, glanceId) }
                 AiBarWidgetReceiver::class.java.name ->
                     runCatching { AiBarGlanceWidget().update(appContext, glanceId) }
+                AiDynamicWidgetReceiver::class.java.name ->
+                    runCatching { AiDynamicGlanceWidget().update(appContext, glanceId) }
             }
         }
     }

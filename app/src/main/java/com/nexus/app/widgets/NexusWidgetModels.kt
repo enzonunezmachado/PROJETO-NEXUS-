@@ -19,7 +19,8 @@ enum class NexusWidgetType(val title: String) {
     EVENTS("Eventos & Capas"),
     PULSE_BAR("Barra Rápida 4x1"),
     MARKET_BAR("Mercado 4x1"),
-    AI_BAR("Barra NEXUS IA 4x1")
+    AI_BAR("Barra NEXUS IA 4x1"),
+    AI_DYNAMIC("NEXUS IA Dinâmico")
 }
 
 data class NexusWidgetInstanceConfig(
@@ -55,8 +56,16 @@ data class NexusWidgetInstanceConfig(
     val pulseShowFinance: Boolean = true,
     val pulseShowAi: Boolean = true,
     // Mercado 4x1
-    val marketMaxAssets: Int = 3
-)
+    val marketMaxAssets: Int = 3,
+    // IA Dinamico
+    val aiCustomPrompt: String = DEFAULT_AI_WIDGET_PROMPT,
+    val aiRefreshIntervalMinutes: Int = 60
+) {
+    companion object {
+        const val DEFAULT_AI_WIDGET_PROMPT =
+            "Mostre minhas tarefas prioritárias de hoje, o próximo evento em destaque e um resumo financeiro curto."
+    }
+}
 
 data class MyDayAppointmentRow(
     val id: String,

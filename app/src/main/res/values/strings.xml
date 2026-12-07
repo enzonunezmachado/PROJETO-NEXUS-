@@ -27,6 +27,9 @@
     <string name="widget_ai_bar_name">NEXUS • Barra NEXUS IA</string>
     <string name="widget_ai_bar_desc">Acesso instantâneo para criar, consultar ou ditar por voz para a IA.</string>
 
+    <string name="widget_ai_dynamic_name">NEXUS • IA Dinâmico</string>
+    <string name="widget_ai_dynamic_desc">Briefing inteligente configurável com atualização periódica e ações reais.</string>
+
     <string name="shortcut_ai_voice_short">Falar com IA</string>
     <string name="shortcut_ai_voice_long">Lançar por voz no NEXUS IA</string>
     <string name="shortcut_ai_create_short">Lançar com IA</string>

@@ -7,6 +7,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,6 +25,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -110,6 +112,7 @@ class NexusWidgetConfigActivity : ComponentActivity() {
             PulseBarWidgetReceiver::class.java.name -> NexusWidgetType.PULSE_BAR
             MarketBarWidgetReceiver::class.java.name -> NexusWidgetType.MARKET_BAR
             AiBarWidgetReceiver::class.java.name -> NexusWidgetType.AI_BAR
+            AiDynamicWidgetReceiver::class.java.name -> NexusWidgetType.AI_DYNAMIC
             else -> NexusWidgetType.MY_DAY
         }
     }
@@ -377,6 +380,72 @@ private fun WidgetConfigScreen(
                             color = palette.textSecondary
                         )
                     }
+
+                    NexusWidgetType.AI_DYNAMIC -> {
+                        Text(
+                            text = "O que a IA deve consultar para este widget?",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = palette.textPrimary
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        OutlinedTextField(
+                            value = config.aiCustomPrompt,
+                            onValueChange = { config = config.copy(aiCustomPrompt = it) },
+                            placeholder = { Text("Ex.: Tarefas urgentes de hoje e próximo evento com capa") },
+                            minLines = 3,
+                            maxLines = 5,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            listOf(
+                                "Briefing do Dia" to "Mostre minhas tarefas prioritárias de hoje, o próximo evento e um resumo financeiro curto.",
+                                "Só Urgências" to "Liste apenas tarefas urgentes ou atrasadas e contas vencidas.",
+                                "Eventos & Lazer" to "Destaque o próximo evento com capa e minhas tarefas leves da semana."
+                            ).forEach { (label, preset) ->
+                                FilterChip(
+                                    selected = config.aiCustomPrompt == preset,
+                                    onClick = { config = config.copy(aiCustomPrompt = preset) },
+                                    label = { Text(label) }
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            text = "Frequência de atualização automática",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = palette.textPrimary
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            listOf(
+                                15 to "15 min",
+                                30 to "30 min",
+                                60 to "1h",
+                                180 to "3h",
+                                1440 to "Diário"
+                            ).forEach { (minutes, label) ->
+                                FilterChip(
+                                    selected = config.aiRefreshIntervalMinutes == minutes,
+                                    onClick = { config = config.copy(aiRefreshIntervalMinutes = minutes) },
+                                    label = { Text(label) }
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        ConfigSwitchRow(
+                            title = "Exibir capa do evento destacado",
+                            subtitle = "Mostra a capa local do evento escolhido pela IA.",
+                            checked = config.showEventCovers,
+                            onCheckedChange = { config = config.copy(showEventCovers = it) }
+                        )
+                    }
                 }
             }
 
@@ -397,6 +466,14 @@ private fun WidgetConfigScreen(
                         isSaving = true
                         scope.launch {
                             NexusWidgetConfigStore.save(context, config)
+                            if (widgetType == NexusWidgetType.AI_DYNAMIC) {
+                                AiDynamicWidgetSyncEngine.schedulePeriodic(
+                                    context = context,
+                                    appWidgetId = config.appWidgetId,
+                                    intervalMinutes = config.aiRefreshIntervalMinutes
+                                )
+                                AiDynamicWidgetSyncEngine.enqueueImmediate(context, config.appWidgetId)
+                            }
                             NexusWidgetUpdater.updateWidgetById(context, config.appWidgetId)
                             onSave(config)
                         }

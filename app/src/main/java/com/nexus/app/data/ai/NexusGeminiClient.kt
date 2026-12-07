@@ -222,6 +222,98 @@ class NexusGeminiClient(
         )
     }
 
+    /**
+     * Gera um JSON estruturado compacto para renderizacao nativa no Widget Dinamico da NEXUS IA.
+     */
+    suspend fun generateDynamicWidgetLayout(
+        userPrompt: String,
+        localSnapshotContext: String,
+        apiKey: String,
+        modelId: String = defaultModelName
+    ): String = withContext(Dispatchers.IO) {
+        val cleanKey = apiKey.trim()
+        val cleanModel = modelId.trim().removePrefix("models/").ifEmpty { defaultModelName }
+        if (cleanKey.isEmpty()) {
+            throw AiException(
+                kind = AiErrorKind.INVALID_API_KEY,
+                userMessage = "Configure sua chave da API Gemini para atualizar o widget dinâmico."
+            )
+        }
+        val systemInstruction = """
+            Você é o motor do Widget Dinâmico da tela inicial do app NEXUS.
+            Analise o pedido do usuário e os dados locais reais fornecidos no contexto.
+            REGRAS ESTRITAS:
+            1. Em `headline`, escreva no máximo 1 frase curta e objetiva em português (até 75 caracteres).
+            2. Em `featuredEventId`, escolha APENAS um `id` exato de evento presente no contexto (ou null se não fizer sentido). Nunca invente IDs.
+            3. Em `taskIds`, selecione até 4 `id`s exatos de tarefas presentes no contexto que melhor atendam ao pedido do usuário. Nunca invente IDs.
+            4. Em `highlightChips`, retorne até 3 pílulas curtas (ex: "2 urgentes", "Saldo: R$ 1.850", "Hoje 19:30"), cada uma com até 22 caracteres.
+        """.trimIndent()
+
+        val schema = buildJsonObject {
+            put("type", "OBJECT")
+            put("properties", buildJsonObject {
+                put("headline", buildJsonObject { put("type", "STRING") })
+                put("featuredEventId", buildJsonObject {
+                    put("type", "STRING")
+                    put("nullable", true)
+                })
+                put("taskIds", buildJsonObject {
+                    put("type", "ARRAY")
+                    put("items", buildJsonObject { put("type", "STRING") })
+                })
+                put("highlightChips", buildJsonObject {
+                    put("type", "ARRAY")
+                    put("items", buildJsonObject { put("type", "STRING") })
+                })
+            })
+            put("required", buildJsonArray {
+                add(kotlinx.serialization.json.JsonPrimitive("headline"))
+                add(kotlinx.serialization.json.JsonPrimitive("taskIds"))
+                add(kotlinx.serialization.json.JsonPrimitive("highlightChips"))
+            })
+        }
+
+        val fullUserMessage = """
+            PEDIDO FIXO DO WIDGET:
+            ${userPrompt.trim()}
+
+            DADOS LOCAIS DO USUÁRIO:
+            $localSnapshotContext
+        """.trimIndent()
+
+        val payload = buildJsonObject {
+            put("system_instruction", buildJsonObject {
+                put("parts", buildJsonArray {
+                    add(buildJsonObject { put("text", systemInstruction) })
+                })
+            })
+            put("contents", buildJsonArray {
+                add(buildJsonObject {
+                    put("role", "user")
+                    put("parts", buildJsonArray {
+                        add(buildJsonObject { put("text", fullUserMessage) })
+                    })
+                })
+            })
+            put("generationConfig", buildJsonObject {
+                put("temperature", 0.15)
+                put("responseMimeType", "application/json")
+                put("responseSchema", schema)
+            })
+        }.toString()
+
+        val rawResponse = try {
+            executePostForModel(cleanModel, cleanKey, payload, connectTimeoutMs = 10_000, readTimeoutMs = 18_000)
+        } catch (err: Throwable) {
+            throw classifyThrowable(err)
+        }
+        extractFirstCandidateText(rawResponse)
+            ?: throw AiException(
+                kind = AiErrorKind.EMPTY_RESPONSE,
+                userMessage = "Resposta vazia ao atualizar widget dinâmico."
+            )
+    }
+
     internal fun buildStructuredInputSystemInstruction(
         now: ZonedDateTime,
         context: AiPromptContext

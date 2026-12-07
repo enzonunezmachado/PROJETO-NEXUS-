@@ -43,7 +43,11 @@ object NexusWidgetConfigStore {
             pulseShowEvents = p.getBoolean("${prefix}pulseShowEvents", true),
             pulseShowFinance = p.getBoolean("${prefix}pulseShowFinance", true),
             pulseShowAi = p.getBoolean("${prefix}pulseShowAi", true),
-            marketMaxAssets = p.getInt("${prefix}marketMaxAssets", 3).coerceIn(1, 3)
+            marketMaxAssets = p.getInt("${prefix}marketMaxAssets", 3).coerceIn(1, 3),
+            aiCustomPrompt = p.getString("${prefix}aiCustomPrompt", NexusWidgetInstanceConfig.DEFAULT_AI_WIDGET_PROMPT)
+                ?.takeIf { it.isNotBlank() }
+                ?: NexusWidgetInstanceConfig.DEFAULT_AI_WIDGET_PROMPT,
+            aiRefreshIntervalMinutes = p.getInt("${prefix}aiRefreshIntervalMinutes", 60).coerceIn(15, 1440)
         )
     }
 
@@ -75,6 +79,8 @@ object NexusWidgetConfigStore {
             .putBoolean("${prefix}pulseShowFinance", config.pulseShowFinance)
             .putBoolean("${prefix}pulseShowAi", config.pulseShowAi)
             .putInt("${prefix}marketMaxAssets", config.marketMaxAssets.coerceIn(1, 3))
+            .putString("${prefix}aiCustomPrompt", config.aiCustomPrompt.trim())
+            .putInt("${prefix}aiRefreshIntervalMinutes", config.aiRefreshIntervalMinutes.coerceIn(15, 1440))
             .apply()
     }
 
