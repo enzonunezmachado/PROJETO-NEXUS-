@@ -10,9 +10,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -50,7 +52,12 @@ import com.nexus.app.ui.components.NexusGlassPill
 import com.nexus.app.ui.components.NexusGlassSurface
 import com.nexus.app.ui.components.NexusPageHeader
 import com.nexus.app.ui.components.nexusTactileClickable
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import com.nexus.app.ui.theme.LocalNexusPalette
+import com.nexus.app.ui.theme.nexusSafeHorizontalInsets
+import com.nexus.app.ui.theme.rememberNexusLayoutMetrics
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters
@@ -171,12 +178,18 @@ fun AgendaScreen(
     val dayBands = selectedDayItems.filter { it.kind == AgendaOccurrenceKind.EVENT && it.isAllDay }
     val dayRegularItems = selectedDayItems.filterNot { it.kind == AgendaOccurrenceKind.EVENT && it.isAllDay }
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxSize()
+            .nexusSafeHorizontalInsets(),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        val metrics = rememberNexusLayoutMetrics(maxWidth, maxHeight)
         val useTabletTwoPane = maxWidth >= 840.dp && maxHeight >= 480.dp && maxWidth > maxHeight
         val weekCardHeight = if (useTabletTwoPane) {
             (maxHeight - 204.dp).coerceIn(240.dp, 560.dp)
         } else {
-            (maxHeight - 224.dp).coerceIn(220.dp, 540.dp)
+            (maxHeight - 224.dp).coerceIn(200.dp, 540.dp)
         }
 
         if (useTabletTwoPane) {
@@ -403,7 +416,11 @@ fun AgendaScreen(
                 }
             }
         } else {
-            Column(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = metrics.listMaxWidth)
+                    .fillMaxSize()
+            ) {
                 AgendaHeaderRow(
                     viewMode = filter.viewMode,
                     isCalendarExpanded = isCalendarExpanded,
@@ -414,7 +431,12 @@ fun AgendaScreen(
 
                 LazyColumn(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 116.dp),
+                    contentPadding = PaddingValues(
+                        start = metrics.horizontalPadding,
+                        end = metrics.horizontalPadding,
+                        top = 4.dp,
+                        bottom = metrics.dockBottomClearance
+                    ),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     item(key = "agenda_view_modes") {
@@ -659,7 +681,9 @@ private fun AgendaViewModeSelector(
                 Box(
                     modifier = Modifier
                         .weight(1f)
+                        .heightIn(min = 44.dp)
                         .clip(CircleShape)
+                        .semantics { selected = isSelected }
                         .background(
                             if (isSelected) {
                                 if (palette.isDark) Color.White else palette.highlight
@@ -670,16 +694,22 @@ private fun AgendaViewModeSelector(
                         .nexusTactileClickable(pressedScale = 0.96f) {
                             onViewModeChange(mode)
                         }
-                        .padding(vertical = 8.dp),
+                        .padding(horizontal = 6.dp, vertical = 10.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = mode.label,
                         maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.labelLarge.copy(
                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
                         ),
-                        color = if (isSelected) palette.background else palette.textSecondary
+                        color = if (isSelected) {
+                            if (palette.isDark) palette.background else Color.White
+                        } else {
+                            palette.textSecondary
+                        }
                     )
                 }
             }

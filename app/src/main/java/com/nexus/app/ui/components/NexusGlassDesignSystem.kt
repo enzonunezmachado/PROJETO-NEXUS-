@@ -30,9 +30,11 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -82,10 +84,15 @@ import androidx.compose.ui.unit.Dp
 import com.nexus.app.ui.theme.LocalGlassBackdrop
 import com.nexus.app.ui.theme.LocalGlassEnabled
 import com.nexus.app.ui.theme.NexusGlassBackdropState
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nexus.app.ui.theme.LocalNexusPalette
 import com.nexus.app.ui.theme.isReducedMotionEnabled
+import com.nexus.app.ui.theme.nexusSafeHorizontalInsets
+import com.nexus.app.ui.theme.rememberNexusLayoutMetrics
 import kotlin.math.PI
 import kotlin.math.pow
 import kotlin.math.sin
@@ -103,24 +110,33 @@ fun Modifier.nexusTactileClickable(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val haptic = LocalHapticFeedback.current
+    val context = LocalContext.current
+    val reducedMotion = remember(context) { isReducedMotionEnabled(context) }
     val scale by animateFloatAsState(
-        targetValue = if (isPressed && enabled) pressedScale else 1f,
+        targetValue = if (isPressed && enabled && !reducedMotion) pressedScale else 1f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMedium
         ),
         label = "NexusTactileScale"
     )
+    val pressAlpha = when {
+        !enabled -> 0.48f
+        isPressed -> 0.84f
+        else -> 1f
+    }
 
     this
         .graphicsLayer {
             scaleX = scale
             scaleY = scale
+            alpha = pressAlpha
         }
         .clickable(
             enabled = enabled,
             interactionSource = interactionSource,
-            indication = null
+            indication = null,
+            role = Role.Button
         ) {
             if (hapticEnabled) {
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -596,9 +612,12 @@ fun NexusGlassPill(
         else -> Color(0xFFB0B6BF).copy(alpha = 0.7f)
     }
 
+    val metrics = rememberNexusLayoutMetrics()
     val baseMod = if (onClick != null) {
         modifier
+            .defaultMinSize(minWidth = metrics.minTouchTarget, minHeight = metrics.minTouchTarget)
             .clip(shape)
+            .semantics { this.selected = selected }
             .nexusTactileClickable(pressedScale = 0.95f, onClick = onClick)
     } else {
         modifier.clip(shape)
@@ -685,6 +704,8 @@ fun <T> NexusGlassSegmentedControl(
     val trackColor = if (palette.isDark) Color(0xFF141416).copy(alpha = 0.84f) else palette.surfaceElevated.copy(alpha = 0.88f)
     val borderColor = if (palette.isDark) Color.White.copy(alpha = 0.16f) else palette.border
 
+    val metrics = rememberNexusLayoutMetrics()
+    val minSegmentHeight = if (compact) 40.dp else 44.dp
     Box(
         modifier = modifier
             .clip(CircleShape)
@@ -703,34 +724,42 @@ fun <T> NexusGlassSegmentedControl(
             .padding(if (compact) 3.dp else 4.dp)
     ) {
         Row(
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(if (metrics.isUltraCompactPhone) 4.dp else 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             options.forEach { option ->
                 val isSelected = option == selected
                 Box(
                     modifier = Modifier
-                        .weight(1f, fill = false)
+                        .weight(1f)
+                        .heightIn(min = minSegmentHeight)
                         .clip(CircleShape)
+                        .semantics { this.selected = isSelected }
                         .nexusTactileClickable(pressedScale = 0.96f) { onSelect(option) }
                         .background(
                             color = if (isSelected) palette.highlight else Color.Transparent,
                             shape = CircleShape
                         )
                         .padding(
-                            horizontal = if (compact) 11.dp else 14.dp,
-                            vertical = if (compact) 6.dp else 8.dp
+                            horizontal = if (metrics.isUltraCompactPhone || compact) 8.dp else 12.dp,
+                            vertical = if (compact) 8.dp else 10.dp
                         ),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = labelOf(option),
                         maxLines = 1,
+                        softWrap = false,
                         overflow = TextOverflow.Ellipsis,
                         style = (if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge).copy(
                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
                         ),
-                        color = if (isSelected) palette.background else palette.textSecondary
+                        color = if (isSelected) {
+                            if (palette.isDark) palette.background else Color.White
+                        } else {
+                            palette.textSecondary
+                        }
                     )
                 }
             }
@@ -789,25 +818,33 @@ fun <T> NexusFloatingGlassDock(
         }
     }
 
+    val metrics = rememberNexusLayoutMetrics()
+    val dockHeight = if (metrics.isShortLandscape) 52.dp else 58.dp
+    val orbSize = if (metrics.isShortLandscape) 52.dp else 56.dp
+    val outerHorizontalPad = if (metrics.isUltraCompactPhone) 10.dp else 14.dp
+    val outerVerticalPad = if (metrics.isShortLandscape) 6.dp else 12.dp
+    val dockOrbGap = if (metrics.isUltraCompactPhone) 8.dp else 10.dp
+
     Box(
         modifier = modifier
             .fillMaxWidth()
+            .nexusSafeHorizontalInsets()
             .navigationBarsPadding()
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = outerHorizontalPad, vertical = outerVerticalPad),
         contentAlignment = Alignment.Center
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .widthIn(max = 520.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                .widthIn(max = 540.dp),
+            horizontalArrangement = Arrangement.spacedBy(dockOrbGap),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            val dockShape = RoundedCornerShape(29.dp)
+            val dockShape = RoundedCornerShape(dockHeight / 2)
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .height(58.dp)
+                    .height(dockHeight)
                     .shadow(
                         elevation = if (useAppleGlass) 12.dp else 0.dp,
                         shape = dockShape,
@@ -833,60 +870,80 @@ fun <T> NexusFloatingGlassDock(
                         .matchParentSize()
                         .background(glassFill, dockShape)
                         .border(BorderStroke(1.dp, glassBorder), dockShape)
-                        .padding(horizontal = 6.dp, vertical = 5.dp),
+                        .padding(horizontal = if (metrics.isUltraCompactPhone) 4.dp else 6.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                tabs.forEach { tab ->
-                    val isSelected = tab.id == selectedTab
-                    val itemShape = RoundedCornerShape(24.dp)
-                    val itemModifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                        .clip(itemShape)
-                        .nexusTactileClickable(pressedScale = 0.93f) { onSelectTab(tab.id) }
-                        .then(
-                            if (isSelected) {
-                                Modifier
-                                    .background(
-                                        if (palette.isDark) Color.White.copy(alpha = 0.16f)
-                                        else palette.highlight.copy(alpha = 0.14f),
-                                        itemShape
-                                    )
-                                    .border(
-                                        BorderStroke(
-                                            1.dp,
-                                            if (palette.isDark) Color.White.copy(alpha = 0.26f)
-                                            else palette.highlight.copy(alpha = 0.28f)
-                                        ),
-                                        itemShape
-                                    )
-                            } else {
-                                Modifier
-                            }
-                        )
+                    tabs.forEach { tab ->
+                        val isSelected = tab.id == selectedTab
+                        val itemShape = RoundedCornerShape(24.dp)
+                        val itemModifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 44.dp)
+                            .clip(itemShape)
+                            .semantics { selected = isSelected }
+                            .nexusTactileClickable(pressedScale = 0.93f) { onSelectTab(tab.id) }
+                            .then(
+                                if (isSelected) {
+                                    Modifier
+                                        .background(
+                                            if (palette.isDark) Color.White.copy(alpha = 0.18f)
+                                            else palette.highlight.copy(alpha = 0.14f),
+                                            itemShape
+                                        )
+                                        .border(
+                                            BorderStroke(
+                                                1.dp,
+                                                if (palette.isDark) Color.White.copy(alpha = 0.28f)
+                                                else palette.highlight.copy(alpha = 0.30f)
+                                            ),
+                                            itemShape
+                                        )
+                                } else {
+                                    Modifier
+                                }
+                            )
 
-                    Box(
-                        modifier = itemModifier,
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = if (isSelected) tab.selectedIcon else tab.icon,
-                            contentDescription = tab.label,
-                            tint = if (isSelected) palette.highlight else palette.textSecondary.copy(alpha = 0.78f),
-                            modifier = Modifier.size(22.dp)
-                        )
+                        Box(
+                            modifier = itemModifier,
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    imageVector = if (isSelected) tab.selectedIcon else tab.icon,
+                                    contentDescription = tab.label,
+                                    tint = if (isSelected) palette.highlight else palette.textSecondary,
+                                    modifier = Modifier.size(if (metrics.isShortLandscape) 20.dp else 21.dp)
+                                )
+                                if (!metrics.isShortLandscape && isSelected) {
+                                    Text(
+                                        text = tab.label,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = 9.5.sp,
+                                            lineHeight = 11.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        ),
+                                        color = palette.highlight,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
                     }
-                }
                 }
             }
 
-            // Botão orbital tátil destacado à direita
+            // Botão orbital tátil destacado à direita (zona do polegar)
             if (useAppleGlass) {
                 val orbFill = rememberAppleGlassFillBrush(isDark = palette.isDark, elevated = true)
                 Box(
                     modifier = Modifier
-                        .size(56.dp)
+                        .size(orbSize)
                         .shadow(
                             elevation = 12.dp,
                             shape = CircleShape,
@@ -925,21 +982,24 @@ fun <T> NexusFloatingGlassDock(
             } else {
                 Surface(
                     modifier = Modifier
-                        .size(56.dp)
+                        .size(orbSize)
                         .nexusTactileClickable(pressedScale = 0.92f, onClick = onQuickAction),
                     shape = CircleShape,
                     color = palette.highlight,
-                    contentColor = palette.background,
+                    contentColor = if (palette.isDark) palette.background else Color.White,
                     shadowElevation = 10.dp
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         if (useGeminiOrb) {
-                            NexusGeminiSparkleIcon(size = 22.dp, tint = palette.background)
+                            NexusGeminiSparkleIcon(
+                                size = 22.dp,
+                                tint = if (palette.isDark) palette.background else Color.White
+                            )
                         } else {
                             Icon(
                                 imageVector = Icons.Outlined.Add,
                                 contentDescription = "Cadastro rápido",
-                                tint = palette.background,
+                                tint = if (palette.isDark) palette.background else Color.White,
                                 modifier = Modifier.size(24.dp)
                             )
                         }

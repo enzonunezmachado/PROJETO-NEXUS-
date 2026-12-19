@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
@@ -55,6 +56,8 @@ import com.nexus.app.ui.components.NexusGlassPill
 import com.nexus.app.ui.components.NexusWordmark
 import com.nexus.app.ui.theme.LocalNexusPalette
 import com.nexus.app.ui.theme.isReducedMotionEnabled
+import com.nexus.app.ui.theme.nexusSafeHorizontalInsets
+import com.nexus.app.ui.theme.rememberNexusLayoutMetrics
 
 @Composable
 internal fun NexusMainTopBar(
@@ -94,97 +97,114 @@ internal fun NexusMainTopBar(
         0f
     }
 
-    Row(
+    val metrics = rememberNexusLayoutMetrics()
+    val horizontalPad = metrics.horizontalPadding
+    val verticalPad = if (metrics.isShortLandscape) 6.dp else 10.dp
+    val actionGap = if (metrics.isUltraCompactPhone) 6.dp else 8.dp
+    val iconPadding = if (metrics.isUltraCompactPhone) 10.dp else 12.dp
+
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        palette.background.copy(alpha = 0.78f),
-                        palette.background.copy(alpha = 0.35f),
+                        palette.background.copy(alpha = 0.82f),
+                        palette.background.copy(alpha = 0.40f),
                         Color.Transparent
                     )
                 )
             )
             .statusBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+            .nexusSafeHorizontalInsets(),
+        contentAlignment = Alignment.Center
     ) {
-        NexusWordmark(
-            height = 17.dp,
-            color = palette.highlight,
-            modifier = Modifier.padding(vertical = 2.dp)
-        )
         Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier
+                .widthIn(max = metrics.listMaxWidth)
+                .fillMaxWidth()
+                .padding(horizontal = horizontalPad, vertical = verticalPad),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            NexusGlassPill(
-                contentPadding = PaddingValues(horizontal = 11.dp, vertical = 8.dp),
-                onClick = onOpenSmartInput
+            NexusWordmark(
+                height = if (metrics.isUltraCompactPhone) 15.dp else 17.dp,
+                color = palette.highlight,
+                modifier = Modifier.padding(vertical = 2.dp)
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(actionGap)
             ) {
-                NexusGeminiSparkleIcon(size = 14.dp, tint = palette.highlight)
-                Spacer(modifier = Modifier.width(5.dp))
-                Text(
-                    text = "IA",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = palette.textPrimary
-                )
-            }
-            NexusGlassPill(
-                contentPadding = PaddingValues(9.dp),
-                onClick = onOpenRoutineAssistant
-            ) {
-                Box {
-                    Icon(
-                        imageVector = if (hasRoutineAttention) {
-                            Icons.Outlined.NotificationsActive
-                        } else {
-                            Icons.Outlined.Notifications
-                        },
-                        contentDescription = "Assistente de Rotina",
-                        tint = if (hasRoutineAttention) palette.highlight else palette.textPrimary,
-                        modifier = Modifier
-                            .size(18.dp)
-                            .graphicsLayer {
-                                rotationZ = bellRotation
-                                transformOrigin = TransformOrigin(0.5f, 0.15f)
-                            }
+                NexusGlassPill(
+                    contentPadding = PaddingValues(
+                        horizontal = if (metrics.isUltraCompactPhone) 10.dp else 13.dp,
+                        vertical = 10.dp
+                    ),
+                    onClick = onOpenSmartInput
+                ) {
+                    NexusGeminiSparkleIcon(size = 14.dp, tint = palette.highlight)
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text(
+                        text = "IA",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = palette.textPrimary
                     )
-                    if (hasRoutineAttention) {
-                        Box(
+                }
+                NexusGlassPill(
+                    contentPadding = PaddingValues(iconPadding),
+                    onClick = onOpenRoutineAssistant
+                ) {
+                    Box {
+                        Icon(
+                            imageVector = if (hasRoutineAttention) {
+                                Icons.Outlined.NotificationsActive
+                            } else {
+                                Icons.Outlined.Notifications
+                            },
+                            contentDescription = "Assistente de Rotina",
+                            tint = if (hasRoutineAttention) palette.highlight else palette.textPrimary,
                             modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .offset(x = 2.dp, y = (-1).dp)
-                                .size(6.dp)
-                                .clip(CircleShape)
-                                .background(palette.warning)
+                                .size(19.dp)
+                                .graphicsLayer {
+                                    rotationZ = bellRotation
+                                    transformOrigin = TransformOrigin(0.5f, 0.15f)
+                                }
                         )
+                        if (hasRoutineAttention) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .offset(x = 2.dp, y = (-1).dp)
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(palette.warning)
+                            )
+                        }
                     }
                 }
-            }
-            NexusGlassPill(
-                contentPadding = PaddingValues(9.dp),
-                onClick = onOpenGlobalSearch
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Search,
-                    contentDescription = "Pesquisa global",
-                    tint = palette.textPrimary,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-            NexusGlassPill(
-                contentPadding = PaddingValues(9.dp),
-                onClick = onOpenMoreMenu
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.MoreHoriz,
-                    contentDescription = "Mais opções",
-                    tint = palette.textPrimary,
-                    modifier = Modifier.size(18.dp)
-                )
+                NexusGlassPill(
+                    contentPadding = PaddingValues(iconPadding),
+                    onClick = onOpenGlobalSearch
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Search,
+                        contentDescription = "Pesquisa global",
+                        tint = palette.textPrimary,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+                NexusGlassPill(
+                    contentPadding = PaddingValues(iconPadding),
+                    onClick = onOpenMoreMenu
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.MoreHoriz,
+                        contentDescription = "Mais opções",
+                        tint = palette.textPrimary,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
             }
         }
     }

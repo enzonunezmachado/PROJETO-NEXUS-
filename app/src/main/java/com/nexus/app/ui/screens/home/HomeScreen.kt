@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -48,6 +49,8 @@ import com.nexus.app.ui.screens.planning.PersonalGoalCard
 import com.nexus.app.ui.theme.DashboardToneMode
 import com.nexus.app.ui.theme.LocalNexusPalette
 import com.nexus.app.ui.theme.NexusVisualPreferencesStore
+import com.nexus.app.ui.theme.nexusSafeHorizontalInsets
+import com.nexus.app.ui.theme.rememberNexusLayoutMetrics
 
 internal fun <T> dedupeByIdExcluding(
     items: List<T>,
@@ -97,16 +100,29 @@ fun HomeScreen(
     val todayAgendaBlockConfig = enabledBlocks.firstOrNull { it.type == DashboardBlockType.TODAY_AGENDA }
     val showMergedQuote = (quoteBlockConfig?.enabled ?: true) && (personalization?.showDailyQuoteOnDashboard ?: true)
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val isWide = maxWidth >= 680.dp
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxSize()
+            .nexusSafeHorizontalInsets(),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        val metrics = rememberNexusLayoutMetrics(maxWidth, maxHeight)
+        val isWide = metrics.useTwoColumnContent
         val combineTaskRingAndNextAppt = isWide &&
             (personalization?.showMetricSummaryOnDashboard ?: true) &&
             (taskSummaryBlockConfig?.showPrimaryDetail == true) &&
             (todayAgendaBlockConfig?.showPrimaryDetail == true)
 
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 112.dp),
+            modifier = Modifier
+                .widthIn(max = metrics.listMaxWidth)
+                .fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = metrics.horizontalPadding,
+                end = metrics.horizontalPadding,
+                top = 8.dp,
+                bottom = metrics.dockBottomClearance
+            ),
             verticalArrangement = Arrangement.spacedBy(verticalGap)
         ) {
             if (enabledBlocks.isEmpty()) {

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
@@ -71,6 +72,8 @@ import com.nexus.app.ui.components.SectionHeader
 import com.nexus.app.ui.components.TaskRowCard
 import com.nexus.app.ui.components.formatContextualDueDate
 import com.nexus.app.ui.theme.LocalNexusPalette
+import com.nexus.app.ui.theme.nexusSafeHorizontalInsets
+import com.nexus.app.ui.theme.rememberNexusLayoutMetrics
 
 @Composable
 fun TasksAndProjectsScreen(
@@ -125,47 +128,64 @@ fun TasksAndProjectsScreen(
         )
     }
 
-    Column(modifier = modifier.fillMaxSize()) {
-        NexusPageHeader(title = "Tarefas e Projetos") {
+    val metrics = rememberNexusLayoutMetrics()
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .nexusSafeHorizontalInsets(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        NexusPageHeader(
+            title = if (metrics.isUltraCompactPhone) "Tarefas" else "Tarefas e Projetos",
+            modifier = Modifier.widthIn(max = metrics.listMaxWidth)
+        ) {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (onOpenPlanning != null) {
                     NexusGlassPill(
-                        contentPadding = PaddingValues(horizontal = 11.dp, vertical = 8.dp),
+                        contentPadding = PaddingValues(
+                            horizontal = if (metrics.isUltraCompactPhone) 10.dp else 12.dp,
+                            vertical = 10.dp
+                        ),
                         onClick = onOpenPlanning
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Flag,
                             contentDescription = "Planejamento e Objetivos",
-                            modifier = Modifier.size(15.dp),
+                            modifier = Modifier.size(16.dp),
                             tint = palette.textPrimary
                         )
-                        Spacer(modifier = Modifier.width(5.dp))
-                        Text(
-                            text = "Objetivos",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = palette.textPrimary
-                        )
+                        if (!metrics.isUltraCompactPhone) {
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = "Objetivos",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = palette.textPrimary,
+                                maxLines = 1
+                            )
+                        }
                     }
                 }
                 if (filter.tabMode == TasksTabMode.PROJECTS) {
                     NexusGlassPill(
                         selected = true,
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                         onClick = onCreateProject
                     ) {
                         Text(
                             text = "+ Projeto",
                             color = palette.background,
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            maxLines = 1
                         )
                     }
                 } else {
                     NexusGlassPill(
                         selected = activeFilterCount > 0,
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                         onClick = { showFilterSheet = true }
                     ) {
                         Icon(
@@ -180,7 +200,8 @@ fun TasksAndProjectsScreen(
                             style = MaterialTheme.typography.labelLarge.copy(
                                 fontWeight = if (activeFilterCount > 0) FontWeight.SemiBold else FontWeight.Medium
                             ),
-                            color = if (activeFilterCount > 0) palette.background else palette.textPrimary
+                            color = if (activeFilterCount > 0) palette.background else palette.textPrimary,
+                            maxLines = 1
                         )
                     }
                 }
@@ -205,17 +226,19 @@ fun TasksAndProjectsScreen(
                 }
             },
             modifier = Modifier
+                .widthIn(max = metrics.listMaxWidth)
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp)
+                .padding(horizontal = metrics.horizontalPadding, vertical = 4.dp)
         )
 
         if (!isProjectsSection) {
             val taskSubTabs = TasksTabMode.entries.filter { it != TasksTabMode.PROJECTS }
             LazyRow(
                 modifier = Modifier
+                    .widthIn(max = metrics.listMaxWidth)
                     .fillMaxWidth()
-                    .padding(bottom = 6.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                    .padding(bottom = 4.dp),
+                contentPadding = PaddingValues(horizontal = metrics.horizontalPadding, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(taskSubTabs, key = { it.name }) { tab ->
@@ -228,7 +251,7 @@ fun TasksAndProjectsScreen(
                     }
                     NexusGlassPill(
                         selected = isSelected,
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                         onClick = { onTabChange(tab) }
                     ) {
                         if (isOverdueBadge && !isSelected) {
@@ -283,11 +306,22 @@ fun TasksAndProjectsScreen(
                 }
             }
 
-            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            BoxWithConstraints(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.TopCenter
+            ) {
+                val listMetrics = rememberNexusLayoutMetrics(maxWidth, maxHeight)
                 val isWide = maxWidth >= 720.dp
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 116.dp),
+                    modifier = Modifier
+                        .widthIn(max = listMetrics.listMaxWidth)
+                        .fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = listMetrics.horizontalPadding,
+                        end = listMetrics.horizontalPadding,
+                        top = 8.dp,
+                        bottom = listMetrics.dockBottomClearance
+                    ),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                 if (filter.tabMode == TasksTabMode.TODAY && overdueCount > 0) {

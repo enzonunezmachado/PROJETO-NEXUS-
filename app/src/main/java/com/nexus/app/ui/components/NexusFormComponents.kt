@@ -1,5 +1,10 @@
 package com.nexus.app.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -19,6 +24,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -30,6 +36,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -65,6 +72,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.nexus.app.ui.theme.LocalNexusPalette
+import com.nexus.app.ui.theme.nexusSafeHorizontalInsets
+import com.nexus.app.ui.theme.rememberNexusLayoutMetrics
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -80,6 +89,8 @@ fun NexusFormSheet(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val palette = LocalNexusPalette.current
+    val metrics = rememberNexusLayoutMetrics()
+    val horizontalPad = if (metrics.isUltraCompactPhone) 16.dp else 20.dp
     val containerColor = if (palette.isDark) Color(0xFF0E0E11) else palette.surface
     val scrimColor = Color.Black.copy(alpha = if (palette.isDark) 0.72f else 0.48f)
     val handleColor = if (palette.isDark) Color.White.copy(alpha = 0.24f) else palette.border
@@ -88,7 +99,7 @@ fun NexusFormSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        sheetMaxWidth = 640.dp,
+        sheetMaxWidth = metrics.sheetMaxWidth,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = containerColor,
         contentColor = palette.textPrimary,
@@ -96,7 +107,7 @@ fun NexusFormSheet(
         dragHandle = {
             Box(
                 modifier = Modifier
-                    .padding(top = 12.dp, bottom = 6.dp)
+                    .padding(top = if (metrics.isShortLandscape) 8.dp else 12.dp, bottom = 4.dp)
                     .size(width = 40.dp, height = 4.dp)
                     .clip(CircleShape)
                     .background(handleColor)
@@ -104,12 +115,14 @@ fun NexusFormSheet(
         }
     ) {
         Box(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .nexusSafeHorizontalInsets(),
             contentAlignment = Alignment.TopCenter
         ) {
             Column(
                 modifier = modifier
-                    .widthIn(max = 640.dp)
+                    .widthIn(max = metrics.sheetMaxWidth)
                     .fillMaxWidth()
                     .imePadding()
                     .navigationBarsPadding()
@@ -117,7 +130,12 @@ fun NexusFormSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 12.dp),
+                        .padding(
+                            start = horizontalPad,
+                            end = (horizontalPad - 6.dp).coerceAtLeast(10.dp),
+                            top = if (metrics.isShortLandscape) 2.dp else 6.dp,
+                            bottom = if (metrics.isShortLandscape) 8.dp else 12.dp
+                        ),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -128,22 +146,39 @@ fun NexusFormSheet(
                         Text(
                             text = title,
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
-                            color = palette.textPrimary
+                            color = palette.textPrimary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                         if (!subtitle.isNullOrBlank()) {
                             Text(
                                 text = subtitle,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = palette.textSecondary
+                                color = palette.textSecondary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
-                    if (headerAction != null) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            content = headerAction
-                        )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (headerAction != null) {
+                            headerAction()
+                        } else {
+                            IconButton(
+                                onClick = onDismiss,
+                                modifier = Modifier.size(48.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Close,
+                                    contentDescription = "Fechar",
+                                    tint = palette.textSecondary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -152,9 +187,9 @@ fun NexusFormSheet(
                         .fillMaxWidth()
                         .weight(1f, fill = false)
                         .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier)
-                        .padding(horizontal = 20.dp)
+                        .padding(horizontal = horizontalPad)
                         .padding(bottom = if (footer == null) 24.dp else 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (metrics.isShortLandscape) 10.dp else 14.dp),
                     content = content
                 )
 
@@ -163,7 +198,10 @@ fun NexusFormSheet(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 14.dp),
+                            .padding(
+                                horizontal = horizontalPad,
+                                vertical = if (metrics.isShortLandscape) 10.dp else 14.dp
+                            ),
                         content = footer
                     )
                 }
@@ -259,6 +297,7 @@ fun NexusDialog(
         }
     }
 
+    val metrics = rememberNexusLayoutMetrics()
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -266,8 +305,11 @@ fun NexusDialog(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 16.dp)
-                .imePadding(),
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .nexusSafeHorizontalInsets()
+                .imePadding()
+                .padding(horizontal = metrics.horizontalPadding, vertical = 12.dp),
             contentAlignment = Alignment.Center
         ) {
             Column(
@@ -277,7 +319,7 @@ fun NexusDialog(
                     .clip(shape)
                     .background(fillBrush, shape)
                     .border(BorderStroke(1.dp, borderBrush), shape)
-                    .padding(20.dp)
+                    .padding(if (metrics.isUltraCompactPhone) 16.dp else 20.dp)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -325,7 +367,11 @@ fun NexusDialog(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                    horizontalArrangement = if (isDestructive && dismissLabel != null) {
+                        Arrangement.SpaceBetween
+                    } else {
+                        Arrangement.spacedBy(10.dp, Alignment.End)
+                    },
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (dismissLabel != null) {
@@ -368,6 +414,7 @@ fun NexusPrimaryButton(
             onClick = onClick,
             modifier = modifier.heightIn(min = 48.dp),
             enabled = enabled,
+            emphasized = true,
             shape = RoundedCornerShape(16.dp),
             contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp)
         ) {
@@ -718,6 +765,7 @@ fun <T> NexusSelectionDialog(
         }
     }
 
+    val metrics = rememberNexusLayoutMetrics()
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -725,7 +773,11 @@ fun <T> NexusSelectionDialog(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 16.dp),
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .nexusSafeHorizontalInsets()
+                .imePadding()
+                .padding(horizontal = metrics.horizontalPadding, vertical = 12.dp),
             contentAlignment = Alignment.Center
         ) {
             Column(
@@ -735,7 +787,7 @@ fun <T> NexusSelectionDialog(
                     .clip(shape)
                     .background(fillBrush, shape)
                     .border(BorderStroke(1.dp, borderBrush), shape)
-                    .padding(20.dp)
+                    .padding(if (metrics.isUltraCompactPhone) 16.dp else 20.dp)
             ) {
                 Text(
                     text = title,
@@ -970,4 +1022,84 @@ fun NexusSwitch(
         enabled = enabled,
         colors = colors
     )
+}
+
+/**
+ * Seção expansível (divulgação progressiva — Lei de Hick / Lei de Miller) com alvo de toque mínimo de 48dp
+ * e resumo discreto das opções configuradas quando recolhida.
+ */
+@Composable
+fun NexusCollapsibleSection(
+    title: String,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+    summary: String? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val palette = LocalNexusPalette.current
+    val shape = RoundedCornerShape(18.dp)
+    val bgColor = if (palette.isDark) Color(0xFF121216) else palette.surfaceElevated.copy(alpha = 0.72f)
+    val borderColor = if (palette.isDark) Color.White.copy(alpha = 0.12f) else palette.border
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(bgColor, shape)
+            .border(BorderStroke(1.dp, borderColor), shape)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 52.dp)
+                .clickable(onClick = onToggle)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = palette.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (!expanded && !summary.isNullOrBlank()) {
+                    Text(
+                        text = summary,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Icon(
+                imageVector = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                contentDescription = if (expanded) "Recolher $title" else "Expandir $title",
+                tint = palette.textSecondary,
+                modifier = Modifier.size(22.dp)
+            )
+        }
+
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut()
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                content = content
+            )
+        }
+    }
 }

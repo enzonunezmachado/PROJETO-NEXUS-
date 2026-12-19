@@ -42,6 +42,7 @@ import com.nexus.app.domain.rules.BackTabKind
 import com.nexus.app.domain.rules.RecurrenceEngine
 import com.nexus.app.domain.rules.ReminderRules
 import com.nexus.app.domain.rules.resolveBackAction
+import com.nexus.app.ui.components.NexusCollapsibleSection
 import com.nexus.app.ui.components.NexusFormSheet
 import com.nexus.app.ui.components.NexusPrimaryButton
 import com.nexus.app.ui.components.NexusSelectField
@@ -173,6 +174,17 @@ fun AppointmentEditorSheet(
     var showMoreDetails by remember(appointmentId, activeRecurrenceId) {
         mutableStateOf(activeRecurrence != null)
     }
+    var showLocationSection by remember(appointmentId) {
+        mutableStateOf(initLocation.isNotBlank() || initLink.isNotBlank() || initDescription.isNotBlank())
+    }
+    var showOrganizationSection by remember(appointmentId, activeRecurrenceId) {
+        mutableStateOf(
+            initCategoryId != null ||
+                initEventId != null ||
+                activeRecurrence != null ||
+                existingChecklistItems.isNotEmpty()
+        )
+    }
     var showRecurrenceFreqDialog by remember { mutableStateOf(false) }
     var showRecStartDatePicker by remember { mutableStateOf(false) }
     var showRecEndDatePicker by remember { mutableStateOf(false) }
@@ -293,8 +305,8 @@ fun AppointmentEditorSheet(
         title = if (existingAppointment == null) "Novo compromisso" else "Detalhes do compromisso",
         onDismiss = requestDismiss,
         sheetState = sheetState,
-        headerAction = {
-            if (existingAppointment != null) {
+        headerAction = if (existingAppointment != null) {
+            {
                 IconButton(
                     onClick = { showDeleteConfirm = true },
                     modifier = Modifier.size(48.dp)
@@ -306,6 +318,8 @@ fun AppointmentEditorSheet(
                     )
                 }
             }
+        } else {
+            null
         },
         footer = {
             NexusPrimaryButton(
@@ -375,34 +389,6 @@ fun AppointmentEditorSheet(
             singleLine = true
         )
 
-        NexusTextField(
-            value = description,
-            onValueChange = { description = it },
-            label = "Descrição",
-            singleLine = false,
-            minLines = 2,
-            maxLines = 4
-        )
-
-        val selectedCategory = categories.firstOrNull { it.id == categoryId }
-        NexusSelectField(
-            label = "Categoria",
-            value = selectedCategory?.name ?: "Sem categoria",
-            leadingDotColor = selectedCategory?.colorHex?.let {
-                parseHexColorOrDefault(it, palette.highlight)
-            },
-            onClick = { showCategoryDialog = true }
-        )
-
-        if (events.isNotEmpty() || eventId != null) {
-            val evName = events.firstOrNull { it.event.id == eventId }?.event?.name ?: "Sem evento"
-            NexusSelectField(
-                label = "Evento vinculado",
-                value = evName,
-                onClick = { showEventDialog = true }
-            )
-        }
-
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -428,74 +414,129 @@ fun AppointmentEditorSheet(
             }
         )
 
-        TaskRecurrenceSectionCard(
-            showMoreDetails = showMoreDetails,
-            onToggleMoreDetails = { showMoreDetails = !showMoreDetails },
-            recurrenceFrequency = recurrenceFrequency,
-            showRecurrenceFreqDropdown = showRecurrenceFreqDialog,
-            onToggleRecurrenceFreqDropdown = { showRecurrenceFreqDialog = it },
-            onSelectRecurrenceFrequency = { freq ->
-                recurrenceFrequency = freq
-                if (freq != null) {
-                    if (!recurrenceStartCustomized) {
-                        recurrenceStartDate = startDate
-                    }
-                    if (freq == TaskRecurrenceFrequency.SPECIFIC_WEEKDAYS && weekdaysMask == 0) {
-                        weekdaysMask = RecurrenceEngine.weekdayBit(startDate.dayOfWeek)
-                    }
-                }
-            },
-            customIntervalDaysText = customIntervalDaysText,
-            onCustomIntervalChange = { customIntervalDaysText = it },
-            weekdaysMask = weekdaysMask,
-            onWeekdaysMaskChange = { weekdaysMask = it },
-            recurrenceStartDate = recurrenceStartDate,
-            onPickRecurrenceStartDate = { showRecStartDatePicker = true },
-            recurrenceEndMode = recurrenceEndMode,
-            onSelectRecurrenceEndMode = { modeKey ->
-                recurrenceEndMode = modeKey
-                if (modeKey == "DATE" && recurrenceEndDate == null) {
-                    recurrenceEndDate = recurrenceStartDate.plusMonths(1)
-                } else if (modeKey == "COUNT" && maxOccurrencesText.isBlank()) {
-                    maxOccurrencesText = "5"
-                }
-            },
-            recurrenceEndDate = recurrenceEndDate,
-            onPickRecurrenceEndDate = { showRecEndDatePicker = true },
-            maxOccurrencesText = maxOccurrencesText,
-            onMaxOccurrencesChange = { maxOccurrencesText = it }
-        )
+        val locationSummary = buildList {
+            if (location.isNotBlank()) add(location.trim())
+            if (link.isNotBlank()) add("Com link")
+            if (description.isNotBlank()) add("Com descrição")
+        }.ifEmpty { listOf("Local, link ou descrição (opcional)") }.joinToString(" · ")
 
-        ScheduleChecklistSectionCard(
-            items = draftChecklist,
-            newItemText = newChecklistItemText,
-            onNewItemTextChange = { newChecklistItemText = it },
-            notice = if (activeRecurrence != null) {
-                "Marcações e edições neste checklist ficam isoladas apenas nesta ocorrência."
-            } else {
-                null
+        NexusCollapsibleSection(
+            title = "Local, link e descrição",
+            summary = locationSummary,
+            expanded = showLocationSection,
+            onToggle = { showLocationSection = !showLocationSection }
+        ) {
+            NexusTextField(
+                value = location,
+                onValueChange = { location = it },
+                label = "Local",
+                singleLine = true
+            )
+
+            NexusTextField(
+                value = link,
+                onValueChange = { link = it },
+                label = "Link opcional (URL ou Maps)",
+                singleLine = true
+            )
+
+            AppointmentExternalLinksRow(
+                link = link,
+                location = location,
+                onError = onError
+            )
+
+            NexusTextField(
+                value = description,
+                onValueChange = { description = it },
+                label = "Descrição",
+                singleLine = false,
+                minLines = 2,
+                maxLines = 4
+            )
+        }
+
+        val selectedCategory = categories.firstOrNull { it.id == categoryId }
+        val orgSummary = buildList {
+            selectedCategory?.name?.let { add(it) }
+            events.firstOrNull { it.event.id == eventId }?.event?.name?.let { add(it) }
+            if (draftChecklist.isNotEmpty()) add("${draftChecklist.size} item(ns) no checklist")
+            if (recurrenceFrequency != null) add("Recorrente")
+        }.ifEmpty { listOf("Categoria, evento, checklist e repetição") }.joinToString(" · ")
+
+        NexusCollapsibleSection(
+            title = "Organização, checklist e recorrência",
+            summary = orgSummary,
+            expanded = showOrganizationSection,
+            onToggle = { showOrganizationSection = !showOrganizationSection }
+        ) {
+            NexusSelectField(
+                label = "Categoria",
+                value = selectedCategory?.name ?: "Sem categoria",
+                leadingDotColor = selectedCategory?.colorHex?.let {
+                    parseHexColorOrDefault(it, palette.highlight)
+                },
+                onClick = { showCategoryDialog = true }
+            )
+
+            if (events.isNotEmpty() || eventId != null) {
+                val evName = events.firstOrNull { it.event.id == eventId }?.event?.name ?: "Sem evento"
+                NexusSelectField(
+                    label = "Evento vinculado",
+                    value = evName,
+                    onClick = { showEventDialog = true }
+                )
             }
-        )
 
-        NexusTextField(
-            value = location,
-            onValueChange = { location = it },
-            label = "Local",
-            singleLine = true
-        )
+            ScheduleChecklistSectionCard(
+                items = draftChecklist,
+                newItemText = newChecklistItemText,
+                onNewItemTextChange = { newChecklistItemText = it },
+                notice = if (activeRecurrence != null) {
+                    "Marcações e edições neste checklist ficam isoladas apenas nesta ocorrência."
+                } else {
+                    null
+                }
+            )
 
-        NexusTextField(
-            value = link,
-            onValueChange = { link = it },
-            label = "Link opcional (URL ou Maps)",
-            singleLine = true
-        )
-
-        AppointmentExternalLinksRow(
-            link = link,
-            location = location,
-            onError = onError
-        )
+            TaskRecurrenceSectionCard(
+                showMoreDetails = showMoreDetails,
+                onToggleMoreDetails = { showMoreDetails = !showMoreDetails },
+                recurrenceFrequency = recurrenceFrequency,
+                showRecurrenceFreqDropdown = showRecurrenceFreqDialog,
+                onToggleRecurrenceFreqDropdown = { showRecurrenceFreqDialog = it },
+                onSelectRecurrenceFrequency = { freq ->
+                    recurrenceFrequency = freq
+                    if (freq != null) {
+                        if (!recurrenceStartCustomized) {
+                            recurrenceStartDate = startDate
+                        }
+                        if (freq == TaskRecurrenceFrequency.SPECIFIC_WEEKDAYS && weekdaysMask == 0) {
+                            weekdaysMask = RecurrenceEngine.weekdayBit(startDate.dayOfWeek)
+                        }
+                    }
+                },
+                customIntervalDaysText = customIntervalDaysText,
+                onCustomIntervalChange = { customIntervalDaysText = it },
+                weekdaysMask = weekdaysMask,
+                onWeekdaysMaskChange = { weekdaysMask = it },
+                recurrenceStartDate = recurrenceStartDate,
+                onPickRecurrenceStartDate = { showRecStartDatePicker = true },
+                recurrenceEndMode = recurrenceEndMode,
+                onSelectRecurrenceEndMode = { modeKey ->
+                    recurrenceEndMode = modeKey
+                    if (modeKey == "DATE" && recurrenceEndDate == null) {
+                        recurrenceEndDate = recurrenceStartDate.plusMonths(1)
+                    } else if (modeKey == "COUNT" && maxOccurrencesText.isBlank()) {
+                        maxOccurrencesText = "5"
+                    }
+                },
+                recurrenceEndDate = recurrenceEndDate,
+                onPickRecurrenceEndDate = { showRecEndDatePicker = true },
+                maxOccurrencesText = maxOccurrencesText,
+                onMaxOccurrencesChange = { maxOccurrencesText = it }
+            )
+        }
     }
 
     AppointmentEditorDialogs(

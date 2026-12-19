@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -24,12 +25,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ConfirmationNumber
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -46,6 +49,8 @@ import androidx.compose.ui.unit.dp
 import com.nexus.app.ui.components.NexusGlassSurface
 import com.nexus.app.ui.components.NexusHalftoneSphere
 import com.nexus.app.ui.theme.LocalNexusPalette
+import com.nexus.app.ui.theme.nexusSafeHorizontalInsets
+import com.nexus.app.ui.theme.rememberNexusLayoutMetrics
 
 private data class QuickAddEntry(
     val icon: ImageVector,
@@ -66,36 +71,33 @@ fun QuickAddChooserSheet(
     onSelectNewGoal: (() -> Unit)? = null
 ) {
     val palette = LocalNexusPalette.current
-    val entries = buildList {
-        add(
-            QuickAddEntry(
-                icon = Icons.Outlined.TaskAlt,
-                title = "Nova tarefa",
-                subtitle = "Título obrigatório; prazo, projeto, evento e subtarefas opcionais.",
-                onClick = onSelectNewTask
-            )
+    val metrics = rememberNexusLayoutMetrics()
+    val dailyEntries = listOf(
+        QuickAddEntry(
+            icon = Icons.Outlined.TaskAlt,
+            title = "Nova tarefa",
+            subtitle = "Ação rápida com prazo, projeto ou subtarefas opcionais.",
+            onClick = onSelectNewTask
+        ),
+        QuickAddEntry(
+            icon = Icons.Outlined.CalendarMonth,
+            title = "Novo compromisso",
+            subtitle = "Horário na agenda com alerta de conflito e lembrete.",
+            onClick = onSelectNewAppointment
+        ),
+        QuickAddEntry(
+            icon = Icons.Outlined.AccountBalanceWallet,
+            title = "Novo lançamento",
+            subtitle = "Receita ou despesa vinculável a cartão, projeto ou evento.",
+            onClick = onSelectNewTransaction
         )
-        add(
-            QuickAddEntry(
-                icon = Icons.Outlined.CalendarMonth,
-                title = "Novo compromisso",
-                subtitle = "Horário, local, link externo e detecção automática de conflito.",
-                onClick = onSelectNewAppointment
-            )
-        )
-        add(
-            QuickAddEntry(
-                icon = Icons.Outlined.AccountBalanceWallet,
-                title = "Novo lançamento financeiro",
-                subtitle = "Receita ou despesa vinculável a cartão, projeto ou evento.",
-                onClick = onSelectNewTransaction
-            )
-        )
+    )
+    val planningEntries = buildList {
         add(
             QuickAddEntry(
                 icon = Icons.Outlined.ConfirmationNumber,
                 title = "Novo evento",
-                subtitle = "Data, local, ingresso integrado ao financeiro e checklist.",
+                subtitle = "Data, local no mapa, ingresso e checklist.",
                 onClick = onSelectNewEvent
             )
         )
@@ -103,7 +105,7 @@ fun QuickAddChooserSheet(
             QuickAddEntry(
                 icon = Icons.Outlined.FolderOpen,
                 title = "Novo projeto",
-                subtitle = "Agrupe tarefas com progresso calculado automaticamente.",
+                subtitle = "Agrupe tarefas com progresso automático.",
                 onClick = onSelectNewProject
             )
         )
@@ -112,7 +114,7 @@ fun QuickAddChooserSheet(
                 QuickAddEntry(
                     icon = Icons.Outlined.Flag,
                     title = "Novo objetivo",
-                    subtitle = "Defina um objetivo pessoal, marcos e vincule tarefas ou projetos.",
+                    subtitle = "Metas pessoais, marcos e vínculo com tarefas.",
                     onClick = onSelectNewGoal
                 )
             )
@@ -130,6 +132,7 @@ fun QuickAddChooserSheet(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .nexusSafeHorizontalInsets()
                 .navigationBarsPadding(),
             contentAlignment = Alignment.TopCenter
         ) {
@@ -150,51 +153,63 @@ fun QuickAddChooserSheet(
                 )
 
                 BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                    val isWide = maxWidth >= 600.dp
+                    val isWide = maxWidth >= 520.dp
+                    val hPad = if (metrics.isUltraCompactPhone) 16.dp else 20.dp
 
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 20.dp, vertical = 8.dp),
+                            .padding(horizontal = hPad, vertical = 6.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text(
-                            text = "Cadastro rápido",
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                            color = palette.textPrimary
-                        )
-                        Text(
-                            text = "O que você deseja criar agora?",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = palette.textSecondary
-                        )
-
-                        if (isWide) {
-                            entries.chunked(2).forEach { pair ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Box(modifier = Modifier.weight(1f)) {
-                                        QuickAddOptionCard(entry = pair[0])
-                                    }
-                                    if (pair.size > 1) {
-                                        Box(modifier = Modifier.weight(1f)) {
-                                            QuickAddOptionCard(entry = pair[1])
-                                        }
-                                    } else {
-                                        Spacer(modifier = Modifier.weight(1f))
-                                    }
-                                }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Cadastro rápido",
+                                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                    color = palette.textPrimary
+                                )
+                                Text(
+                                    text = "Escolha o que deseja registrar agora",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = palette.textSecondary
+                                )
                             }
-                        } else {
-                            entries.forEach { entry ->
-                                QuickAddOptionCard(entry = entry)
+                            IconButton(
+                                onClick = onDismiss,
+                                modifier = Modifier.size(48.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Close,
+                                    contentDescription = "Fechar",
+                                    tint = palette.textSecondary,
+                                    modifier = Modifier.size(20.dp)
+                                )
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(16.dp))
+                        Text(
+                            text = "Ações do dia",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            color = palette.textSecondary
+                        )
+                        QuickAddEntriesGrid(entries = dailyEntries, isWide = isWide, emphasized = true)
+
+                        Spacer(modifier = Modifier.height(2.dp))
+
+                        Text(
+                            text = "Planejamento e eventos",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            color = palette.textSecondary
+                        )
+                        QuickAddEntriesGrid(entries = planningEntries, isWide = isWide, emphasized = false)
+
+                        Spacer(modifier = Modifier.height(14.dp))
                     }
                 }
             }
@@ -203,17 +218,55 @@ fun QuickAddChooserSheet(
 }
 
 @Composable
+private fun QuickAddEntriesGrid(
+    entries: List<QuickAddEntry>,
+    isWide: Boolean,
+    emphasized: Boolean
+) {
+    if (isWide) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            entries.chunked(2).forEach { pair ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        QuickAddOptionCard(entry = pair[0], emphasized = emphasized)
+                    }
+                    if (pair.size > 1) {
+                        Box(modifier = Modifier.weight(1f)) {
+                            QuickAddOptionCard(entry = pair[1], emphasized = emphasized)
+                        }
+                    } else {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+    } else {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            entries.forEach { entry ->
+                QuickAddOptionCard(entry = entry, emphasized = emphasized)
+            }
+        }
+    }
+}
+
+@Composable
 private fun QuickAddOptionCard(
     entry: QuickAddEntry,
+    emphasized: Boolean,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalNexusPalette.current
-    val iconShape = RoundedCornerShape(10.dp)
+    val iconShape = RoundedCornerShape(12.dp)
 
     NexusGlassSurface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 64.dp),
         shape = RoundedCornerShape(20.dp),
-        elevated = true,
+        elevated = emphasized,
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         onClick = entry.onClick
     ) {
@@ -223,9 +276,12 @@ private fun QuickAddOptionCard(
         ) {
             Box(
                 modifier = Modifier
-                    .size(34.dp)
+                    .size(38.dp)
                     .clip(iconShape)
-                    .background(palette.highlight.copy(alpha = 0.08f), iconShape)
+                    .background(
+                        palette.highlight.copy(alpha = if (emphasized) 0.12f else 0.07f),
+                        iconShape
+                    )
                     .border(BorderStroke(1.dp, palette.border), iconShape),
                 contentAlignment = Alignment.Center
             ) {
@@ -233,7 +289,7 @@ private fun QuickAddOptionCard(
                     imageVector = entry.icon,
                     contentDescription = null,
                     tint = palette.highlight,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(19.dp)
                 )
             }
             Spacer(modifier = Modifier.width(12.dp))

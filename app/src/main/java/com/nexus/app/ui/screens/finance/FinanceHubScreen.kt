@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
@@ -58,12 +59,14 @@ import com.nexus.app.ui.FinanceFilterState
 import com.nexus.app.ui.FinanceTabMode
 import com.nexus.app.ui.components.MarketPulseStrip
 import com.nexus.app.ui.components.NexusGlassPill
+import com.nexus.app.ui.components.NexusGlassSegmentedControl
 import com.nexus.app.ui.components.NexusPageHeader
-import com.nexus.app.ui.components.nexusTactileClickable
 import com.nexus.app.ui.components.resolveMarketPulseItems
 import com.nexus.app.ui.screens.market.MarketScreen
 import com.nexus.app.ui.theme.LocalNexusPalette
 import com.nexus.app.ui.theme.NexusVisualPreferencesStore
+import com.nexus.app.ui.theme.nexusSafeHorizontalInsets
+import com.nexus.app.ui.theme.rememberNexusLayoutMetrics
 import java.time.YearMonth
 
 enum class FinanceHubSegment(val label: String) {
@@ -140,14 +143,21 @@ fun FinanceHubScreen(
 ) {
     val palette = LocalNexusPalette.current
     val visualPrefs by NexusVisualPreferencesStore.state.collectAsStateWithLifecycle()
+    val metrics = rememberNexusLayoutMetrics()
 
-    Column(modifier = modifier.fillMaxSize()) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .nexusSafeHorizontalInsets(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
         NexusPageHeader(
             title = "Finanças",
+            modifier = Modifier.widthIn(max = metrics.listMaxWidth),
             actions = {
                 if (selectedSegment == FinanceHubSegment.PERSONAL) {
                     NexusGlassPill(
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                         onClick = { onCreateTransaction(TransactionType.EXPENSE) }
                     ) {
                         Icon(
@@ -200,57 +210,17 @@ fun FinanceHubScreen(
             }
         )
 
-        // Segmented Glass Toggle: [ Pessoal | Mercado ] sem nunca misturar
-        Box(
+        // Segmented Glass Toggle: [ Pessoal | Mercado ] com alvo de toque >= 44dp
+        NexusGlassSegmentedControl(
+            options = FinanceHubSegment.entries.toList(),
+            selected = selectedSegment,
+            labelOf = { it.label },
+            onSelect = onSegmentChange,
             modifier = Modifier
+                .widthIn(max = metrics.listMaxWidth)
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .clip(CircleShape)
-                .background(
-                    if (palette.isDark) Color(0xFF141416).copy(alpha = 0.86f)
-                    else palette.surfaceElevated.copy(alpha = 0.85f),
-                    CircleShape
-                )
-                .border(
-                    BorderStroke(
-                        1.dp,
-                        if (palette.isDark) Color.White.copy(alpha = 0.16f) else palette.border
-                    ),
-                    CircleShape
-                )
-                .padding(4.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                FinanceHubSegment.entries.forEach { segment ->
-                    val isSelected = segment == selectedSegment
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(36.dp)
-                            .clip(CircleShape)
-                            .nexusTactileClickable(pressedScale = 0.96f) {
-                                onSegmentChange(segment)
-                            }
-                            .background(
-                                color = if (isSelected) palette.highlight else Color.Transparent,
-                                shape = CircleShape
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = segment.label,
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
-                            ),
-                            color = if (isSelected) palette.background else palette.textSecondary
-                        )
-                    }
-                }
-            }
-        }
+                .padding(horizontal = metrics.horizontalPadding)
+        )
 
         if (selectedSegment == FinanceHubSegment.PERSONAL && visualPrefs.marketTickerEnabled) {
             Spacer(modifier = Modifier.height(8.dp))
@@ -273,7 +243,9 @@ fun FinanceHubScreen(
                 onLongClick = onOpenMarketTickerConfig,
                 marqueeEnabled = visualPrefs.marketTickerMarqueeEnabled,
                 velocityDpPerSec = visualPrefs.marketTickerSpeed.velocityDpPerSec,
-                modifier = Modifier.padding(horizontal = 16.dp)
+                modifier = Modifier
+                    .widthIn(max = metrics.listMaxWidth)
+                    .padding(horizontal = metrics.horizontalPadding)
             )
         }
 

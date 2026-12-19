@@ -39,6 +39,7 @@ import com.nexus.app.domain.rules.BackSubRouteKind
 import com.nexus.app.domain.rules.BackTabKind
 import com.nexus.app.domain.rules.RecurrenceEngine
 import com.nexus.app.domain.rules.resolveBackAction
+import com.nexus.app.ui.components.NexusCollapsibleSection
 import com.nexus.app.ui.components.NexusFormSheet
 import com.nexus.app.ui.components.NexusPrimaryButton
 import com.nexus.app.ui.components.NexusSecondaryButton
@@ -198,6 +199,25 @@ fun TaskEditorSheet(
     var showMoreDetails by remember(taskKey, activeRecurrenceId) {
         mutableStateOf(init.hasActiveRecurrence)
     }
+    var showClassificationSection by remember(taskKey, initialEventId) {
+        mutableStateOf(
+            task != null ||
+                init.projectId != null ||
+                init.categoryId != null ||
+                init.eventId != null ||
+                init.goalId != null ||
+                init.priority != TaskPriority.NORMAL
+        )
+    }
+    var showExtrasSection by remember(taskKey, activeRecurrenceId) {
+        mutableStateOf(
+            init.description.isNotBlank() ||
+                init.notes.isNotBlank() ||
+                init.subtasks.isNotEmpty() ||
+                init.hasActiveRecurrence ||
+                (existingTask?.linkedTransactions?.isNotEmpty() == true)
+        )
+    }
 
     var showDatePicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
@@ -354,8 +374,8 @@ fun TaskEditorSheet(
         },
         onDismiss = requestDismiss,
         sheetState = sheetState,
-        headerAction = {
-            if (task != null) {
+        headerAction = if (task != null) {
+            {
                 IconButton(
                     onClick = { showDeleteConfirm = true },
                     modifier = Modifier.size(48.dp)
@@ -367,6 +387,8 @@ fun TaskEditorSheet(
                     )
                 }
             }
+        } else {
+            null
         },
         footer = {
             Row(
@@ -408,35 +430,6 @@ fun TaskEditorSheet(
             singleLine = true
         )
 
-        NexusTextField(
-            value = description,
-            onValueChange = { description = it },
-            label = "Descrição",
-            singleLine = false,
-            minLines = 2,
-            maxLines = 4
-        )
-
-        TaskClassificationFields(
-            priority = priority,
-            status = status,
-            projects = projects,
-            selectedProjectId = projectId,
-            categories = categories,
-            selectedCategoryId = categoryId,
-            events = events,
-            selectedEventId = eventId,
-            goals = goals,
-            selectedGoalId = goalId,
-            onOpenPriorityDialog = { showPriorityDialog = true },
-            onOpenStatusDialog = { showStatusDialog = true },
-            onOpenProjectDialog = { showProjectDialog = true },
-            onOpenCategoryDialog = { showCategoryDialog = true },
-            onOpenEventDialog = { showEventDialog = true },
-            onOpenEvent = onOpenEvent,
-            onOpenGoalDialog = { showGoalDialog = true }
-        )
-
         TaskWhenAndReminderCard(
             dueDate = dueDate,
             hasDueTime = hasDueTime,
@@ -458,80 +451,141 @@ fun TaskEditorSheet(
             }
         )
 
-        TaskRecurrenceSectionCard(
-            showMoreDetails = showMoreDetails,
-            onToggleMoreDetails = { showMoreDetails = !showMoreDetails },
-            recurrenceFrequency = recurrenceFrequency,
-            showRecurrenceFreqDropdown = showRecurrenceFreqDialog,
-            onToggleRecurrenceFreqDropdown = { showRecurrenceFreqDialog = it },
-            onSelectRecurrenceFrequency = { freq ->
-                recurrenceFrequency = freq
-                if (freq != null) {
-                    if (!recurrenceStartCustomized) {
-                        recurrenceStartDate = dueDate ?: DateTimeUtils.todayLocalDate()
+        val classificationSummary = buildList {
+            add(priority.label)
+            if (status != TaskStatus.PENDING) add(status.label)
+            projects.firstOrNull { it.project.id == projectId }?.project?.name?.let { add(it) }
+            categories.firstOrNull { it.id == categoryId }?.name?.let { add(it) }
+            events.firstOrNull { it.event.id == eventId }?.event?.name?.let { add(it) }
+            goals.firstOrNull { it.goal.id == goalId }?.goal?.title?.let { add(it) }
+        }.joinToString(" · ")
+
+        NexusCollapsibleSection(
+            title = "Classificação e vínculos",
+            summary = classificationSummary,
+            expanded = showClassificationSection,
+            onToggle = { showClassificationSection = !showClassificationSection }
+        ) {
+            TaskClassificationFields(
+                priority = priority,
+                status = status,
+                projects = projects,
+                selectedProjectId = projectId,
+                categories = categories,
+                selectedCategoryId = categoryId,
+                events = events,
+                selectedEventId = eventId,
+                goals = goals,
+                selectedGoalId = goalId,
+                onOpenPriorityDialog = { showPriorityDialog = true },
+                onOpenStatusDialog = { showStatusDialog = true },
+                onOpenProjectDialog = { showProjectDialog = true },
+                onOpenCategoryDialog = { showCategoryDialog = true },
+                onOpenEventDialog = { showEventDialog = true },
+                onOpenEvent = onOpenEvent,
+                onOpenGoalDialog = { showGoalDialog = true }
+            )
+        }
+
+        val extrasSummary = buildList {
+            if (draftSubtasks.isNotEmpty()) add("${draftSubtasks.size} subtarefa(s)")
+            if (recurrenceFrequency != null) add("Recorrente")
+            if (description.isNotBlank()) add("Com descrição")
+            if (notes.isNotBlank()) add("Com notas")
+            val expenseCount = existingTask?.linkedTransactions?.size ?: 0
+            if (expenseCount > 0) add("$expenseCount despesa(s)")
+        }.ifEmpty { listOf("Descrição, subtarefas, repetição, despesas e notas") }.joinToString(" · ")
+
+        NexusCollapsibleSection(
+            title = "Mais detalhes e checklist",
+            summary = extrasSummary,
+            expanded = showExtrasSection,
+            onToggle = { showExtrasSection = !showExtrasSection }
+        ) {
+            NexusTextField(
+                value = description,
+                onValueChange = { description = it },
+                label = "Descrição",
+                singleLine = false,
+                minLines = 2,
+                maxLines = 4
+            )
+
+            TaskChecklistSectionCard(
+                draftSubtasks = draftSubtasks,
+                newSubtaskText = newSubtaskText,
+                onNewSubtaskTextChange = { newSubtaskText = it }
+            )
+
+            TaskRecurrenceSectionCard(
+                showMoreDetails = showMoreDetails,
+                onToggleMoreDetails = { showMoreDetails = !showMoreDetails },
+                recurrenceFrequency = recurrenceFrequency,
+                showRecurrenceFreqDropdown = showRecurrenceFreqDialog,
+                onToggleRecurrenceFreqDropdown = { showRecurrenceFreqDialog = it },
+                onSelectRecurrenceFrequency = { freq ->
+                    recurrenceFrequency = freq
+                    if (freq != null) {
+                        if (!recurrenceStartCustomized) {
+                            recurrenceStartDate = dueDate ?: DateTimeUtils.todayLocalDate()
+                        }
+                        if (freq == TaskRecurrenceFrequency.SPECIFIC_WEEKDAYS && weekdaysMask == 0) {
+                            val anchor = dueDate ?: recurrenceStartDate
+                            weekdaysMask = RecurrenceEngine.weekdayBit(anchor.dayOfWeek)
+                        }
                     }
-                    if (freq == TaskRecurrenceFrequency.SPECIFIC_WEEKDAYS && weekdaysMask == 0) {
-                        val anchor = dueDate ?: recurrenceStartDate
-                        weekdaysMask = RecurrenceEngine.weekdayBit(anchor.dayOfWeek)
+                },
+                customIntervalDaysText = customIntervalDaysText,
+                onCustomIntervalChange = { customIntervalDaysText = it },
+                weekdaysMask = weekdaysMask,
+                onWeekdaysMaskChange = { weekdaysMask = it },
+                recurrenceStartDate = recurrenceStartDate,
+                onPickRecurrenceStartDate = { showRecStartDatePicker = true },
+                recurrenceEndMode = recurrenceEndMode,
+                onSelectRecurrenceEndMode = { modeKey ->
+                    recurrenceEndMode = modeKey
+                    if (modeKey == "DATE" && recurrenceEndDate == null) {
+                        recurrenceEndDate = recurrenceStartDate.plusMonths(1)
+                    } else if (modeKey == "COUNT" && maxOccurrencesText.isBlank()) {
+                        maxOccurrencesText = "5"
                     }
-                }
-            },
-            customIntervalDaysText = customIntervalDaysText,
-            onCustomIntervalChange = { customIntervalDaysText = it },
-            weekdaysMask = weekdaysMask,
-            onWeekdaysMaskChange = { weekdaysMask = it },
-            recurrenceStartDate = recurrenceStartDate,
-            onPickRecurrenceStartDate = { showRecStartDatePicker = true },
-            recurrenceEndMode = recurrenceEndMode,
-            onSelectRecurrenceEndMode = { modeKey ->
-                recurrenceEndMode = modeKey
-                if (modeKey == "DATE" && recurrenceEndDate == null) {
-                    recurrenceEndDate = recurrenceStartDate.plusMonths(1)
-                } else if (modeKey == "COUNT" && maxOccurrencesText.isBlank()) {
-                    maxOccurrencesText = "5"
-                }
-            },
-            recurrenceEndDate = recurrenceEndDate,
-            onPickRecurrenceEndDate = { showRecEndDatePicker = true },
-            maxOccurrencesText = maxOccurrencesText,
-            onMaxOccurrencesChange = { maxOccurrencesText = it }
-        )
+                },
+                recurrenceEndDate = recurrenceEndDate,
+                onPickRecurrenceEndDate = { showRecEndDatePicker = true },
+                maxOccurrencesText = maxOccurrencesText,
+                onMaxOccurrencesChange = { maxOccurrencesText = it }
+            )
 
-        TaskChecklistSectionCard(
-            draftSubtasks = draftSubtasks,
-            newSubtaskText = newSubtaskText,
-            onNewSubtaskTextChange = { newSubtaskText = it }
-        )
+            TaskLinkedExpensesCard(
+                linkedTransactions = existingTask?.linkedTransactions.orEmpty(),
+                totalExpenseCents = existingTask?.totalExpenseCents ?: 0L,
+                onRegisterExpenseClick = {
+                    if (title.isBlank()) {
+                        titleError = true
+                        return@TaskLinkedExpensesCard
+                    }
+                    if (task == null || hasUnsavedChanges) {
+                        showSaveForExpenseConfirm = true
+                        return@TaskLinkedExpensesCard
+                    }
+                    onRegisterExpense(
+                        task.id, title, description, projectId, categoryId, eventId, goalId,
+                        priority, status, buildDueEpoch(), hasDueTime, notes,
+                        buildFinalSubtasks(), null, buildRecurrenceDraft(), RecurringEditScope.THIS_OCCURRENCE_ONLY
+                    )
+                },
+                onOpenTransaction = onOpenTransaction
+            )
 
-        TaskLinkedExpensesCard(
-            linkedTransactions = existingTask?.linkedTransactions.orEmpty(),
-            totalExpenseCents = existingTask?.totalExpenseCents ?: 0L,
-            onRegisterExpenseClick = {
-                if (title.isBlank()) {
-                    titleError = true
-                    return@TaskLinkedExpensesCard
-                }
-                if (task == null || hasUnsavedChanges) {
-                    showSaveForExpenseConfirm = true
-                    return@TaskLinkedExpensesCard
-                }
-                onRegisterExpense(
-                    task.id, title, description, projectId, categoryId, eventId, goalId,
-                    priority, status, buildDueEpoch(), hasDueTime, notes,
-                    buildFinalSubtasks(), null, buildRecurrenceDraft(), RecurringEditScope.THIS_OCCURRENCE_ONLY
-                )
-            },
-            onOpenTransaction = onOpenTransaction
-        )
-
-        NexusTextField(
-            value = notes,
-            onValueChange = { notes = it },
-            label = "Observações",
-            singleLine = false,
-            minLines = 2,
-            maxLines = 4
-        )
+            NexusTextField(
+                value = notes,
+                onValueChange = { notes = it },
+                label = "Observações",
+                singleLine = false,
+                minLines = 2,
+                maxLines = 4
+            )
+        }
     }
 
     TaskEditorDialogs(

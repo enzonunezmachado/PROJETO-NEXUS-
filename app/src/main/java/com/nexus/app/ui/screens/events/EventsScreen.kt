@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -57,6 +58,8 @@ import com.nexus.app.ui.components.NexusSwitch
 import com.nexus.app.ui.theme.AmbientGlowIntensity
 import com.nexus.app.ui.theme.LocalNexusPalette
 import com.nexus.app.ui.theme.NexusVisualPreferencesStore
+import com.nexus.app.ui.theme.nexusSafeHorizontalInsets
+import com.nexus.app.ui.theme.rememberNexusLayoutMetrics
 import java.time.YearMonth
 import kotlin.math.roundToInt
 
@@ -180,8 +183,17 @@ fun EventsScreen(
             modifier = Modifier.fillMaxSize()
         )
 
-        Column(modifier = Modifier.fillMaxSize()) {
-            NexusPageHeader(title = "Eventos") {
+        val headerMetrics = rememberNexusLayoutMetrics()
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .nexusSafeHorizontalInsets(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            NexusPageHeader(
+                title = "Eventos",
+                modifier = Modifier.widthIn(max = headerMetrics.listMaxWidth)
+            ) {
                 if (palette.isDark) {
                     IconButton(
                         onClick = { showGlowDialog = true },
@@ -214,17 +226,22 @@ fun EventsScreen(
                                 blendMode = BlendMode.DstIn
                             )
                         }
-                    }
+                    },
+                contentAlignment = Alignment.TopCenter
             ) {
-                val columnCount = when {
-                    maxWidth >= 1040.dp -> 3
-                    maxWidth >= 680.dp -> 2
-                    else -> 1
-                }
+                val metrics = rememberNexusLayoutMetrics(maxWidth, maxHeight)
+                val columnCount = metrics.cardGridColumns
 
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 112.dp),
+                    modifier = Modifier
+                        .widthIn(max = metrics.listMaxWidth)
+                        .fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = metrics.horizontalPadding,
+                        end = metrics.horizontalPadding,
+                        top = 8.dp,
+                        bottom = metrics.dockBottomClearance
+                    ),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     item {

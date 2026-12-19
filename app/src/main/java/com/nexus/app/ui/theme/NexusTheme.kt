@@ -112,8 +112,8 @@ private val DarkPalette = NexusPalette(
     surface = Color(0xFF0C0C0C),
     surfaceElevated = Color(0xFF121212),
     border = Color(0xFF242424),
-    textPrimary = Color(0xFFF2F2F2),
-    textSecondary = Color(0xFF9A9A9A),
+    textPrimary = Color(0xFFF4F5F7),
+    textSecondary = Color(0xFFA8ADB8),
     highlight = Color(0xFFFFFFFF),
     positive = Color(0xFF34C759),
     danger = Color(0xFFE5484D),
@@ -190,6 +190,12 @@ private val NexusTypography = Typography(
         lineHeight = 22.sp,
         fontWeight = FontWeight.Medium
     ),
+    titleSmall = TextStyle(
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = 0.1.sp
+    ),
     bodyLarge = TextStyle(
         fontSize = 15.sp,
         lineHeight = 22.sp,
@@ -199,6 +205,17 @@ private val NexusTypography = Typography(
         fontSize = 14.sp,
         lineHeight = 20.sp,
         fontWeight = FontWeight.Normal
+    ),
+    bodySmall = TextStyle(
+        fontSize = 12.5.sp,
+        lineHeight = 18.sp,
+        fontWeight = FontWeight.Normal
+    ),
+    labelLarge = TextStyle(
+        fontSize = 13.5.sp,
+        lineHeight = 18.sp,
+        fontWeight = FontWeight.Medium,
+        letterSpacing = 0.1.sp
     ),
     labelMedium = TextStyle(
         fontSize = 12.sp,

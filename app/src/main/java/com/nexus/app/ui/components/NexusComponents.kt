@@ -59,10 +59,12 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.nexus.app.ui.theme.rememberNexusLayoutMetrics
 import com.nexus.app.core.DateTimeUtils
 import com.nexus.app.data.repository.NexusRepository
 import com.nexus.app.domain.model.TaskPriority
@@ -104,7 +106,9 @@ fun SectionHeader(
 ) {
     val palette = LocalNexusPalette.current
     Row(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 40.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -116,22 +120,30 @@ fun SectionHeader(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
-                color = palette.textPrimary
+                color = palette.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
             )
             if (trailing != null) {
                 Text(
                     text = trailing,
                     style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                    color = palette.textSecondary
+                    color = palette.textSecondary,
+                    maxLines = 1
                 )
             }
         }
         if (actionLabel != null && onAction != null) {
-            TextButton(onClick = onAction) {
+            TextButton(
+                onClick = onAction,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
                 Text(
                     text = actionLabel,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = palette.info
+                    style = MaterialTheme.typography.labelLarge,
+                    color = palette.info,
+                    maxLines = 1
                 )
             }
         }
@@ -302,7 +314,10 @@ fun MonthYearSelectorBar(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onPreviousMonth) {
+            IconButton(
+                onClick = onPreviousMonth,
+                modifier = Modifier.size(48.dp)
+            ) {
                 Icon(
                     imageVector = Icons.Outlined.ChevronLeft,
                     contentDescription = "Mês anterior",
@@ -311,27 +326,40 @@ fun MonthYearSelectorBar(
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = if (!isCurrent && onResetToCurrentMonth != null) {
-                    Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onResetToCurrentMonth)
-                } else {
-                    Modifier
-                }
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .then(
+                        if (!isCurrent && onResetToCurrentMonth != null) {
+                            Modifier.clickable(onClick = onResetToCurrentMonth)
+                        } else {
+                            Modifier
+                        }
+                    )
+                    .padding(horizontal = 8.dp)
             ) {
                 Text(
                     text = label,
                     style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
-                    color = palette.textPrimary
+                    color = palette.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 if (!isCurrent && onResetToCurrentMonth != null) {
                     Text(
                         text = "Hoje",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = palette.accentNeon
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = palette.accentNeon,
+                        maxLines = 1
                     )
                 }
             }
-            IconButton(onClick = onNextMonth) {
+            IconButton(
+                onClick = onNextMonth,
+                modifier = Modifier.size(48.dp)
+            ) {
                 Icon(
                     imageVector = Icons.Outlined.ChevronRight,
                     contentDescription = "Próximo mês",
@@ -437,23 +465,22 @@ fun NexusEmptyState(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
-                color = palette.textPrimary
+                color = palette.textPrimary,
+                textAlign = TextAlign.Center
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodyMedium,
-                color = palette.textSecondary
+                color = palette.textSecondary,
+                textAlign = TextAlign.Center
             )
             if (actionLabel != null && onAction != null) {
                 Spacer(modifier = Modifier.height(16.dp))
-                OutlinedButton(
-                    onClick = onAction,
-                    border = BorderStroke(1.dp, palette.border),
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Text(text = actionLabel, color = palette.textPrimary)
-                }
+                NexusSecondaryButton(
+                    text = actionLabel,
+                    onClick = onAction
+                )
             }
         }
     }
@@ -882,18 +909,26 @@ fun NexusPageHeader(
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     val palette = LocalNexusPalette.current
+    val metrics = rememberNexusLayoutMetrics()
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .padding(
+                horizontal = metrics.horizontalPadding,
+                vertical = if (metrics.isShortLandscape) 6.dp else 10.dp
+            )
             .heightIn(min = 48.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.headlineMedium,
+                style = if (metrics.isUltraCompactPhone) {
+                    MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold)
+                } else {
+                    MaterialTheme.typography.headlineMedium
+                },
                 color = palette.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis

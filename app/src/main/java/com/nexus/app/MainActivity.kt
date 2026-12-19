@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
@@ -73,6 +74,8 @@ import com.nexus.app.ui.theme.LocalGlassBackdrop
 import com.nexus.app.ui.theme.LocalGlassEnabled
 import com.nexus.app.ui.theme.NexusTheme
 import com.nexus.app.ui.theme.NexusThemeMode
+import com.nexus.app.ui.theme.nexusSafeHorizontalInsets
+import com.nexus.app.ui.theme.rememberNexusLayoutMetrics
 import com.nexus.app.ui.theme.NexusVisualPreferencesStore
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -372,14 +375,21 @@ private fun NexusAppRoot(
                     modifier = Modifier.fillMaxSize(),
                     containerColor = Color.Transparent,
                     snackbarHost = {
+                        val layoutMetrics = rememberNexusLayoutMetrics()
                         SnackbarHost(
                             hostState = snackbarHostState,
                             modifier = Modifier
+                                .nexusSafeHorizontalInsets()
+                                .imePadding()
                                 .navigationBarsPadding()
                                 .padding(
-                                    start = 16.dp,
-                                    end = 16.dp,
-                                    bottom = if (subRoute == SubRoute.None) 92.dp else 16.dp
+                                    start = layoutMetrics.horizontalPadding,
+                                    end = layoutMetrics.horizontalPadding,
+                                    bottom = if (subRoute == SubRoute.None) {
+                                        if (layoutMetrics.isShortLandscape) 70.dp else 92.dp
+                                    } else {
+                                        16.dp
+                                    }
                                 )
                         ) { data ->
                             NexusSnackbar(snackbarData = data)

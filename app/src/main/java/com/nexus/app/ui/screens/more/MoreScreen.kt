@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -37,6 +38,8 @@ import androidx.compose.ui.unit.dp
 import com.nexus.app.ui.components.NexusCard
 import com.nexus.app.ui.components.SectionHeader
 import com.nexus.app.ui.theme.LocalNexusPalette
+import com.nexus.app.ui.theme.nexusSafeHorizontalInsets
+import com.nexus.app.ui.theme.rememberNexusLayoutMetrics
 
 @Composable
 fun MoreScreen(
@@ -86,11 +89,21 @@ fun MoreScreen(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
+                .nexusSafeHorizontalInsets(),
+            contentAlignment = Alignment.TopCenter
         ) {
-            val isWide = maxWidth >= 680.dp
+            val metrics = rememberNexusLayoutMetrics(maxWidth, maxHeight)
+            val isWide = metrics.useTwoColumnContent
             LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 116.dp),
+                modifier = Modifier
+                    .widthIn(max = metrics.listMaxWidth)
+                    .fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = metrics.horizontalPadding,
+                    end = metrics.horizontalPadding,
+                    top = 16.dp,
+                    bottom = if (onBack != null) 28.dp else metrics.dockBottomClearance
+                ),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 if (onBack == null) {
