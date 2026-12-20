@@ -127,13 +127,13 @@ class NotyrAiAgentUnitTests {
         val queryClient = NexusGeminiQueryClient(NexusGeminiClient())
 
         val defaultNames = queryClient.buildToolDeclarations(includeCrmTool = false)
-            .first().jsonObject["function_declarations"]!!.jsonArray
+            .first().jsonObject["functionDeclarations"]!!.jsonArray
             .map { it.jsonObject["name"]!!.jsonPrimitive.content }
         assertEquals(4, defaultNames.size)
         assertFalse(defaultNames.contains(NexusAiQueryTools.TOOL_CRM_LEADS))
 
         val agentNames = queryClient.buildToolDeclarations(includeCrmTool = true)
-            .first().jsonObject["function_declarations"]!!.jsonArray
+            .first().jsonObject["functionDeclarations"]!!.jsonArray
             .map { it.jsonObject["name"]!!.jsonPrimitive.content }
         assertEquals(6, agentNames.size)
         assertTrue(agentNames.contains(NexusAiQueryTools.TOOL_CRM_LEADS))
