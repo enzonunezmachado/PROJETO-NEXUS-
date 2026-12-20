@@ -37,6 +37,7 @@ sealed interface SubRoute {
     data object MarketTickerConfig : SubRoute
     data object DashboardCustomization : SubRoute
     data object QuoteLibrary : SubRoute
+    data object CrmLeads : SubRoute
 }
 
 internal fun SubRoute.toBackSubRouteKind(): BackSubRouteKind = when (this) {
@@ -53,6 +54,7 @@ internal fun SubRoute.toBackSubRouteKind(): BackSubRouteKind = when (this) {
     SubRoute.Settings,
     SubRoute.Backup,
     SubRoute.InboxBridge,
+    SubRoute.CrmLeads,
     SubRoute.Diagnostics -> BackSubRouteKind.MORE_CHILD_SUBROUTE
 }
 

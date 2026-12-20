@@ -32,6 +32,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nexus.app.data.ai.NexusAiService
 import com.nexus.app.data.ai.appfunctions.NexusAiLaunchRequest
+import com.nexus.app.data.crm.NotyrCrmStore
 import com.nexus.app.data.db.entity.AppointmentEntity
 import com.nexus.app.data.db.entity.EventEntity
 import com.nexus.app.data.db.entity.TaskRecurrenceEntity
@@ -86,6 +87,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         NexusVisualPreferencesStore.init(applicationContext)
+        NotyrCrmStore.init(applicationContext)
         incomingIntentFlow.value = intent
 
         val appContainer = (application as NexusApplication).container

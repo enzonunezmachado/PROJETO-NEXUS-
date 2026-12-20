@@ -35,6 +35,7 @@ import com.nexus.app.ui.screens.DashboardCustomizationScreen
 import com.nexus.app.ui.screens.MarketTickerConfigScreen
 import com.nexus.app.ui.screens.NexusInboxScreen
 import com.nexus.app.ui.screens.QuoteLibraryScreen
+import com.nexus.app.ui.screens.crm.NotyrCrmScreen
 import com.nexus.app.ui.screens.finance.FinanceHubSegment
 import com.nexus.app.ui.screens.market.MarketAssetDetailScreen
 import com.nexus.app.ui.screens.more.BackupScreen
@@ -108,6 +109,7 @@ internal fun NexusSubRouteHost(
             onOpenSettings = { navigateToSubRoute(SubRoute.Settings) },
             onOpenBackup = { navigateToSubRoute(SubRoute.Backup) },
             onOpenInboxBridge = { navigateToSubRoute(SubRoute.InboxBridge) },
+            onOpenCrmLeads = { navigateToSubRoute(SubRoute.CrmLeads) },
             onOpenDiagnostics = { navigateToSubRoute(SubRoute.Diagnostics) },
             onBack = popSubRoute,
             modifier = modifier
@@ -314,6 +316,11 @@ internal fun NexusSubRouteHost(
             onConfirmImport = viewModel::confirmInboxImport,
             onDiscardPreview = viewModel::discardInboxPreview,
             onDismissLastSummary = viewModel::dismissInboxLastSummary,
+            modifier = modifier
+        )
+        SubRoute.CrmLeads -> NotyrCrmScreen(
+            onBack = popSubRoute,
+            onNotify = viewModel::emitMessage,
             modifier = modifier
         )
         SubRoute.Diagnostics -> DiagnosticsScreen(

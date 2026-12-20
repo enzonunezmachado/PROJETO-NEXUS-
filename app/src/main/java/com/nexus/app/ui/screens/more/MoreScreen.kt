@@ -20,6 +20,7 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.CloudDownload
+import androidx.compose.material.icons.outlined.ContactPhone
 import androidx.compose.material.icons.outlined.DashboardCustomize
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.FormatQuote
@@ -53,6 +54,7 @@ fun MoreScreen(
     onOpenSettings: () -> Unit,
     onOpenBackup: () -> Unit,
     onOpenInboxBridge: () -> Unit = {},
+    onOpenCrmLeads: () -> Unit = {},
     onOpenDiagnostics: () -> Unit,
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier
@@ -60,6 +62,7 @@ fun MoreScreen(
     val palette = LocalNexusPalette.current
 
     val experienceEntries = listOf(
+        Triple(Icons.Outlined.ContactPhone, "CRM & Leads", "Gerencie clientes, sincronize Google Sheets e acione WhatsApp ou ligação em 1 toque") to onOpenCrmLeads,
         Triple(Icons.Outlined.Flag, "Planejamento e Objetivos", "Objetivos pessoais, marcos, evolução e vínculo com tarefas e projetos") to onOpenPlanning,
         Triple(Icons.Outlined.DashboardCustomize, "Personalizar Dashboard", "Ative, oculte, reordene blocos e ajuste a tela inicial") to onOpenCustomizeDashboard,
         Triple(Icons.Outlined.FormatQuote, "Biblioteca de Frases", "Frases diárias personalizadas, rotação offline e importação") to onOpenQuoteLibrary,
