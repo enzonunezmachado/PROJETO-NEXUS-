@@ -1,6 +1,7 @@
 package com.nexus.app.data.ai
 
 import com.nexus.app.core.DateTimeUtils
+import com.nexus.app.data.crm.NotyrCrmStore
 import com.nexus.app.data.repository.NexusRepository
 import com.nexus.app.domain.model.FinancialStatus
 import com.nexus.app.domain.model.TaskPriority
@@ -46,12 +47,61 @@ internal class NexusAiQueryTools(
         TOOL_HORARIOS_LIVRES -> executeFreeSlots(args, today, discretionConfig)
         TOOL_RESUMO_FINANCEIRO -> executeFinanceSummary(args, today, discretionConfig)
         TOOL_TAREFAS_FILTRO -> executeTasksFilter(args, today, discretionConfig)
+        TOOL_CRM_LEADS -> executeCrmLeads(args, discretionConfig)
         else -> LocalToolExecutionResult(
             responsePayload = buildJsonObject {
                 put("erro", "Ferramenta local desconhecida: $toolName")
             },
             badge = AiExecutedToolBadge(toolName, "Ferramenta não suportada"),
             maskedCount = 0
+        )
+    }
+
+    private fun executeCrmLeads(
+        args: JsonObject,
+        discretionConfig: AiDiscretionConfig
+    ): LocalToolExecutionResult {
+        val statusFilter = args.str("statusFiltro").trim()
+        val leads = NotyrCrmStore.state.value.leads
+        val filtered = leads.filter { lead ->
+            if (statusFilter.isBlank() || statusFilter.equals("ALL", ignoreCase = true)) {
+                !lead.status.equals("Fechado", ignoreCase = true) &&
+                    !lead.status.equals("Perdido", ignoreCase = true)
+            } else {
+                lead.status.equals(statusFilter, ignoreCase = true)
+            }
+        }
+        val limited = filtered.take(15)
+        var maskedCount = 0
+        val payload = buildJsonObject {
+            put("totalLeadsCadastrados", leads.size)
+            put("totalAtivosFiltrados", filtered.size)
+            put("leads", buildJsonArray {
+                limited.forEach { lead ->
+                    val (safeName, wasMasked) = AiPrivacyMasker.maskTitle(
+                        originalTitle = lead.name,
+                        secondaryText = "${lead.company} ${lead.nextStep}",
+                        categoryName = "CRM",
+                        fallbackLabel = "Contato CRM privado",
+                        config = discretionConfig
+                    )
+                    if (wasMasked) maskedCount++
+                    add(buildJsonObject {
+                        put("nome", safeName)
+                        if (!wasMasked && lead.company.isNotBlank()) put("empresa", lead.company)
+                        put("status", lead.status.ifBlank { "Novo" })
+                        if (!wasMasked && lead.nextStep.isNotBlank()) put("proximoPasso", lead.nextStep)
+                    })
+                }
+            })
+        }
+        return LocalToolExecutionResult(
+            responsePayload = payload,
+            badge = AiExecutedToolBadge(
+                toolName = TOOL_CRM_LEADS,
+                summaryLabel = "CRM (${filtered.size} lead(s))"
+            ),
+            maskedCount = maskedCount
         )
     }
 
@@ -434,6 +484,7 @@ internal class NexusAiQueryTools(
         const val TOOL_HORARIOS_LIVRES = "consultarHorariosLivres"
         const val TOOL_RESUMO_FINANCEIRO = "consultarResumoFinanceiro"
         const val TOOL_TAREFAS_FILTRO = "consultarTarefasPorFiltro"
+        const val TOOL_CRM_LEADS = "consultarCrmLeads"
 
         private const val MAX_AGENDA_ITEMS = 45
         private const val MAX_TASK_ITEMS = 30

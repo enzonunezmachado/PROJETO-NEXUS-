@@ -33,6 +33,14 @@ class NexusAiService(
 ) {
     private val queryTools = NexusAiQueryTools(repository)
     private val queryClient = NexusGeminiQueryClient(geminiClient)
+    private val agentEngine by lazy {
+        NexusAiAgentEngine(
+            service = this,
+            repository = repository,
+            queryTools = queryTools,
+            queryClient = queryClient
+        )
+    }
 
     val activeModelName: String
         get() = preferencesStore.loadModelPreferences().selectedModelId
@@ -293,6 +301,55 @@ class NexusAiService(
             AiQueryOutcome.Failure(geminiClient.classifyThrowable(err))
         }
     }
+
+    /**
+     * Turno unificado do Agente Conversacional NOTYR IA em Modo Híbrido:
+     * conversa livremente, consulta dados via Function Calling, executa ações diretas
+     * com botão Desfazer (ou lista opções em caso de ambiguidade), salva memória incremental
+     * e cai automaticamente no modo offline sem quebrar o fluxo.
+     */
+    suspend fun runAgentTurn(
+        userText: String,
+        session: AiChatSession,
+        safePromptContext: AiPromptContext? = null,
+        image: AiInlineImage? = null,
+        now: ZonedDateTime = ZonedDateTime.now(ZoneId.systemDefault())
+    ): AiChatMessage = agentEngine.runTurn(
+        userText = userText,
+        session = session,
+        safePromptContext = safePromptContext,
+        image = image,
+        now = now
+    )
+
+    suspend fun materializeConversationPlan(
+        session: AiChatSession,
+        safePromptContext: AiPromptContext? = null,
+        instructionOverride: String? = null,
+        now: ZonedDateTime = ZonedDateTime.now(ZoneId.systemDefault())
+    ): AiChatMessage = agentEngine.materializeConversationPlan(
+        session = session,
+        safePromptContext = safePromptContext,
+        instructionOverride = instructionOverride,
+        now = now
+    )
+
+    suspend fun executeDirectTaskChoice(
+        choice: AiChatTaskChoice,
+        today: LocalDate = DateTimeUtils.todayLocalDate()
+    ): AiChatMessage = agentEngine.executeDirectTaskChoice(choice = choice, today = today)
+
+    suspend fun undoAgentAction(action: AiChatExecutedAction): Result<String> =
+        agentEngine.undoExecutedAction(action)
+
+    internal fun getRawApiKeyOrEmpty(): String = keyStore.getKey().orEmpty()
+
+    internal fun classifyError(err: Throwable): AiException = geminiClient.classifyThrowable(err)
+
+    internal suspend fun <T> runWithAutoModelRecovery(
+        apiKey: String,
+        block: suspend (modelId: String) -> T
+    ): T = executeWithAutoModelRecovery(apiKey, block)
 
     /**
      * Se o modelo configurado retornar 404 (descontinuado ou indisponível na conta) e o modo

@@ -158,6 +158,188 @@ internal class NexusGeminiQueryClient(
         )
     }
 
+    suspend fun answerAgentConversation(
+        userMessage: String,
+        recentHistory: List<AiChatHistoryTurn>,
+        rollingSummary: String,
+        apiKey: String,
+        modelId: String,
+        toolsExecutor: NexusAiQueryTools,
+        discretionConfig: AiDiscretionConfig,
+        personalMemoryText: String = "",
+        image: AiInlineImage? = null,
+        now: ZonedDateTime = ZonedDateTime.now(ZoneId.systemDefault())
+    ): AiQueryAnswer = withContext(Dispatchers.IO) {
+        val cleanKey = apiKey.trim()
+        val cleanModel = modelId.trim().removePrefix("models/").ifEmpty { geminiClient.defaultModelName }
+        if (cleanKey.isEmpty()) {
+            throw AiException(
+                kind = AiErrorKind.INVALID_API_KEY,
+                userMessage = "Configure sua chave da API Gemini para conversar com o agente na nuvem."
+            )
+        }
+
+        val systemText = buildAgentSystemInstruction(
+            now = now,
+            discretionConfig = discretionConfig,
+            personalMemoryText = personalMemoryText,
+            rollingSummary = rollingSummary
+        )
+        val conversation = mutableListOf<JsonObject>()
+        recentHistory.forEach { turn ->
+            val roleStr = if (turn.role == AiChatRole.USER) "user" else "model"
+            conversation.add(
+                buildJsonObject {
+                    put("role", roleStr)
+                    put("parts", buildJsonArray {
+                        add(buildJsonObject { put("text", turn.text) })
+                    })
+                }
+            )
+        }
+        val currentUserParts = buildJsonArray {
+            if (userMessage.isNotBlank()) {
+                add(buildJsonObject { put("text", userMessage.trim()) })
+            } else {
+                add(buildJsonObject { put("text", "Analise a imagem enviada e me ajude com ela.") })
+            }
+            if (image != null && image.base64Data.isNotBlank()) {
+                add(buildJsonObject {
+                    put("inline_data", buildJsonObject {
+                        put("mime_type", image.mimeType)
+                        put("data", image.base64Data)
+                    })
+                })
+            }
+        }
+        conversation.add(
+            buildJsonObject {
+                put("role", "user")
+                put("parts", currentUserParts)
+            }
+        )
+
+        val executedBadges = mutableListOf<AiExecutedToolBadge>()
+        var totalMaskedCount = 0
+
+        repeat(MAX_TOOL_TURNS) {
+            val payload = buildJsonObject {
+                put("system_instruction", buildJsonObject {
+                    put("parts", buildJsonArray {
+                        add(buildJsonObject { put("text", systemText) })
+                    })
+                })
+                put("contents", JsonArray(conversation))
+                put("tools", buildToolDeclarations(includeCrmTool = true))
+                put("generationConfig", buildJsonObject {
+                    put("temperature", 0.35)
+                })
+            }.toString()
+
+            val rawResponse = try {
+                geminiClient.executePostForModel(
+                    modelId = cleanModel,
+                    apiKey = cleanKey,
+                    requestBody = payload,
+                    connectTimeoutMs = 10_000,
+                    readTimeoutMs = 26_000
+                )
+            } catch (err: Throwable) {
+                throw geminiClient.classifyThrowable(err)
+            }
+
+            val modelContent = extractFirstCandidateContent(rawResponse)
+                ?: throw AiException(
+                    kind = AiErrorKind.EMPTY_RESPONSE,
+                    userMessage = "O Gemini não retornou uma resposta válida."
+                )
+
+            val parts = modelContent["parts"]?.jsonArray ?: JsonArray(emptyList())
+            val functionCalls = parts.mapNotNull { part ->
+                part.jsonObject["functionCall"]?.jsonObject
+            }
+
+            if (functionCalls.isEmpty()) {
+                val finalText = parts.mapNotNull { part ->
+                    part.jsonObject["text"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
+                }.joinToString("\n").trim()
+
+                if (finalText.isEmpty()) {
+                    throw AiException(
+                        kind = AiErrorKind.EMPTY_RESPONSE,
+                        userMessage = "O Gemini retornou uma resposta vazia. Tente reformular."
+                    )
+                }
+
+                return@withContext AiQueryAnswer(
+                    answerText = finalText,
+                    modelUsed = cleanModel,
+                    executedTools = executedBadges.toList(),
+                    maskedItemsCount = totalMaskedCount,
+                    discreetModeWasActive = discretionConfig.discreetModeEnabled
+                )
+            }
+
+            conversation.add(modelContent)
+            val responseParts = buildJsonArray {
+                for (call in functionCalls) {
+                    val toolName = call["name"]?.jsonPrimitive?.content.orEmpty()
+                    val toolArgs = call["args"]?.jsonObject ?: JsonObject(emptyMap())
+                    val result = toolsExecutor.execute(
+                        toolName = toolName,
+                        args = toolArgs,
+                        today = now.toLocalDate(),
+                        discretionConfig = discretionConfig
+                    )
+                    executedBadges.add(result.badge)
+                    totalMaskedCount += result.maskedCount
+
+                    add(buildJsonObject {
+                        put("functionResponse", buildJsonObject {
+                            put("name", toolName)
+                            put("response", result.responsePayload)
+                        })
+                    })
+                }
+            }
+
+            conversation.add(buildJsonObject {
+                put("role", "user")
+                put("parts", responseParts)
+            })
+        }
+
+        throw AiException(
+            kind = AiErrorKind.EMPTY_RESPONSE,
+            userMessage = "A conversa exigiu muitas etapas internas. Tente resumir o pedido."
+        )
+    }
+
+    private fun buildAgentSystemInstruction(
+        now: ZonedDateTime,
+        discretionConfig: AiDiscretionConfig,
+        personalMemoryText: String,
+        rollingSummary: String
+    ): String {
+        val base = buildQuerySystemInstruction(now, discretionConfig, personalMemoryText)
+        return buildString {
+            appendLine(base)
+            appendLine()
+            appendLine("Papel como agente pessoal NOTYR IA:")
+            appendLine("- Você conversa de forma natural, direta e colaborativa com o usuário dentro do aplicativo NOTYR.")
+            appendLine("- Você pode ajudar a desenvolver roteiros de viagem completos (dia a dia, restaurantes, passeios, checklists de mala e orçamento estimado), planos de estudo, projetos e organização da rotina.")
+            appendLine("- Sempre que o usuário perguntar sobre agenda, horários livres, finanças, tarefas ou leads de CRM, use as ferramentas locais disponíveis.")
+            appendLine("- Quando um plano (ex: viagem, evento ou conjunto de tarefas) estiver pronto na conversa, avise brevemente que o usuário pode dizer 'fechou, cria tudo no app' ou tocar em 'Transformar conversa em plano' para revisar e salvar tudo no NOTYR.")
+            if (rollingSummary.isNotBlank()) {
+                appendLine()
+                appendLine("Resumo compactado do início desta conversa (use para manter continuidade em conversas longas):")
+                appendLine("<resumo_conversa>")
+                appendLine(rollingSummary.trim())
+                appendLine("</resumo_conversa>")
+            }
+        }
+    }
+
     internal fun buildQuerySystemInstruction(
         now: ZonedDateTime,
         discretionConfig: AiDiscretionConfig,
@@ -197,7 +379,7 @@ internal class NexusGeminiQueryClient(
         }
     }
 
-    internal fun buildToolDeclarations(): JsonArray = buildJsonArray {
+    internal fun buildToolDeclarations(includeCrmTool: Boolean = false): JsonArray = buildJsonArray {
         add(buildJsonObject {
             put("functionDeclarations", buildJsonArray {
                 add(buildJsonObject {
@@ -302,6 +484,22 @@ internal class NexusGeminiQueryClient(
                         })
                     })
                 })
+
+                if (includeCrmTool) {
+                    add(buildJsonObject {
+                        put("name", NexusAiQueryTools.TOOL_CRM_LEADS)
+                        put(
+                            "description",
+                            "Consulta leads e follow-ups ativos do CRM do usuário."
+                        )
+                        put("parameters", buildJsonObject {
+                            put("type", "OBJECT")
+                            put("properties", buildJsonObject {
+                                put("statusFiltro", paramStr("Opcional: Novo, Proposta, Aguardando ou ALL."))
+                            })
+                        })
+                    })
+                }
             })
         })
     }

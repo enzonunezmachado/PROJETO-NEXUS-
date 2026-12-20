@@ -24,6 +24,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,18 +42,22 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.Send
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Mic
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -71,31 +76,31 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
-import com.nexus.app.data.ai.AiAnalysisOutcome
+import com.nexus.app.data.ai.AiChatExecutedAction
+import com.nexus.app.data.ai.AiChatMessage
+import com.nexus.app.data.ai.AiChatRole
+import com.nexus.app.data.ai.AiChatSession
+import com.nexus.app.data.ai.AiChatSessionSummary
+import com.nexus.app.data.ai.AiChatTaskChoice
 import com.nexus.app.data.ai.AiConnectionTestResult
-import com.nexus.app.data.ai.AiErrorKind
-import com.nexus.app.data.ai.AiException
 import com.nexus.app.data.ai.AiInlineImage
-import com.nexus.app.data.ai.AiQueryAnswer
-import com.nexus.app.data.ai.AiQueryOutcome
+import com.nexus.app.data.ai.NexusAiChatStore
 import com.nexus.app.data.ai.NexusAiService
-import com.nexus.app.data.ai.NexusAiTabMode
+import com.nexus.app.data.ai.SerializableSmartPlan
 import com.nexus.app.data.ai.SmartInputPlan
 import com.nexus.app.data.ai.appfunctions.NexusAiLaunchRequest
 import com.nexus.app.data.ai.appfunctions.NexusShareTargetParser
@@ -103,7 +108,6 @@ import com.nexus.app.data.db.entity.CategoryEntity
 import com.nexus.app.data.db.entity.CreditCardEntity
 import com.nexus.app.data.db.entity.TransactionEntity
 import com.nexus.app.ui.components.NexusGeminiSparkleIcon
-import com.nexus.app.ui.components.NexusAmbientHalftoneBackground
 import com.nexus.app.ui.components.NexusGlassPill
 import com.nexus.app.ui.components.NexusHalftoneSphere
 import com.nexus.app.ui.theme.LocalNexusPalette
@@ -126,14 +130,16 @@ fun NexusAiSheet(
     onConfirmPlan: (SmartInputPlan) -> Unit,
     onNotify: (String) -> Unit
 ) {
+    // Mantemos os callbacks existentes na assinatura para 100% de compatibilidade com MainActivity/AppFunctions.
     val palette = LocalNexusPalette.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val chatStore = remember(context) { NexusAiChatStore(context) }
     BackHandler(onBack = onDismiss)
 
-    var activeMode by remember(launchRequest) {
-        mutableStateOf(launchRequest?.mode ?: NexusAiTabMode.SMART_INPUT)
-    }
+    var activeSession by remember { mutableStateOf(AiChatSession()) }
+    var sessionSummaries by remember { mutableStateOf<List<AiChatSessionSummary>>(emptyList()) }
+    var showChatsDialog by remember { mutableStateOf(false) }
 
     var hasSavedKey by remember { mutableStateOf(aiService.hasApiKey()) }
     var maskedKey by remember { mutableStateOf(aiService.maskedApiKey()) }
@@ -157,18 +163,34 @@ fun NexusAiSheet(
         mutableStateOf(launchRequest?.sharedImageUri?.let { runCatching { Uri.parse(it) }.getOrNull() })
     }
     var isBusy by remember { mutableStateOf(false) }
-    var previewPlan by remember { mutableStateOf<SmartInputPlan?>(null) }
-    var queryAnswer by remember { mutableStateOf<AiQueryAnswer?>(null) }
-    var apiError by remember { mutableStateOf<AiException?>(null) }
-    var canFallbackOnError by remember { mutableStateOf(false) }
     var consumedAutoVoice by remember(launchRequest) { mutableStateOf(false) }
+    var isInputFocused by remember { mutableStateOf(false) }
 
-    val monochromeFilter = remember {
-        ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
-    }
+    val listState = rememberLazyListState()
 
     val safePromptContext = remember(categories, creditCards) {
         NexusAiService.buildSafePromptContext(categories = categories, cards = creditCards)
+    }
+
+    LaunchedEffect(Unit) {
+        val (loaded, list) = chatStore.loadOrCreateActiveSession()
+        activeSession = loaded
+        sessionSummaries = list
+    }
+
+    LaunchedEffect(activeSession.id, activeSession.messages.size, isBusy) {
+        if (activeSession.messages.isNotEmpty()) {
+            val targetIndex = activeSession.messages.size - 1 + if (isBusy) 1 else 0
+            runCatching { listState.animateScrollToItem(targetIndex.coerceAtLeast(0)) }
+        }
+    }
+
+    suspend fun persistSession(updated: AiChatSession) {
+        val normalized = NexusAiChatStore.updateRollingSummaryIfNeeded(
+            updated.copy(updatedAtMillis = System.currentTimeMillis())
+        )
+        activeSession = normalized
+        sessionSummaries = chatStore.saveSession(normalized)
     }
 
     val imagePickerLauncher = rememberLauncherForActivityResult(
@@ -176,10 +198,6 @@ fun NexusAiSheet(
     ) { uri: Uri? ->
         if (uri != null) {
             attachedImageUri = uri
-            activeMode = NexusAiTabMode.SMART_INPUT
-            previewPlan = null
-            queryAnswer = null
-            apiError = null
         }
     }
 
@@ -194,9 +212,6 @@ fun NexusAiSheet(
                 .orEmpty()
             if (spoken.isNotEmpty()) {
                 promptText = spoken
-                previewPlan = null
-                queryAnswer = null
-                apiError = null
             }
         }
     }
@@ -205,14 +220,7 @@ fun NexusAiSheet(
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pt-BR")
-            putExtra(
-                RecognizerIntent.EXTRA_PROMPT,
-                if (activeMode == NexusAiTabMode.SMART_INPUT) {
-                    "Fale sua tarefa, compromisso, evento ou gasto..."
-                } else {
-                    "Faça sua pergunta privada ao NOTYR..."
-                }
-            )
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Fale com a NOTYR IA...")
         }
         try {
             voiceLauncher.launch(intent)
@@ -228,81 +236,158 @@ fun NexusAiSheet(
         }
     }
 
-    fun runSmartInputAnalysis(forceOffline: Boolean) {
+    fun sendUserMessage(overrideText: String? = null) {
         if (isBusy) return
+        val cleanText = (overrideText ?: promptText).trim()
+        val currentImageUri = if (overrideText == null) attachedImageUri else null
+        if (cleanText.isEmpty() && currentImageUri == null) return
+
         isBusy = true
-        apiError = null
-        queryAnswer = null
-        val currentImageUri = attachedImageUri
+        showApiKeyPanel = false
+        if (overrideText == null) {
+            promptText = ""
+            attachedImageUri = null
+        }
+
+        val sessionBeforeTurn = activeSession
+        val userMsg = AiChatMessage(
+            role = AiChatRole.USER,
+            text = cleanText.ifBlank { "Analise esta imagem." },
+            hasImageAttachment = currentImageUri != null
+        )
+
         scope.launch {
-            val encodedImage = if (!forceOffline && currentImageUri != null) {
+            val withUser = sessionBeforeTurn.copy(messages = sessionBeforeTurn.messages + userMsg)
+            persistSession(withUser)
+
+            val encodedImage = if (currentImageUri != null) {
                 encodeCompressedImageUri(context = context, uri = currentImageUri, maxSidePx = 1400)
             } else {
                 null
             }
-            if (!forceOffline && currentImageUri != null && encodedImage == null && promptText.isBlank()) {
-                apiError = AiException(
-                    kind = AiErrorKind.BAD_REQUEST,
-                    userMessage = "Não foi possível ler a imagem anexada. Tente selecionar o print novamente."
+
+            val assistantMsg = if (currentImageUri != null && encodedImage == null && cleanText.isEmpty()) {
+                AiChatMessage(
+                    role = AiChatRole.ASSISTANT,
+                    text = "Não foi possível ler a imagem anexada. Tente selecionar o print novamente."
                 )
-                canFallbackOnError = false
-                isBusy = false
-                return@launch
+            } else {
+                aiService.runAgentTurn(
+                    userText = cleanText,
+                    session = sessionBeforeTurn,
+                    safePromptContext = safePromptContext,
+                    image = encodedImage
+                )
             }
-            val outcome = aiService.analyzeSmartInput(
-                prompt = promptText,
-                forceOffline = forceOffline,
-                contextOverride = safePromptContext,
-                fetchCoverSuggestions = true,
-                image = encodedImage
+
+            modelPrefs = aiService.getModelPreferences()
+            personalMemory = aiService.getPersonalMemory()
+            val withAssistant = activeSession.copy(messages = activeSession.messages + assistantMsg)
+            persistSession(withAssistant)
+            isBusy = false
+        }
+    }
+
+    fun triggerMaterializeConversation() {
+        if (isBusy || activeSession.messages.isEmpty()) return
+        isBusy = true
+        showApiKeyPanel = false
+        val snapshot = activeSession
+        scope.launch {
+            val planMessage = aiService.materializeConversationPlan(
+                session = snapshot,
+                safePromptContext = safePromptContext
             )
             modelPrefs = aiService.getModelPreferences()
-            when (outcome) {
-                is AiAnalysisOutcome.Success -> {
-                    previewPlan = outcome.plan
-                    apiError = null
-                    canFallbackOnError = false
-                }
-                is AiAnalysisOutcome.Failure -> {
-                    previewPlan = null
-                    apiError = outcome.error
-                    canFallbackOnError = outcome.canUseOfflineFallback
-                }
-            }
+            persistSession(activeSession.copy(messages = activeSession.messages + planMessage))
             isBusy = false
         }
     }
 
-    fun runPrivateQuery() {
+    fun handleSelectDisambiguationChoice(choice: AiChatTaskChoice) {
         if (isBusy) return
         isBusy = true
-        apiError = null
-        previewPlan = null
         scope.launch {
-            val outcome = aiService.answerPrivateQuery(promptText)
-            modelPrefs = aiService.getModelPreferences()
-            when (outcome) {
-                is AiQueryOutcome.Success -> {
-                    queryAnswer = outcome.answer
-                    apiError = null
-                }
-                is AiQueryOutcome.Failure -> {
-                    queryAnswer = null
-                    apiError = outcome.error
-                    canFallbackOnError = false
-                }
-            }
+            val reply = aiService.executeDirectTaskChoice(choice)
+            persistSession(activeSession.copy(messages = activeSession.messages + reply))
             isBusy = false
         }
     }
 
-    val hasResult = (activeMode == NexusAiTabMode.SMART_INPUT && previewPlan != null) ||
-        (activeMode == NexusAiTabMode.PRIVATE_QUERY && queryAnswer != null)
-    var isInputFocused by remember { mutableStateOf(false) }
+    fun handleUndoAction(messageId: String, action: AiChatExecutedAction) {
+        if (isBusy || action.undone) return
+        isBusy = true
+        scope.launch {
+            aiService.undoAgentAction(action)
+                .onSuccess { msg ->
+                    val updatedMessages = activeSession.messages.map { item ->
+                        if (item.id == messageId && item.executedAction != null) {
+                            item.copy(executedAction = item.executedAction.copy(undone = true))
+                        } else {
+                            item
+                        }
+                    }
+                    personalMemory = aiService.getPersonalMemory()
+                    persistSession(activeSession.copy(messages = updatedMessages))
+                    onNotify(msg)
+                }
+                .onFailure { err ->
+                    onNotify(err.message ?: "Não foi possível desfazer a ação.")
+                }
+            isBusy = false
+        }
+    }
+
+    fun handleUpdateMessagePlan(messageId: String, updatedPlan: SerializableSmartPlan) {
+        scope.launch {
+            val updatedMessages = activeSession.messages.map { item ->
+                if (item.id == messageId && !item.planSaved) {
+                    item.copy(plan = updatedPlan)
+                } else {
+                    item
+                }
+            }
+            persistSession(activeSession.copy(messages = updatedMessages))
+        }
+    }
+
+    fun handleConfirmMessagePlan(messageId: String, serializablePlan: SerializableSmartPlan) {
+        if (isBusy) return
+        val currentMsg = activeSession.messages.firstOrNull { it.id == messageId } ?: return
+        if (currentMsg.planSaved) return
+
+        val domainPlan = serializablePlan.toSmartInputPlan()
+        if (domainPlan.totalSelectedCount <= 0) {
+            onNotify("Marque ao menos 1 item para salvar.")
+            return
+        }
+
+        isBusy = true
+        scope.launch {
+            // Salva diretamente via aiService (evita duplicidade e retorna o resumo exato para travar o card).
+            val summary = aiService.applySmartInputPlan(domainPlan)
+            val summaryText = summary.toUserMessage()
+            val updatedMessages = activeSession.messages.map { item ->
+                if (item.id == messageId) {
+                    item.copy(
+                        plan = serializablePlan,
+                        planSaved = summary.totalSaved > 0,
+                        planSavedSummary = summaryText
+                    )
+                } else {
+                    item
+                }
+            }
+            persistSession(activeSession.copy(messages = updatedMessages))
+            onNotify(summaryText)
+            isBusy = false
+        }
+    }
+
     val animatedInputMinHeight by animateDpAsState(
-        targetValue = if (isInputFocused || promptText.isNotBlank()) 128.dp else 84.dp,
+        targetValue = if (isInputFocused || promptText.isNotBlank()) 64.dp else 52.dp,
         animationSpec = spring(dampingRatio = 0.80f, stiffness = 320f),
-        label = "AiInputHeight"
+        label = "AiChatInputHeight"
     )
 
     Surface(
@@ -321,16 +406,17 @@ fun NexusAiSheet(
                     .statusBarsPadding()
                     .navigationBarsPadding()
                     .imePadding()
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                // Barra superior: Voltar | Seletor de Conversas | + Novo chat
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     NexusGlassPill(
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        contentPadding = PaddingValues(horizontal = 11.dp, vertical = 7.dp),
                         onClick = onDismiss
                     ) {
                         Icon(
@@ -339,21 +425,66 @@ fun NexusAiSheet(
                             tint = palette.textPrimary,
                             modifier = Modifier.size(16.dp)
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Spacer(modifier = Modifier.width(5.dp))
                         Text(
                             text = "Voltar",
                             style = MaterialTheme.typography.labelLarge,
                             color = palette.textPrimary
                         )
                     }
-                    Text(
-                        text = if (isBusy) "Processando..." else "NOTYR IA",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (isBusy) palette.info else palette.textSecondary
-                    )
+
+                    NexusGlassPill(
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp),
+                        onClick = { showChatsDialog = true }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.ChatBubbleOutline,
+                            contentDescription = "Alternar conversa",
+                            tint = palette.accentNeon,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = activeSession.title.ifBlank { "Nova conversa" },
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = palette.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Icon(
+                            imageVector = Icons.Outlined.KeyboardArrowDown,
+                            contentDescription = null,
+                            tint = palette.textSecondary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+
+                    NexusGlassPill(
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp),
+                        onClick = {
+                            if (!isBusy) {
+                                scope.launch {
+                                    val (fresh, list) = chatStore.createNewSession()
+                                    activeSession = fresh
+                                    sessionSummaries = list
+                                    showApiKeyPanel = false
+                                    onNotify("Novo chat iniciado.")
+                                }
+                            }
+                        }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Add,
+                            contentDescription = "Novo chat",
+                            tint = palette.textPrimary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
 
-                // Cabeçalho + status dinâmico do modelo + Memória + API Key
+                // Cabeçalho de status do modelo + Memória Pessoal + API Key
                 AiSheetHeaderBar(
                     hasSavedKey = hasSavedKey,
                     modelPrefs = modelPrefs,
@@ -363,238 +494,256 @@ fun NexusAiSheet(
                     onToggleApiKeyPanel = { showApiKeyPanel = !showApiKeyPanel }
                 )
 
-                // Área central expansível: núcleo Halftone no centro ou conteúdo/resultado rolável
+                // Área central: Painel de Chave/Privacidade, Orb Halftone vazio ou Stream do Chat
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth(),
-                    contentAlignment = if (hasResult || showApiKeyPanel || apiError != null) {
-                        Alignment.TopCenter
-                    } else {
+                    contentAlignment = if (activeSession.messages.isEmpty() && !showApiKeyPanel) {
                         Alignment.Center
+                    } else {
+                        Alignment.TopCenter
                     }
                 ) {
-                    if (hasResult || showApiKeyPanel || apiError != null) {
+                    if (showApiKeyPanel) {
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .verticalScroll(rememberScrollState()),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
+                            AiApiKeyConfigCard(
+                                hasSavedKey = hasSavedKey,
+                                maskedKey = maskedKey,
+                                apiKeyDraft = apiKeyDraft,
+                                modelPrefs = modelPrefs,
+                                isTestingConnection = isTestingConnection,
+                                isRefreshingModels = isRefreshingModels,
+                                connectionTestResult = connectionTestResult,
+                                onDraftChange = {
+                                    apiKeyDraft = it
+                                    connectionTestResult = null
+                                },
+                                onSaveKey = {
+                                    val clean = apiKeyDraft.trim()
+                                    if (clean.isEmpty()) {
+                                        onNotify("Cole sua chave do Google AI Studio antes de salvar.")
+                                        return@AiApiKeyConfigCard
+                                    }
+                                    aiService.saveApiKey(clean)
+                                        .onSuccess {
+                                            hasSavedKey = aiService.hasApiKey()
+                                            maskedKey = aiService.maskedApiKey()
+                                            apiKeyDraft = ""
+                                            connectionTestResult = null
+                                            onNotify("Chave Gemini salva com criptografia no aparelho.")
+                                        }
+                                        .onFailure { err ->
+                                            onNotify(err.message ?: "Chave inválida.")
+                                        }
+                                },
+                                onClearKey = {
+                                    aiService.clearApiKey()
+                                    hasSavedKey = false
+                                    maskedKey = null
+                                    apiKeyDraft = ""
+                                    connectionTestResult = null
+                                    onNotify("Chave Gemini removida. Modo offline ativo.")
+                                },
+                                onTestConnection = {
+                                    if (isTestingConnection) return@AiApiKeyConfigCard
+                                    isTestingConnection = true
+                                    connectionTestResult = null
+                                    scope.launch {
+                                        val res = aiService.testConnection(
+                                            apiKeyOverride = apiKeyDraft.trim().takeIf { it.isNotEmpty() }
+                                        )
+                                        connectionTestResult = res
+                                        modelPrefs = aiService.getModelPreferences()
+                                        isTestingConnection = false
+                                    }
+                                },
+                                onToggleAutoModel = { auto ->
+                                    modelPrefs = aiService.setAutoModelSelection(auto)
+                                },
+                                onSelectModel = { modelId ->
+                                    modelPrefs = aiService.setSelectedModel(modelId, autoSelect = false)
+                                    onNotify("Modelo ativo definido para $modelId.")
+                                },
+                                onRefreshModels = {
+                                    if (isRefreshingModels) return@AiApiKeyConfigCard
+                                    isRefreshingModels = true
+                                    scope.launch {
+                                        aiService.refreshAvailableModels(
+                                            apiKeyOverride = apiKeyDraft.trim().takeIf { it.isNotEmpty() }
+                                        ).onSuccess { updated ->
+                                            modelPrefs = updated
+                                            onNotify("${updated.cachedModels.size} modelo(s) Gemini encontrado(s).")
+                                        }.onFailure { err ->
+                                            onNotify(err.message ?: "Não foi possível listar modelos.")
+                                        }
+                                        isRefreshingModels = false
+                                    }
+                                }
+                            )
+
+                            AiDiscretionShieldCard(
+                                config = discretionConfig,
+                                categories = categories,
+                                onUpdateConfig = { updated ->
+                                    discretionConfig = aiService.updateDiscretionConfig(updated)
+                                }
+                            )
+                        }
+                    } else if (activeSession.messages.isEmpty()) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        ) {
                             AiHalftoneCoreOrb(
                                 isBusy = isBusy,
                                 isComposing = isInputFocused || promptText.isNotBlank(),
-                                compact = true,
-                                focused = isInputFocused,
-                                modifier = Modifier.align(Alignment.CenterHorizontally)
+                                compact = false,
+                                focused = isInputFocused
                             )
-
-                            if (showApiKeyPanel) {
-                                AiApiKeyConfigCard(
-                                    hasSavedKey = hasSavedKey,
-                                    maskedKey = maskedKey,
-                                    apiKeyDraft = apiKeyDraft,
-                                    modelPrefs = modelPrefs,
-                                    isTestingConnection = isTestingConnection,
-                                    isRefreshingModels = isRefreshingModels,
-                                    connectionTestResult = connectionTestResult,
-                                    onDraftChange = {
-                                        apiKeyDraft = it
-                                        connectionTestResult = null
-                                    },
-                                    onSaveKey = {
-                                        val clean = apiKeyDraft.trim()
-                                        if (clean.isEmpty()) {
-                                            onNotify("Cole sua chave do Google AI Studio antes de salvar.")
-                                            return@AiApiKeyConfigCard
-                                        }
-                                        aiService.saveApiKey(clean)
-                                            .onSuccess {
-                                                hasSavedKey = aiService.hasApiKey()
-                                                maskedKey = aiService.maskedApiKey()
-                                                apiKeyDraft = ""
-                                                connectionTestResult = null
-                                                apiError = null
-                                                onNotify("Chave Gemini salva com criptografia no aparelho.")
-                                            }
-                                            .onFailure { err ->
-                                                onNotify(err.message ?: "Chave inválida.")
-                                            }
-                                    },
-                                    onClearKey = {
-                                        aiService.clearApiKey()
-                                        hasSavedKey = false
-                                        maskedKey = null
-                                        apiKeyDraft = ""
-                                        connectionTestResult = null
-                                        onNotify("Chave Gemini removida. Modo offline ativo.")
-                                    },
-                                    onTestConnection = {
-                                        if (isTestingConnection) return@AiApiKeyConfigCard
-                                        isTestingConnection = true
-                                        connectionTestResult = null
-                                        scope.launch {
-                                            val res = aiService.testConnection(
-                                                apiKeyOverride = apiKeyDraft.trim().takeIf { it.isNotEmpty() }
-                                            )
-                                            connectionTestResult = res
-                                            modelPrefs = aiService.getModelPreferences()
-                                            isTestingConnection = false
-                                        }
-                                    },
-                                    onToggleAutoModel = { auto ->
-                                        modelPrefs = aiService.setAutoModelSelection(auto)
-                                    },
-                                    onSelectModel = { modelId ->
-                                        modelPrefs = aiService.setSelectedModel(modelId, autoSelect = false)
-                                        onNotify("Modelo ativo definido para $modelId.")
-                                    },
-                                    onRefreshModels = {
-                                        if (isRefreshingModels) return@AiApiKeyConfigCard
-                                        isRefreshingModels = true
-                                        scope.launch {
-                                            aiService.refreshAvailableModels(
-                                                apiKeyOverride = apiKeyDraft.trim().takeIf { it.isNotEmpty() }
-                                            ).onSuccess { updated ->
-                                                modelPrefs = updated
-                                                onNotify("${updated.cachedModels.size} modelo(s) Gemini encontrado(s).")
-                                            }.onFailure { err ->
-                                                onNotify(err.message ?: "Não foi possível listar modelos.")
-                                            }
-                                            isRefreshingModels = false
-                                        }
+                            Text(
+                                text = "Agente NOTYR · Modo Híbrido",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = palette.textPrimary
+                            )
+                            Text(
+                                text = "Planeje viagens, consulte agenda/finanças/CRM, conclua tarefas ou mande prints no mesmo chat.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = palette.textSecondary,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    } else {
+                        LazyColumn(
+                            state = listState,
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(vertical = 6.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            if (activeSession.rollingSummary.isNotBlank()) {
+                                item(key = "rolling_summary_hint") {
+                                    Surface(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = palette.surfaceElevated.copy(alpha = 0.55f),
+                                        border = BorderStroke(1.dp, palette.border.copy(alpha = 0.6f))
+                                    ) {
+                                        Text(
+                                            text = "Resumo automático ativo (${activeSession.summarizedMessageCount} mensagens anteriores compactadas para manter a conversa rápida).",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = palette.textSecondary,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                        )
                                     }
-                                )
-                            }
-
-                            apiError?.let { error ->
-                                AiApiErrorBanner(
-                                    error = error,
-                                    canUseOfflineFallback = activeMode == NexusAiTabMode.SMART_INPUT && canFallbackOnError,
-                                    onOpenApiKeyConfig = { showApiKeyPanel = true },
-                                    onRetryCloud = {
-                                        if (activeMode == NexusAiTabMode.SMART_INPUT) {
-                                            runSmartInputAnalysis(forceOffline = false)
-                                        } else {
-                                            runPrivateQuery()
-                                        }
-                                    },
-                                    onUseOfflineExplicitly = if (activeMode == NexusAiTabMode.SMART_INPUT) {
-                                        { runSmartInputAnalysis(forceOffline = true) }
-                                    } else {
-                                        null
-                                    }
-                                )
-                            }
-
-                            if (activeMode == NexusAiTabMode.PRIVATE_QUERY) {
-                                queryAnswer?.let { answer ->
-                                    AiPrivateQueryAnswerCard(answer = answer)
                                 }
                             }
 
-                            if (activeMode == NexusAiTabMode.SMART_INPUT) {
-                                previewPlan?.let { plan ->
-                                    AiPlanPreviewContainer(
-                                        plan = plan,
-                                        monochromeFilter = monochromeFilter,
-                                        existingTransactions = existingTransactions,
-                                        onUpdatePlan = { previewPlan = it },
-                                        onConfirm = {
-                                            onConfirmPlan(plan)
-                                            onDismiss()
-                                        }
-                                    )
+                            items(activeSession.messages, key = { it.id }) { msg ->
+                                AiChatMessageBubble(
+                                    message = msg,
+                                    isBusy = isBusy,
+                                    onUndoAction = ::handleUndoAction,
+                                    onSelectDisambiguationChoice = ::handleSelectDisambiguationChoice,
+                                    onUpdateMessagePlan = ::handleUpdateMessagePlan,
+                                    onConfirmMessagePlan = ::handleConfirmMessagePlan
+                                )
+                            }
+
+                            if (isBusy) {
+                                item(key = "agent_thinking_orb") {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        AiHalftoneCoreOrb(
+                                            isBusy = true,
+                                            isComposing = false,
+                                            compact = true,
+                                            focused = false
+                                        )
+                                        Text(
+                                            text = "Pensando e verificando seu NOTYR...",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = palette.textSecondary
+                                        )
+                                    }
                                 }
                             }
                         }
-                    } else {
-                        AiHalftoneCoreOrb(
-                            isBusy = isBusy,
-                            isComposing = isInputFocused || promptText.isNotBlank(),
-                            compact = false,
-                            focused = isInputFocused
-                        )
                     }
                 }
 
-                // Dock inferior fixado lá embaixo (sobe suavemente com o teclado)
+                // Dock inferior fixo: Chips iniciais OU CTA "Transformar conversa em plano" + Composer unificado
                 Column(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    AiSheetModeTabs(
-                        activeMode = activeMode,
-                        onSelectMode = { mode ->
-                            if (activeMode != mode) {
-                                activeMode = mode
-                                apiError = null
+                    if (activeSession.messages.isEmpty() && !isInputFocused) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            AiExampleChip("Planejar viagem") {
+                                promptText = "Quero planejar uma viagem de 3 dias com restaurantes, passeios e checklist de malas"
+                            }
+                            AiExampleChip("Agenda & livres") {
+                                promptText = "O que tenho hoje e quais horários livres tenho amanhã?"
+                            }
+                            AiExampleChip("Gastos do mês") {
+                                promptText = "Quanto gastei essa semana e em quais categorias?"
+                            }
+                            AiExampleChip("Criar tarefa") {
+                                promptText = "Cria tarefa revisar proposta comercial até sexta"
+                            }
+                            AiExampleChip("Guia rápido") {
+                                showInputGuideDialog = true
                             }
                         }
-                    )
-
-                    AnimatedVisibility(visible = !isInputFocused) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (activeMode == NexusAiTabMode.PRIVATE_QUERY && !hasResult) {
-                                AiDiscretionShieldCard(
-                                    config = discretionConfig,
-                                    categories = categories,
-                                    onUpdateConfig = { updated ->
-                                        discretionConfig = aiService.updateDiscretionConfig(updated)
-                                    }
-                                )
-                            }
-
-                            AiExampleChipsRow(
-                                isSmartInputMode = activeMode == NexusAiTabMode.SMART_INPUT,
-                                onSelectPrompt = { sample ->
-                                    promptText = sample
-                                    previewPlan = null
-                                    queryAnswer = null
-                                    apiError = null
-                                }
-                            )
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                    } else if (activeSession.messages.size >= 2 && !isBusy && !showApiKeyPanel) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Start
+                        ) {
+                            NexusGlassPill(
+                                selected = false,
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
+                                onClick = ::triggerMaterializeConversation
                             ) {
+                                NexusGeminiSparkleIcon(size = 13.dp, tint = palette.accentNeon)
+                                Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = if (activeMode == NexusAiTabMode.SMART_INPUT) {
-                                        "Dica: 1 item por linha ou ';' · prefixos Tarefa:, Evento:, Gasto:"
-                                    } else {
-                                        "Consulta privada: apenas o recorte necessário sai do aparelho"
-                                    },
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = palette.textSecondary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
+                                    text = "Transformar conversa em plano",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = palette.textPrimary
                                 )
-                                if (activeMode == NexusAiTabMode.SMART_INPUT) {
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    AiGuideHelpDotButton(onClick = { showInputGuideDialog = true })
-                                }
                             }
                         }
                     }
 
-                    val showClosedLinkBanner = activeMode == NexusAiTabMode.SMART_INPUT &&
-                        attachedImageUri == null &&
+                    val showClosedLinkBanner = attachedImageUri == null &&
                         NexusShareTargetParser.isClosedSocialLink(promptText)
-
                     if (showClosedLinkBanner) {
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(14.dp),
                             color = palette.warning.copy(alpha = 0.12f),
                             border = BorderStroke(1.dp, palette.warning.copy(alpha = 0.40f))
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    .padding(horizontal = 10.dp, vertical = 7.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -602,21 +751,21 @@ fun NexusAiSheet(
                                     imageVector = Icons.Outlined.Info,
                                     contentDescription = null,
                                     tint = palette.warning,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(16.dp)
                                 )
                                 Text(
-                                    text = "Links fechados (Instagram/TikTok) exigem login. Envie um print ou digite nome, data e cidade.",
-                                    style = MaterialTheme.typography.bodySmall,
+                                    text = "Links fechados (Instagram/TikTok) exigem login. Envie um print ou digite os detalhes.",
+                                    style = MaterialTheme.typography.labelSmall,
                                     color = palette.textPrimary,
                                     modifier = Modifier.weight(1f)
                                 )
                                 TextButton(
                                     onClick = { imagePickerLauncher.launch("image/*") },
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
                                 ) {
                                     Text(
-                                        text = "Enviar print",
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                        text = "Print",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                                         color = palette.warning
                                     )
                                 }
@@ -624,168 +773,142 @@ fun NexusAiSheet(
                         }
                     }
 
-                    if (activeMode == NexusAiTabMode.SMART_INPUT && attachedImageUri != null) {
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp),
-                            color = palette.surfaceElevated,
-                            border = BorderStroke(1.dp, palette.border)
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                    AnimatedVisibility(visible = attachedImageUri != null) {
+                        attachedImageUri?.let { uri ->
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(14.dp),
+                                color = palette.surfaceElevated,
+                                border = BorderStroke(1.dp, palette.border)
                             ) {
-                                AsyncImage(
-                                    model = attachedImageUri,
-                                    contentDescription = "Print anexado",
-                                    contentScale = ContentScale.Crop,
+                                Row(
                                     modifier = Modifier
-                                        .size(44.dp)
-                                        .clip(RoundedCornerShape(10.dp))
-                                )
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "Print / imagem anexada",
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                        color = palette.textPrimary
-                                    )
-                                    Text(
-                                        text = "Otimizada no aparelho (até 1400px) para leitura de PIX, cupons ou eventos",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = palette.textSecondary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                                IconButton(
-                                    onClick = {
-                                        attachedImageUri = null
-                                        previewPlan = null
-                                        apiError = null
-                                    },
-                                    modifier = Modifier.size(36.dp)
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Close,
-                                        contentDescription = "Remover imagem",
-                                        tint = palette.textSecondary,
-                                        modifier = Modifier.size(18.dp)
+                                    AsyncImage(
+                                        model = uri,
+                                        contentDescription = "Print anexado",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .clip(RoundedCornerShape(10.dp))
                                     )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "Print / imagem anexada",
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                            color = palette.textPrimary
+                                        )
+                                        Text(
+                                            text = "Otimizada no aparelho (até 1400px)",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = palette.textSecondary
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = { attachedImageUri = null },
+                                        modifier = Modifier.size(32.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Close,
+                                            contentDescription = "Remover imagem",
+                                            tint = palette.textSecondary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
 
-                    OutlinedTextField(
-                        value = promptText,
-                        onValueChange = {
-                            promptText = it
-                            if (previewPlan != null) previewPlan = null
-                            if (queryAnswer != null) queryAnswer = null
-                            if (apiError != null) apiError = null
-                        },
-                        minLines = 2,
-                        maxLines = 6,
-                        placeholder = {
-                            Text(
-                                if (activeMode == NexusAiTabMode.SMART_INPUT) {
-                                    "Digite, anexe um print ou fale: ex. Amanhã 14h dentista, ou comprovante PIX"
-                                } else {
-                                    "Pergunte em voz alta ou digite: ex. Quanto gastei essa semana? O que tenho livre sexta?"
-                                }
-                            )
-                        },
-                        trailingIcon = {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (activeMode == NexusAiTabMode.SMART_INPUT) {
-                                    IconButton(onClick = { imagePickerLauncher.launch("image/*") }) {
+                    // Campo unificado de chat + anexar imagem + voz + enviar
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.Bottom,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = promptText,
+                            onValueChange = { promptText = it },
+                            minLines = 1,
+                            maxLines = 5,
+                            placeholder = {
+                                Text(
+                                    text = "Converse, pergunte, mande um print ou peça uma ação...",
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            trailingIcon = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    IconButton(
+                                        onClick = { imagePickerLauncher.launch("image/*") },
+                                        modifier = Modifier.size(36.dp)
+                                    ) {
                                         Icon(
                                             imageVector = Icons.Outlined.AddPhotoAlternate,
-                                            contentDescription = "Anexar print ou foto",
-                                            tint = if (attachedImageUri != null) palette.accentNeon else palette.textSecondary
+                                            contentDescription = "Anexar imagem ou print",
+                                            tint = if (attachedImageUri != null) palette.accentNeon else palette.textSecondary,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = ::launchVoiceInput,
+                                        modifier = Modifier.size(36.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Mic,
+                                            contentDescription = "Falar por voz",
+                                            tint = palette.accentNeon,
+                                            modifier = Modifier.size(20.dp)
                                         )
                                     }
                                 }
-                                IconButton(onClick = ::launchVoiceInput) {
+                            },
+                            shape = RoundedCornerShape(22.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = palette.highlight.copy(alpha = 0.65f),
+                                unfocusedBorderColor = palette.border,
+                                focusedTextColor = palette.textPrimary,
+                                unfocusedTextColor = palette.textPrimary
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = animatedInputMinHeight)
+                                .onFocusChanged { isInputFocused = it.isFocused }
+                        )
+
+                        val canSend = (promptText.isNotBlank() || attachedImageUri != null) && !isBusy
+                        Surface(
+                            onClick = { sendUserMessage() },
+                            enabled = canSend,
+                            shape = RoundedCornerShape(18.dp),
+                            color = if (canSend) palette.accentNeon else palette.surfaceElevated,
+                            border = BorderStroke(
+                                1.dp,
+                                if (canSend) palette.accentNeon else palette.border
+                            ),
+                            modifier = Modifier.size(52.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                if (isBusy) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(18.dp),
+                                        strokeWidth = 2.dp,
+                                        color = palette.textSecondary
+                                    )
+                                } else {
                                     Icon(
-                                        imageVector = Icons.Outlined.Mic,
-                                        contentDescription = "Entrada por voz",
-                                        tint = palette.accentNeon
+                                        imageVector = Icons.AutoMirrored.Outlined.Send,
+                                        contentDescription = "Enviar mensagem",
+                                        tint = if (canSend) palette.onAccentNeon else palette.textSecondary,
+                                        modifier = Modifier.size(20.dp)
                                     )
                                 }
                             }
-                        },
-                        shape = RoundedCornerShape(20.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = palette.highlight.copy(alpha = 0.6f),
-                            unfocusedBorderColor = palette.border,
-                            focusedTextColor = palette.textPrimary,
-                            unfocusedTextColor = palette.textPrimary
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = animatedInputMinHeight)
-                            .onFocusChanged { isInputFocused = it.isFocused }
-                    )
-
-                    val canSubmit = if (activeMode == NexusAiTabMode.SMART_INPUT) {
-                        (promptText.isNotBlank() || attachedImageUri != null) && !isBusy
-                    } else {
-                        promptText.isNotBlank() && !isBusy
-                    }
-
-                    Button(
-                        onClick = {
-                            if (activeMode == NexusAiTabMode.SMART_INPUT) {
-                                runSmartInputAnalysis(forceOffline = false)
-                            } else {
-                                runPrivateQuery()
-                            }
-                        },
-                        enabled = canSubmit,
-                        shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = palette.accentNeon,
-                            contentColor = palette.onAccentNeon
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                    ) {
-                        if (isBusy) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                strokeWidth = 2.dp,
-                                color = palette.onAccentNeon
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = if (activeMode == NexusAiTabMode.SMART_INPUT) "Estruturando..." else "Consultando recorte...",
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        } else if (activeMode == NexusAiTabMode.SMART_INPUT) {
-                            NexusGeminiSparkleIcon(size = 16.dp, tint = palette.onAccentNeon)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = when {
-                                    attachedImageUri != null && hasSavedKey -> "Ler print com IA"
-                                    hasSavedKey -> "Estruturar com IA"
-                                    else -> "Estruturar no modo offline"
-                                },
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        } else {
-                            Icon(
-                                imageVector = Icons.Outlined.Search,
-                                contentDescription = null,
-                                tint = palette.onAccentNeon,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Consultar dados privados", fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -793,15 +916,44 @@ fun NexusAiSheet(
         }
     }
 
+    if (showChatsDialog) {
+        AiChatSessionsSheetDialog(
+            sessions = sessionSummaries,
+            activeSessionId = activeSession.id,
+            onDismiss = { showChatsDialog = false },
+            onSelectSession = { sessionId ->
+                scope.launch {
+                    val loaded = chatStore.loadSession(sessionId)
+                    if (loaded != null) {
+                        activeSession = loaded
+                        showApiKeyPanel = false
+                    }
+                }
+            },
+            onCreateNewSession = {
+                scope.launch {
+                    val (fresh, list) = chatStore.createNewSession()
+                    activeSession = fresh
+                    sessionSummaries = list
+                    showApiKeyPanel = false
+                }
+            },
+            onDeleteSession = { sessionId ->
+                scope.launch {
+                    val (next, list) = chatStore.deleteSession(sessionId)
+                    activeSession = next
+                    sessionSummaries = list
+                    onNotify("Histórico do chat removido. Seus dados do NOTYR continuam intactos.")
+                }
+            }
+        )
+    }
+
     if (showInputGuideDialog) {
         AiInputGuideDialog(
             onDismiss = { showInputGuideDialog = false },
             onInsertMultiItemExample = { example ->
-                activeMode = NexusAiTabMode.SMART_INPUT
                 promptText = example
-                previewPlan = null
-                queryAnswer = null
-                apiError = null
             }
         )
     }
@@ -836,9 +988,9 @@ private fun AiHalftoneCoreOrb(
     val palette = LocalNexusPalette.current
     val orbSize by animateDpAsState(
         targetValue = when {
-            compact -> 96.dp
-            focused -> 122.dp
-            else -> 184.dp
+            compact -> 56.dp
+            focused -> 118.dp
+            else -> 178.dp
         },
         animationSpec = spring(dampingRatio = 0.78f, stiffness = 280f),
         label = "AiOrbSize"
@@ -884,7 +1036,7 @@ private fun AiHalftoneCoreOrb(
 
     Box(
         modifier = modifier
-            .size(orbSize + 24.dp)
+            .size(orbSize + if (compact) 14.dp else 24.dp)
             .graphicsLayer {
                 scaleX = activeScale
                 scaleY = activeScale
@@ -922,8 +1074,8 @@ private fun AiHalftoneCoreOrb(
 
         NexusHalftoneSphere(
             modifier = Modifier.size(orbSize),
-            spacingDp = if (compact) 8.5.dp else 10.dp,
-            maxDotRadiusDp = if (compact) 3.1.dp else 3.8.dp,
+            spacingDp = if (compact) 6.8.dp else 10.dp,
+            maxDotRadiusDp = if (compact) 2.3.dp else 3.8.dp,
             minDotRadiusDp = 0.55.dp,
             animateBreathing = true,
             cycleDurationMs = if (isBusy) 1350 else if (isComposing) 3000 else 5200,
