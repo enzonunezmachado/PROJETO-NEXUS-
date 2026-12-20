@@ -1,7 +1,9 @@
 package com.nexus.app.data.backup
 
 import com.nexus.app.core.DateTimeUtils
+import com.nexus.app.data.crm.NotyrCrmStore
 import com.nexus.app.data.db.NexusDatabase
+import com.nexus.app.data.events.NotyrEventBudgetStore
 import com.nexus.app.data.market.MarketAlertRepository
 import com.nexus.app.data.market.MarketWatchlistRepository
 import com.nexus.app.domain.model.MarketPriceAlert
@@ -122,6 +124,11 @@ class BackupManager internal constructor(
                 )
             }
             throw ex
+        }
+
+        payload.notyrCrmState?.let { NotyrCrmStore.replaceStateFromBackup(it) }
+        if (payload.notyrEventBudgets.isNotEmpty()) {
+            NotyrEventBudgetStore.replaceAllFromBackup(payload.notyrEventBudgets)
         }
 
         return RestoreSummary(

@@ -64,7 +64,8 @@ internal fun NexusEditorOverlayHost(
     onOpenTaskEditor: (String?, String?) -> Unit,
     onOpenAppointmentEditor: (String?) -> Unit,
     onOpenEventEditor: (String?) -> Unit,
-    onOpenTransactionDetail: (String) -> Unit
+    onOpenTransactionDetail: (String) -> Unit,
+    onOpenCrmLeads: () -> Unit = {}
 ) {
     val closeEditor = { onSetActiveEditor(ActiveEditor.None) }
 
@@ -79,7 +80,11 @@ internal fun NexusEditorOverlayHost(
             onSelectNewTransaction = {
                 onSetActiveEditor(ActiveEditor.TransactionEditor(null, initialType = TransactionType.EXPENSE))
             },
-            onSelectNewGoal = { onSetActiveEditor(ActiveEditor.PersonalGoalEditor(null)) }
+            onSelectNewGoal = { onSetActiveEditor(ActiveEditor.PersonalGoalEditor(null)) },
+            onSelectCrmLeads = {
+                closeEditor()
+                onOpenCrmLeads()
+            }
         )
         is ActiveEditor.TaskEditor -> {
             val existing = editor.taskId?.let { id -> allTasks.firstOrNull { it.task.id == id } }

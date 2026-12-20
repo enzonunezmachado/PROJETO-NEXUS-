@@ -96,6 +96,8 @@ fun NotyrCrmScreen(
 
     var editingLead by remember { mutableStateOf<NotyrCrmLead?>(null) }
     var showLeadEditor by remember { mutableStateOf(false) }
+    var showSaveTabDialog by remember { mutableStateOf(false) }
+    var newTabLabel by remember { mutableStateOf("") }
 
     val statusOptions = remember(crmState.leads) {
         val dynamic = crmState.leads.map { it.status.trim() }.filter { it.isNotEmpty() }.distinct()
@@ -236,6 +238,54 @@ fun NotyrCrmScreen(
                                 placeholder = "Ex.: 0 ou 123456789",
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                             )
+                            if (crmState.savedTabs.isNotEmpty()) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    text = "Abas salvas (toque para trocar e sincronizar):",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = palette.textSecondary
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    crmState.savedTabs.forEach { tab ->
+                                        val isCurrentTab = sheetGidInput == tab.gid
+                                        NexusGlassPill(
+                                            selected = isCurrentTab,
+                                            contentPadding = PaddingValues(horizontal = 11.dp, vertical = 6.dp),
+                                            onClick = {
+                                                sheetGidInput = tab.gid
+                                                if (sheetUrlInput.isNotBlank() && !isSyncing) {
+                                                    isSyncing = true
+                                                    scope.launch {
+                                                        val result = NotyrCrmStore.syncFromGoogleSheetsCsv(
+                                                            spreadsheetUrl = sheetUrlInput,
+                                                            gidOverride = tab.gid,
+                                                            tabLabelOverride = tab.label
+                                                        )
+                                                        isSyncing = false
+                                                        result.onSuccess { count ->
+                                                            onNotify("${tab.label}: $count lead(s) sincronizado(s).")
+                                                        }.onFailure { err ->
+                                                            onNotify(err.message ?: "Não foi possível sincronizar a aba.")
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        ) {
+                                            Text(
+                                                text = tab.label,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = if (isCurrentTab) palette.background else palette.textPrimary
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
                                 text = "Dica: no Google Sheets, libere 'Qualquer pessoa com o link (Leitor)' para puxar leads direto no celular. Contatos criados manualmente no NOTYR são preservados.",
@@ -267,6 +317,18 @@ fun NotyrCrmScreen(
                                     },
                                     modifier = Modifier.weight(1f)
                                 )
+                                val effectiveGid = sheetGidInput.trim().ifEmpty {
+                                    NotyrSheetsCsvParser.extractGid(sheetUrlInput).orEmpty()
+                                }
+                                if (effectiveGid.isNotEmpty()) {
+                                    NexusSecondaryButton(
+                                        text = "Salvar aba",
+                                        onClick = {
+                                            newTabLabel = crmState.savedTabs.firstOrNull { it.gid == effectiveGid }?.label.orEmpty()
+                                            showSaveTabDialog = true
+                                        }
+                                    )
+                                }
                                 val openUrl = NotyrSheetsCsvParser.buildSpreadsheetOpenUrl(sheetUrlInput, sheetGidInput)
                                 if (openUrl != null) {
                                     NexusSecondaryButton(
@@ -412,6 +474,45 @@ fun NotyrCrmScreen(
                 onNotify("Lead removido.")
             }
         )
+    }
+
+    if (showSaveTabDialog) {
+        val targetGid = sheetGidInput.trim().ifEmpty {
+            NotyrSheetsCsvParser.extractGid(sheetUrlInput).orEmpty()
+        }
+        NexusDialog(
+            title = "Salvar aba do Sheets",
+            subtitle = "GID $targetGid — salve para alternar entre abas da planilha em 1 toque.",
+            onDismiss = { showSaveTabDialog = false },
+            confirmLabel = "Salvar",
+            onConfirm = {
+                val clean = newTabLabel.trim()
+                if (clean.isNotEmpty() && targetGid.isNotEmpty()) {
+                    NotyrCrmStore.saveSheetTab(clean, targetGid)
+                    showSaveTabDialog = false
+                    onNotify("Aba '$clean' salva no CRM.")
+                }
+            }
+        ) {
+            NexusTextField(
+                value = newTabLabel,
+                onValueChange = { newTabLabel = it },
+                label = "Nome da aba",
+                placeholder = "Ex.: Leads SP, Sites SGS, Follow-up"
+            )
+            if (crmState.savedTabs.any { it.gid == targetGid }) {
+                NexusSecondaryButton(
+                    text = "Remover aba salva",
+                    leadingIcon = Icons.Outlined.DeleteOutline,
+                    onClick = {
+                        NotyrCrmStore.removeSheetTab(targetGid)
+                        showSaveTabDialog = false
+                        onNotify("Aba removida dos atalhos.")
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
     }
 }
 

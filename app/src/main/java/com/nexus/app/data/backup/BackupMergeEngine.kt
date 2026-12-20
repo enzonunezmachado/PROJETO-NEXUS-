@@ -1,7 +1,9 @@
 package com.nexus.app.data.backup
 
 import com.nexus.app.core.DateTimeUtils
+import com.nexus.app.data.crm.NotyrCrmStore
 import com.nexus.app.data.db.NexusDatabase
+import com.nexus.app.data.events.NotyrEventBudgetStore
 import com.nexus.app.data.market.MarketAlertRepository
 import com.nexus.app.data.market.MarketWatchlistRepository
 
@@ -124,6 +126,11 @@ internal object BackupMergeEngine {
                 )
             }
             throw ex
+        }
+
+        payload.notyrCrmState?.let { NotyrCrmStore.mergeStateFromBackup(it) }
+        if (payload.notyrEventBudgets.isNotEmpty()) {
+            NotyrEventBudgetStore.mergeAllFromBackup(payload.notyrEventBudgets)
         }
 
         val finalPlan = requireNotNull(planResult)

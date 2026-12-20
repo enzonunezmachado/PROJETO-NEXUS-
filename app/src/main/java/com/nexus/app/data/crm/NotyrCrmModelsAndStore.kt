@@ -41,11 +41,18 @@ data class NotyrCrmLead(
 )
 
 @Serializable
+data class NotyrCrmSheetTab(
+    val label: String,
+    val gid: String
+)
+
+@Serializable
 data class NotyrCrmState(
     val leads: List<NotyrCrmLead> = emptyList(),
     val spreadsheetUrl: String = "",
     val spreadsheetGid: String = "",
-    val lastSyncedAt: Long? = null
+    val lastSyncedAt: Long? = null,
+    val savedTabs: List<NotyrCrmSheetTab> = emptyList()
 )
 
 /**
@@ -357,9 +364,45 @@ object NotyrCrmStore {
         )
     }
 
+    fun saveSheetTab(label: String, gid: String) {
+        val cleanLabel = label.trim()
+        val cleanGid = gid.trim().filter(Char::isDigit)
+        if (cleanLabel.isEmpty() || cleanGid.isEmpty()) return
+        val current = _state.value
+        val withoutSame = current.savedTabs.filterNot { it.gid == cleanGid }
+        persist(current.copy(savedTabs = withoutSame + NotyrCrmSheetTab(label = cleanLabel, gid = cleanGid)))
+    }
+
+    fun removeSheetTab(gid: String) {
+        val current = _state.value
+        persist(current.copy(savedTabs = current.savedTabs.filterNot { it.gid == gid }))
+    }
+
+    fun replaceStateFromBackup(incoming: NotyrCrmState) {
+        persist(incoming)
+    }
+
+    fun mergeStateFromBackup(incoming: NotyrCrmState) {
+        val current = _state.value
+        val existingIds = current.leads.map { it.id }.toSet()
+        val newLeads = incoming.leads.filterNot { it.id in existingIds }
+        val existingGids = current.savedTabs.map { it.gid }.toSet()
+        val newTabs = incoming.savedTabs.filterNot { it.gid in existingGids }
+        persist(
+            current.copy(
+                leads = current.leads + newLeads,
+                spreadsheetUrl = current.spreadsheetUrl.ifBlank { incoming.spreadsheetUrl },
+                spreadsheetGid = current.spreadsheetGid.ifBlank { incoming.spreadsheetGid },
+                lastSyncedAt = current.lastSyncedAt ?: incoming.lastSyncedAt,
+                savedTabs = current.savedTabs + newTabs
+            )
+        )
+    }
+
     suspend fun syncFromGoogleSheetsCsv(
         spreadsheetUrl: String,
-        gidOverride: String = ""
+        gidOverride: String = "",
+        tabLabelOverride: String? = null
     ): Result<Int> = withContext(Dispatchers.IO) {
         runCatching {
             val cleanUrl = spreadsheetUrl.trim()
@@ -392,7 +435,11 @@ object NotyrCrmStore {
                 }
 
                 val now = System.currentTimeMillis()
-                val tabLabel = if (cleanGid.isNotEmpty()) "Aba $cleanGid" else "Google Sheets"
+                val current = _state.value
+                val savedLabel = current.savedTabs.firstOrNull { it.gid == cleanGid }?.label
+                val tabLabel = tabLabelOverride?.trim()?.takeIf { it.isNotEmpty() }
+                    ?: savedLabel
+                    ?: if (cleanGid.isNotEmpty()) "Aba $cleanGid" else "Google Sheets"
                 val imported = NotyrSheetsCsvParser.mapCsvToLeads(
                     csvText = body,
                     sourceTab = tabLabel,
@@ -402,7 +449,6 @@ object NotyrCrmStore {
                     throw IllegalStateException("Nenhum lead encontrado. Confira se a primeira linha tem cabeçalhos (Nome, WhatsApp, Status...).")
                 }
 
-                val current = _state.value
                 val manualLeads = current.leads.filter { it.sheetRowNumber == null }
                 val merged = imported + manualLeads
                 persist(

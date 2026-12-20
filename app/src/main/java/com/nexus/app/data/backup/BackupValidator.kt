@@ -29,7 +29,8 @@ internal fun validateAndParseBackup(
             "reminders", "routineSettings", "briefingHistory",
             "personalizationSettings", "quotes", "personalGoals",
             "goalMilestones", "goalProgressLogs",
-            "recurrences", "recurrenceExceptions", "scheduleChecklistItems", "marketConfig"
+            "recurrences", "recurrenceExceptions", "scheduleChecklistItems", "marketConfig",
+            "notyrCrmState", "notyrEventBudgets"
         )
         if (rootKeys.none { it in recognizedKeys }) {
             return BackupValidationResult.Invalid("Este JSON não parece ser um backup válido do NEXUS.")

@@ -27,6 +27,7 @@ import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ConfirmationNumber
+import androidx.compose.material.icons.outlined.ContactPhone
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.TaskAlt
@@ -68,30 +69,47 @@ fun QuickAddChooserSheet(
     onSelectNewProject: () -> Unit,
     onSelectNewEvent: () -> Unit,
     onSelectNewTransaction: () -> Unit,
-    onSelectNewGoal: (() -> Unit)? = null
+    onSelectNewGoal: (() -> Unit)? = null,
+    onSelectCrmLeads: (() -> Unit)? = null
 ) {
     val palette = LocalNexusPalette.current
     val metrics = rememberNexusLayoutMetrics()
-    val dailyEntries = listOf(
-        QuickAddEntry(
-            icon = Icons.Outlined.TaskAlt,
-            title = "Nova tarefa",
-            subtitle = "Ação rápida com prazo, projeto ou subtarefas opcionais.",
-            onClick = onSelectNewTask
-        ),
-        QuickAddEntry(
-            icon = Icons.Outlined.CalendarMonth,
-            title = "Novo compromisso",
-            subtitle = "Horário na agenda com alerta de conflito e lembrete.",
-            onClick = onSelectNewAppointment
-        ),
-        QuickAddEntry(
-            icon = Icons.Outlined.AccountBalanceWallet,
-            title = "Novo lançamento",
-            subtitle = "Receita ou despesa vinculável a cartão, projeto ou evento.",
-            onClick = onSelectNewTransaction
+    val dailyEntries = buildList {
+        add(
+            QuickAddEntry(
+                icon = Icons.Outlined.TaskAlt,
+                title = "Nova tarefa",
+                subtitle = "Ação rápida com prazo, projeto ou subtarefas opcionais.",
+                onClick = onSelectNewTask
+            )
         )
-    )
+        add(
+            QuickAddEntry(
+                icon = Icons.Outlined.CalendarMonth,
+                title = "Novo compromisso",
+                subtitle = "Horário na agenda com alerta de conflito e lembrete.",
+                onClick = onSelectNewAppointment
+            )
+        )
+        add(
+            QuickAddEntry(
+                icon = Icons.Outlined.AccountBalanceWallet,
+                title = "Novo lançamento",
+                subtitle = "Receita ou despesa vinculável a cartão, projeto ou evento.",
+                onClick = onSelectNewTransaction
+            )
+        )
+        if (onSelectCrmLeads != null) {
+            add(
+                QuickAddEntry(
+                    icon = Icons.Outlined.ContactPhone,
+                    title = "CRM & Leads",
+                    subtitle = "Cadastrar cliente, sincronizar Google Sheets ou chamar no WhatsApp.",
+                    onClick = onSelectCrmLeads
+                )
+            )
+        }
+    }
     val planningEntries = buildList {
         add(
             QuickAddEntry(

@@ -561,7 +561,8 @@ private fun NexusAppRoot(
             onOpenTaskEditor = openTaskEditor,
             onOpenAppointmentEditor = openAppointmentEditor,
             onOpenEventEditor = openEventEditor,
-            onOpenTransactionDetail = openTransactionDetail
+            onOpenTransactionDetail = openTransactionDetail,
+            onOpenCrmLeads = { navigateToSubRoute(SubRoute.CrmLeads) }
         )
 
         if (showEditorDiscardDialog && activeEditor != ActiveEditor.None) {

@@ -135,4 +135,19 @@ object NotyrEventBudgetStore {
         next.remove(eventId)
         persist(next)
     }
+
+    fun replaceAllFromBackup(incoming: Map<String, NotyrEventBudgetDraft>) {
+        persist(incoming)
+    }
+
+    fun mergeAllFromBackup(incoming: Map<String, NotyrEventBudgetDraft>) {
+        if (incoming.isEmpty()) return
+        val next = _budgets.value.toMutableMap()
+        incoming.forEach { (eventId, draft) ->
+            if (!next.containsKey(eventId)) {
+                next[eventId] = draft
+            }
+        }
+        persist(next)
+    }
 }
