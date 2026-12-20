@@ -154,14 +154,16 @@ class NexusAiService(
         forceOffline: Boolean = false,
         contextOverride: AiPromptContext? = null,
         fetchCoverSuggestions: Boolean = true,
-        now: ZonedDateTime = ZonedDateTime.now(ZoneId.systemDefault())
+        now: ZonedDateTime = ZonedDateTime.now(ZoneId.systemDefault()),
+        image: AiInlineImage? = null
     ): AiAnalysisOutcome {
         val cleanPrompt = prompt.trim()
-        if (cleanPrompt.isEmpty()) {
+        val hasImage = image != null && image.base64Data.isNotBlank()
+        if (cleanPrompt.isEmpty() && !hasImage) {
             return AiAnalysisOutcome.Failure(
                 error = AiException(
                     kind = AiErrorKind.BAD_REQUEST,
-                    userMessage = "Digite uma frase para estruturar."
+                    userMessage = "Digite uma frase ou anexe um print para estruturar."
                 ),
                 canUseOfflineFallback = false
             )
@@ -177,6 +179,15 @@ class NexusAiService(
         }
 
         if (forceOffline) {
+            if (cleanPrompt.isEmpty()) {
+                return AiAnalysisOutcome.Failure(
+                    error = AiException(
+                        kind = AiErrorKind.BAD_REQUEST,
+                        userMessage = "A leitura de prints requer conexão com o Gemini. Digite um resumo curto para usar o modo offline."
+                    ),
+                    canUseOfflineFallback = false
+                )
+            }
             val offlinePlan = enrichEventCoversIfNeeded(
                 plan = GeminiSmartInputEngine.parseOfflineFallback(cleanPrompt, today, enrichedContext).copy(
                     notice = "Estruturado localmente no modo offline. Revise antes de salvar."
@@ -188,6 +199,15 @@ class NexusAiService(
 
         val savedKey = keyStore.getKey().orEmpty()
         if (savedKey.isBlank()) {
+            if (cleanPrompt.isEmpty() && hasImage) {
+                return AiAnalysisOutcome.Failure(
+                    error = AiException(
+                        kind = AiErrorKind.INVALID_API_KEY,
+                        userMessage = "Configure sua chave da API Gemini para ler prints e comprovantes automaticamente, ou digite um resumo."
+                    ),
+                    canUseOfflineFallback = false
+                )
+            }
             val offlinePlan = enrichEventCoversIfNeeded(
                 plan = GeminiSmartInputEngine.parseOfflineFallback(cleanPrompt, today, enrichedContext).copy(
                     notice = "Modo offline ativo (nenhuma chave Gemini configurada). Configure sua chave para usar o Gemini."
@@ -204,7 +224,8 @@ class NexusAiService(
                     apiKey = savedKey,
                     modelId = resolvedModelId,
                     context = enrichedContext,
-                    now = now
+                    now = now,
+                    image = image
                 )
             }
             AiAnalysisOutcome.Success(
@@ -212,7 +233,7 @@ class NexusAiService(
             )
         } catch (err: Throwable) {
             val mapped = geminiClient.classifyThrowable(err)
-            if (mapped.kind == AiErrorKind.NO_INTERNET) {
+            if (mapped.kind == AiErrorKind.NO_INTERNET && cleanPrompt.isNotEmpty()) {
                 val offlinePlan = GeminiSmartInputEngine.parseOfflineFallback(cleanPrompt, today, enrichedContext).copy(
                     notice = "Sem conexão com a internet. Estruturado localmente no modo offline."
                 )
@@ -220,7 +241,7 @@ class NexusAiService(
             } else {
                 AiAnalysisOutcome.Failure(
                     error = mapped,
-                    canUseOfflineFallback = true
+                    canUseOfflineFallback = cleanPrompt.isNotEmpty()
                 )
             }
         }

@@ -115,6 +115,11 @@ data class AiPromptContext(
     val personalMemoryText: String = ""
 )
 
+data class AiInlineImage(
+    val mimeType: String = "image/jpeg",
+    val base64Data: String
+)
+
 data class AiPersonalMemory(
     val enabled: Boolean = true,
     val allowExternalAssistant: Boolean = false,

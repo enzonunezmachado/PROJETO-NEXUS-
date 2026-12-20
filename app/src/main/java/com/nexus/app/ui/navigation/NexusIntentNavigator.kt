@@ -1,13 +1,24 @@
 package com.nexus.app.ui.navigation
 
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import com.nexus.app.data.ai.appfunctions.NexusAiDeepLink
 import com.nexus.app.data.ai.appfunctions.NexusAiLaunchRequest
+import com.nexus.app.data.ai.appfunctions.NexusShareTargetParser
 import com.nexus.app.domain.model.ReminderSourceType
 import com.nexus.app.notifications.NexusNotificationScheduler
 import com.nexus.app.ui.screens.finance.FinanceHubSegment
 import com.nexus.app.widgets.NexusWidgetNavigation
 import java.time.LocalDate
+
+@Suppress("DEPRECATION")
+private fun Intent.extractSharedStreamUri(): Uri? =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+    } else {
+        getParcelableExtra(Intent.EXTRA_STREAM) as? Uri
+    }
 
 internal fun handleIncomingNexusIntent(
     intent: Intent,
@@ -25,6 +36,21 @@ internal fun handleIncomingNexusIntent(
     onOpenAiSheet: (NexusAiLaunchRequest) -> Unit = {},
     onIntentConsumed: () -> Unit
 ) {
+    val shareRequest = NexusShareTargetParser.parse(
+        action = intent.action,
+        mimeType = intent.type,
+        sharedText = intent.getStringExtra(Intent.EXTRA_TEXT),
+        sharedSubject = intent.getStringExtra(Intent.EXTRA_SUBJECT),
+        sharedImageUri = intent.extractSharedStreamUri()?.toString()
+    )
+    if (shareRequest != null) {
+        navigateToSubRoute(SubRoute.None)
+        onClearEditor()
+        onOpenAiSheet(shareRequest)
+        onIntentConsumed()
+        return
+    }
+
     val aiDeepLink = NexusAiDeepLink.parse(intent.data)
     if (aiDeepLink != null) {
         navigateToSubRoute(SubRoute.None)

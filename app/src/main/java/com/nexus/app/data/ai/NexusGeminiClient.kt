@@ -155,7 +155,8 @@ class NexusGeminiClient(
         apiKey: String,
         modelId: String = defaultModelName,
         context: AiPromptContext = AiPromptContext(),
-        now: ZonedDateTime = ZonedDateTime.now(ZoneId.systemDefault())
+        now: ZonedDateTime = ZonedDateTime.now(ZoneId.systemDefault()),
+        image: AiInlineImage? = null
     ): SmartInputPlan = withContext(Dispatchers.IO) {
         val cleanKey = apiKey.trim()
         val cleanModel = modelId.trim().removePrefix("models/").ifEmpty { defaultModelName }
@@ -164,6 +165,9 @@ class NexusGeminiClient(
                 kind = AiErrorKind.INVALID_API_KEY,
                 userMessage = "Configure sua chave da API Gemini para usar a inteligência artificial na nuvem."
             )
+        }
+        val cleanPrompt = prompt.trim().ifEmpty {
+            "Analise a imagem anexada (comprovante PIX, cupom, print de conversa ou flyer de evento) e extraia os registros reais para o NOTYR sem inventar campos ausentes."
         }
         val systemText = buildStructuredInputSystemInstruction(now = now, context = context)
         val payload = buildJsonObject {
@@ -176,7 +180,15 @@ class NexusGeminiClient(
                 add(buildJsonObject {
                     put("role", "user")
                     put("parts", buildJsonArray {
-                        add(buildJsonObject { put("text", prompt.trim()) })
+                        if (image != null && image.base64Data.isNotBlank()) {
+                            add(buildJsonObject {
+                                put("inline_data", buildJsonObject {
+                                    put("mime_type", image.mimeType)
+                                    put("data", image.base64Data)
+                                })
+                            })
+                        }
+                        add(buildJsonObject { put("text", cleanPrompt) })
                     })
                 })
             })
