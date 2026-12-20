@@ -255,8 +255,7 @@ internal class NexusAiAgentEngine(
                     dueAt = action.previousDueAt,
                     hasDueTime = action.previousHasDueTime,
                     notes = task.notes,
-                    subtaskDrafts = null,
-                    reminderMinutesBefore = task.reminderMinutesBefore
+                    subtaskDrafts = null
                 ).map { "Data original da tarefa \"${task.title}\" restaurada." }
             }
             AiChatActionKind.CREATE_TASK -> {
