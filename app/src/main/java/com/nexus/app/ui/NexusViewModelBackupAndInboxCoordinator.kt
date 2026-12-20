@@ -2,15 +2,12 @@ package com.nexus.app.ui
 
 import com.nexus.app.data.backup.BackupImportMode
 import com.nexus.app.data.backup.BackupValidationResult
-import com.nexus.app.data.inbox.InboxConnectionTestResult
-import com.nexus.app.data.inbox.InboxRepository
 import com.nexus.app.data.market.MarketAlertRepository
 import com.nexus.app.data.market.MarketHistoryRepository
 import com.nexus.app.data.market.MarketQuoteRepository
 import com.nexus.app.data.market.MarketWatchlistRepository
 import com.nexus.app.data.repository.NexusRepository
 import com.nexus.app.domain.model.FactoryResetExternalState
-import com.nexus.app.domain.model.FactoryResetSummary
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,7 +20,6 @@ internal class NexusViewModelBackupAndInboxCoordinator(
     private val marketHistoryRepository: MarketHistoryRepository?,
     private val marketWatchlistRepository: MarketWatchlistRepository?,
     private val marketAlertRepository: MarketAlertRepository?,
-    private val inboxRepository: InboxRepository?,
     private val scope: CoroutineScope,
     private val emitMessage: (String) -> Unit
 ) {
@@ -193,24 +189,17 @@ internal class NexusViewModelBackupAndInboxCoordinator(
         if (_factoryResetState.value.isResetting) return
         scope.launch {
             _factoryResetState.value = FactoryResetUiState(isResetting = true)
-            val executeReset: suspend () -> Result<FactoryResetSummary> = {
-                repository.restoreFactoryDatabase {
-                    val clearedFavs = marketWatchlistRepository?.clearAllLocalData() ?: 0
-                    val clearedAlerts = marketAlertRepository?.clearAllLocalData() ?: 0
-                    marketQuoteRepository?.clearAllLocalData()
-                    marketHistoryRepository?.clearAllLocalData()
-                    val inboxCleared = inboxRepository?.resetLocalTrackingStateUnlocked() ?: false
-                    FactoryResetExternalState(
-                        clearedMarketFavoritesCount = clearedFavs,
-                        clearedMarketAlertsCount = clearedAlerts,
-                        marketCachesCleared = (marketQuoteRepository != null || marketHistoryRepository != null),
-                        inboxTrackingCleared = inboxCleared,
-                        preservedCredentials = inboxRepository?.hasSavedToken?.value ?: false,
-                        preservedInboxConfig = inboxRepository?.config?.value?.isConfigured ?: false
-                    )
-                }
+            val result = repository.restoreFactoryDatabase {
+                val clearedFavs = marketWatchlistRepository?.clearAllLocalData() ?: 0
+                val clearedAlerts = marketAlertRepository?.clearAllLocalData() ?: 0
+                marketQuoteRepository?.clearAllLocalData()
+                marketHistoryRepository?.clearAllLocalData()
+                FactoryResetExternalState(
+                    clearedMarketFavoritesCount = clearedFavs,
+                    clearedMarketAlertsCount = clearedAlerts,
+                    marketCachesCleared = (marketQuoteRepository != null || marketHistoryRepository != null)
+                )
             }
-            val result = inboxRepository?.withExclusiveOperationLock { executeReset() } ?: executeReset()
             result.onSuccess { summary ->
                 _factoryResetState.value = FactoryResetUiState(
                     isResetting = false,
@@ -235,83 +224,5 @@ internal class NexusViewModelBackupAndInboxCoordinator(
             lastSummary = null,
             lastError = null
         )
-    }
-
-    fun saveInboxConfig(
-        owner: String,
-        repo: String,
-        branch: String,
-        pathPrefix: String,
-        autoCheckEnabled: Boolean,
-        newTokenInput: String?
-    ) {
-        val inboxRepo = inboxRepository ?: return
-        inboxRepo.saveConfig(
-            owner = owner,
-            repo = repo,
-            branch = branch,
-            pathPrefix = pathPrefix,
-            autoCheckEnabled = autoCheckEnabled,
-            newTokenInput = newTokenInput
-        ).onSuccess {
-            emitMessage("Configuração da NEXUS-INBOX salva com segurança")
-        }.onFailure { err ->
-            emitMessage(err.message ?: "Não foi possível salvar a configuração da NEXUS-INBOX")
-        }
-    }
-
-    fun clearInboxToken() {
-        val inboxRepo = inboxRepository ?: return
-        inboxRepo.clearToken()
-        emitMessage("Token da NEXUS-INBOX removido do dispositivo")
-    }
-
-    fun testInboxConnection(pendingTokenOverride: String? = null) {
-        val inboxRepo = inboxRepository ?: return
-        scope.launch {
-            when (val res = inboxRepo.testConnection(pendingTokenOverride)) {
-                is InboxConnectionTestResult.Success ->
-                    emitMessage("Conexão OK: ${res.repoFullName} (${res.jsonFilesFound} JSON)")
-                is InboxConnectionTestResult.Failure ->
-                    emitMessage(res.message)
-            }
-        }
-    }
-
-    fun checkInboxNow() {
-        val inboxRepo = inboxRepository ?: return
-        scope.launch {
-            inboxRepo.checkInboxNow(fromBackgroundWorker = false)
-                .onSuccess { res ->
-                    if (res.hasNewActionableItems) {
-                        val total = res.combinedPreview.willCreateCount + res.combinedPreview.willUpdateCount
-                        emitMessage("$total operação(ões) pronta(s) para revisão")
-                    } else if (res.fileParseErrors.isNotEmpty()) {
-                        emitMessage("Verificação concluída com ${res.fileParseErrors.size} alerta(s) de leitura")
-                    } else {
-                        emitMessage("Nenhuma operação nova pendente na NEXUS-INBOX")
-                    }
-                }
-                .onFailure { err ->
-                    emitMessage(err.message ?: "Não foi possível consultar a NEXUS-INBOX")
-                }
-        }
-    }
-
-    fun confirmInboxImport() {
-        val inboxRepo = inboxRepository ?: return
-        scope.launch {
-            inboxRepo.confirmAndImportPending()
-                .onSuccess { entry -> emitMessage(entry.summaryHeadline) }
-                .onFailure { err -> emitMessage(err.message ?: "Erro ao aplicar alterações da NEXUS-INBOX") }
-        }
-    }
-
-    fun discardInboxPreview() {
-        inboxRepository?.discardPendingPreview()
-    }
-
-    fun dismissInboxLastSummary() {
-        inboxRepository?.clearLastUpdateLogBanner()
     }
 }

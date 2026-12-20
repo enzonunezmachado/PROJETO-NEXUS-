@@ -29,7 +29,6 @@ sealed interface SubRoute {
     data object GlobalSearch : SubRoute
     data object Settings : SubRoute
     data object Backup : SubRoute
-    data object InboxBridge : SubRoute
     data object Diagnostics : SubRoute
     data class RoutineAssistant(val initialTabIndex: Int = 0) : SubRoute
     data class Planning(val initialGoalId: String? = null) : SubRoute
@@ -53,7 +52,6 @@ internal fun SubRoute.toBackSubRouteKind(): BackSubRouteKind = when (this) {
     SubRoute.WidgetsHub,
     SubRoute.Settings,
     SubRoute.Backup,
-    SubRoute.InboxBridge,
     SubRoute.CrmLeads,
     SubRoute.Diagnostics -> BackSubRouteKind.MORE_CHILD_SUBROUTE
 }

@@ -408,19 +408,13 @@ data class FactoryResetSummary(
     val clearedMarketFavoritesCount: Int,
     val clearedMarketAlertsCount: Int,
     val marketCachesCleared: Boolean,
-    val inboxTrackingCleared: Boolean,
-    val preservedCredentials: Boolean,
-    val preservedInboxConfig: Boolean,
     val restoredDefaultCategoriesCount: Int
 )
 
 data class FactoryResetExternalState(
     val clearedMarketFavoritesCount: Int = 0,
     val clearedMarketAlertsCount: Int = 0,
-    val marketCachesCleared: Boolean = false,
-    val inboxTrackingCleared: Boolean = false,
-    val preservedCredentials: Boolean = true,
-    val preservedInboxConfig: Boolean = true
+    val marketCachesCleared: Boolean = false
 )
 
 data class GlobalSearchResults(

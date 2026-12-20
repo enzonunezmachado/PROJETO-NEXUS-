@@ -163,6 +163,7 @@ fun HomeScreen(
                                         showDate = block.showPrimaryDetail,
                                         quoteSelection = if (showMergedQuote) snapshot.dailyQuoteSelection else null,
                                         showQuoteAuthor = quoteBlockConfig?.showPrimaryDetail ?: true,
+                                        useSubtleColor = useSubtleColor,
                                         onOpenQuoteLibrary = onOpenQuoteLibrary,
                                         onCustomize = onOpenCustomizeDashboard
                                     )

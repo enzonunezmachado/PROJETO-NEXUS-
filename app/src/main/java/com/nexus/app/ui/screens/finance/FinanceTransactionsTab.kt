@@ -16,8 +16,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -144,7 +144,7 @@ internal fun TransactionsTabContent(
                                         onClick = { showFilterSheet = true }
                                     ) {
                                         Icon(
-                                            Icons.Outlined.FilterList,
+                                            Icons.Outlined.Tune,
                                             contentDescription = "Filtros",
                                             modifier = Modifier.size(16.dp),
                                             tint = if (activeFilterCount > 0) palette.background else palette.textPrimary

@@ -315,9 +315,6 @@ internal class RepositoryQueryObservers(
 
     fun observeAuditHistory(): Flow<List<AuditHistoryEntity>> = auditHistoryDao.observeLatest()
 
-    fun observeInboxImportLogs(): Flow<List<AuditHistoryEntity>> =
-        auditHistoryDao.observeLatestByEntityType(NexusRepository.AUDIT_ENTITY_INBOX_IMPORT_LOG, limit = 50)
-
     fun observeMonthlyFinanceDashboard(monthFlow: Flow<YearMonth>): Flow<MonthlyFinanceDashboardData> =
         combine(
             observeSettings(),

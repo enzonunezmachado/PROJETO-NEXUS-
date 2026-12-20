@@ -159,9 +159,6 @@ internal class RepositoryBackupAndIngestionDelegate(
                 clearedMarketFavoritesCount = externalOutcome.clearedMarketFavoritesCount,
                 clearedMarketAlertsCount = externalOutcome.clearedMarketAlertsCount,
                 marketCachesCleared = externalOutcome.marketCachesCleared,
-                inboxTrackingCleared = externalOutcome.inboxTrackingCleared,
-                preservedCredentials = externalOutcome.preservedCredentials,
-                preservedInboxConfig = externalOutcome.preservedInboxConfig,
                 restoredDefaultCategoriesCount = restoredCategories.size
             )
         }
@@ -238,15 +235,5 @@ internal class RepositoryBackupAndIngestionDelegate(
                 }
                 result
             }
-        }
-
-    suspend fun recordInboxImportLog(batchId: String, serializedSummaryJson: String): Result<Unit> =
-        core.safeDbCall("Histórico NEXUS-INBOX") {
-            core.recordAudit(
-                entityType = NexusRepository.AUDIT_ENTITY_INBOX_IMPORT_LOG,
-                entityId = batchId,
-                action = "IMPORT_CONFIRMED",
-                summary = serializedSummaryJson
-            )
         }
 }

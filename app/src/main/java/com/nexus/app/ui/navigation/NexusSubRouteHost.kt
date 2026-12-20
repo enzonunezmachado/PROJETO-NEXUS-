@@ -11,10 +11,6 @@ import com.nexus.app.data.db.entity.QuoteEntity
 import com.nexus.app.data.db.entity.ReminderEntity
 import com.nexus.app.data.db.entity.RoutineAssistantSettingsEntity
 import com.nexus.app.data.db.entity.SettingsEntity
-import com.nexus.app.data.inbox.InboxConfig
-import com.nexus.app.data.inbox.InboxConnectionTestResult
-import com.nexus.app.data.inbox.InboxPendingCheckResult
-import com.nexus.app.data.inbox.InboxUpdateLogEntry
 import com.nexus.app.domain.model.DailyBriefingSnapshot
 import com.nexus.app.domain.model.DashboardSnapshot
 import com.nexus.app.domain.model.DatabaseTableCounts
@@ -33,7 +29,6 @@ import com.nexus.app.ui.GoalsFilterState
 import com.nexus.app.ui.NexusViewModel
 import com.nexus.app.ui.screens.DashboardCustomizationScreen
 import com.nexus.app.ui.screens.MarketTickerConfigScreen
-import com.nexus.app.ui.screens.NexusInboxScreen
 import com.nexus.app.ui.screens.QuoteLibraryScreen
 import com.nexus.app.ui.screens.crm.NotyrCrmScreen
 import com.nexus.app.ui.screens.finance.FinanceHubSegment
@@ -78,13 +73,6 @@ internal fun NexusSubRouteHost(
     marketHistoryStates: Map<String, Map<MarketHistoryRange, MarketHistoryUiState>>,
     marketFavoriteCodes: List<String>,
     marketAlerts: List<MarketPriceAlert>,
-    inboxConfig: InboxConfig,
-    inboxHasToken: Boolean,
-    inboxIsBusy: Boolean,
-    inboxPendingCheck: InboxPendingCheckResult?,
-    inboxLastConnectionTest: InboxConnectionTestResult?,
-    inboxLastUpdateLog: InboxUpdateLogEntry?,
-    inboxUpdateLogs: List<InboxUpdateLogEntry>,
     navigateToSubRoute: (SubRoute) -> Unit,
     popSubRoute: () -> Unit,
     onSelectMainTab: (MainTab) -> Unit,
@@ -108,7 +96,6 @@ internal fun NexusSubRouteHost(
             onOpenSearch = { navigateToSubRoute(SubRoute.GlobalSearch) },
             onOpenSettings = { navigateToSubRoute(SubRoute.Settings) },
             onOpenBackup = { navigateToSubRoute(SubRoute.Backup) },
-            onOpenInboxBridge = { navigateToSubRoute(SubRoute.InboxBridge) },
             onOpenCrmLeads = { navigateToSubRoute(SubRoute.CrmLeads) },
             onOpenDiagnostics = { navigateToSubRoute(SubRoute.Diagnostics) },
             onBack = popSubRoute,
@@ -299,24 +286,6 @@ internal fun NexusSubRouteHost(
             onConfirmMerge = viewModel::confirmMergeBackup,
             onDismissDialogs = viewModel::dismissBackupDialogs,
             onLogError = viewModel::logUiError,
-            modifier = modifier
-        )
-        SubRoute.InboxBridge -> NexusInboxScreen(
-            config = inboxConfig,
-            hasSavedToken = inboxHasToken,
-            isBusy = inboxIsBusy,
-            pendingCheck = inboxPendingCheck,
-            lastConnectionTest = inboxLastConnectionTest,
-            lastUpdateLog = inboxLastUpdateLog,
-            updateLogs = inboxUpdateLogs,
-            onBack = popSubRoute,
-            onSaveConfig = viewModel::saveInboxConfig,
-            onClearToken = viewModel::clearInboxToken,
-            onTestConnection = viewModel::testInboxConnection,
-            onCheckInboxNow = viewModel::checkInboxNow,
-            onConfirmImport = viewModel::confirmInboxImport,
-            onDiscardPreview = viewModel::discardInboxPreview,
-            onDismissLastSummary = viewModel::dismissInboxLastSummary,
             modifier = modifier
         )
         SubRoute.CrmLeads -> NotyrCrmScreen(

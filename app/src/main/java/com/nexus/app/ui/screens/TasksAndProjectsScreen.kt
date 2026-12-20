@@ -25,10 +25,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.TaskAlt
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -189,7 +189,7 @@ fun TasksAndProjectsScreen(
                         onClick = { showFilterSheet = true }
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.FilterList,
+                            imageVector = Icons.Outlined.Tune,
                             contentDescription = "Filtros",
                             modifier = Modifier.size(16.dp),
                             tint = if (activeFilterCount > 0) palette.background else palette.textPrimary

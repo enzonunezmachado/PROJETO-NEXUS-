@@ -61,7 +61,6 @@ internal fun handleIncomingNexusIntent(
     }
 
     val openRoutine = intent.getBooleanExtra(NexusNotificationScheduler.EXTRA_OPEN_ROUTINE, false)
-    val openInbox = intent.getBooleanExtra(NexusNotificationScheduler.EXTRA_OPEN_INBOX, false)
     val marketAssetCode = intent.getStringExtra(NexusNotificationScheduler.EXTRA_MARKET_ASSET_CODE)
     val sourceTypeRaw = intent.getStringExtra(NexusNotificationScheduler.EXTRA_SOURCE_TYPE)
     val sourceId = intent.getStringExtra(NexusNotificationScheduler.EXTRA_SOURCE_ID)
@@ -81,11 +80,6 @@ internal fun handleIncomingNexusIntent(
     if (!marketAssetCode.isNullOrBlank()) {
         navigateToSubRoute(SubRoute.None)
         navigateToSubRoute(SubRoute.MarketAssetDetail(marketAssetCode))
-        onIntentConsumed()
-    } else if (openInbox) {
-        navigateToSubRoute(SubRoute.None)
-        navigateToSubRoute(SubRoute.MoreMenu)
-        navigateToSubRoute(SubRoute.InboxBridge)
         onIntentConsumed()
     } else if (openRoutine || sourceType == ReminderSourceType.ROUTINE_MORNING || sourceType == ReminderSourceType.ROUTINE_NIGHT) {
         val tabIdx = if (sourceType == ReminderSourceType.ROUTINE_NIGHT) 1 else 0

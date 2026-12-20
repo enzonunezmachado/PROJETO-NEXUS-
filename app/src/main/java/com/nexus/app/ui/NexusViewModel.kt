@@ -25,11 +25,6 @@ import com.nexus.app.data.db.entity.ScheduleChecklistItemEntity
 import com.nexus.app.data.db.entity.SettingsEntity
 import com.nexus.app.data.db.entity.SubtaskEntity
 import com.nexus.app.data.db.entity.TaskRecurrenceEntity
-import com.nexus.app.data.inbox.InboxConfig
-import com.nexus.app.data.inbox.InboxConnectionTestResult
-import com.nexus.app.data.inbox.InboxPendingCheckResult
-import com.nexus.app.data.inbox.InboxRepository
-import com.nexus.app.data.inbox.InboxUpdateLogEntry
 import com.nexus.app.data.market.MarketAlertRepository
 import com.nexus.app.data.market.MarketHistoryRepository
 import com.nexus.app.data.market.MarketQuoteRepository
@@ -95,8 +90,7 @@ class NexusViewModel(
     private val marketQuoteRepository: MarketQuoteRepository? = null,
     private val marketHistoryRepository: MarketHistoryRepository? = null,
     private val marketWatchlistRepository: MarketWatchlistRepository? = null,
-    private val marketAlertRepository: MarketAlertRepository? = null,
-    private val inboxRepository: InboxRepository? = null
+    private val marketAlertRepository: MarketAlertRepository? = null
 ) : ViewModel() {
 
     private val _snackbarEvents = MutableSharedFlow<String>(extraBufferCapacity = 16)
@@ -116,13 +110,6 @@ class NexusViewModel(
 
     private val _globalSearchQuery = MutableStateFlow("")
     val globalSearchQuery: StateFlow<String> = _globalSearchQuery.asStateFlow()
-
-    val inboxConfig: StateFlow<InboxConfig> = inboxRepository?.config ?: MutableStateFlow(InboxConfig())
-    val inboxHasToken: StateFlow<Boolean> = inboxRepository?.hasSavedToken ?: MutableStateFlow(false)
-    val inboxIsBusy: StateFlow<Boolean> = inboxRepository?.isBusy ?: MutableStateFlow(false)
-    val inboxPendingCheck: StateFlow<InboxPendingCheckResult?> = inboxRepository?.pendingCheck ?: MutableStateFlow(null)
-    val inboxLastConnectionTest: StateFlow<InboxConnectionTestResult?> = inboxRepository?.lastConnectionTest ?: MutableStateFlow(null)
-    val inboxLastUpdateLog: StateFlow<InboxUpdateLogEntry?> = inboxRepository?.lastUpdateLog ?: MutableStateFlow(null)
 
     val usdBrlQuoteState: StateFlow<MarketQuoteUiState> = marketQuoteRepository?.usdBrlState ?: MutableStateFlow(MarketQuoteUiState())
     val marketQuoteStates: StateFlow<Map<String, MarketQuoteUiState>> = marketQuoteRepository?.quoteStates ?: MutableStateFlow(emptyMap())
@@ -146,7 +133,6 @@ class NexusViewModel(
         marketHistoryRepository = marketHistoryRepository,
         marketWatchlistRepository = marketWatchlistRepository,
         marketAlertRepository = marketAlertRepository,
-        inboxRepository = inboxRepository,
         scope = viewModelScope,
         emitMessage = ::emitMessage
     )
@@ -195,7 +181,6 @@ class NexusViewModel(
     val budgets: StateFlow<List<BudgetProgress>> = streams.budgets
     val financialGoals: StateFlow<List<FinancialGoalEntity>> = streams.financialGoals
     val auditHistory: StateFlow<List<AuditHistoryEntity>> = streams.auditHistory
-    val inboxUpdateLogs: StateFlow<List<InboxUpdateLogEntry>> = streams.inboxUpdateLogs
     val routineSettings: StateFlow<RoutineAssistantSettingsEntity> = streams.routineSettings
     val reminders: StateFlow<List<ReminderEntity>> = streams.reminders
     val briefingHistory: StateFlow<List<BriefingHistoryEntity>> = streams.briefingHistory
@@ -477,15 +462,6 @@ class NexusViewModel(
         marketAndRoutineCoordinator.toggleMarketAlertActive(alertId, assetCode, active)
     fun deleteMarketAlert(alertId: String) = marketAndRoutineCoordinator.deleteMarketAlert(alertId)
 
-    fun saveInboxConfig(owner: String, repo: String, branch: String, pathPrefix: String, autoCheckEnabled: Boolean, newTokenInput: String?) =
-        backupCoordinator.saveInboxConfig(owner, repo, branch, pathPrefix, autoCheckEnabled, newTokenInput)
-    fun clearInboxToken() = backupCoordinator.clearInboxToken()
-    fun testInboxConnection(pendingTokenOverride: String? = null) = backupCoordinator.testInboxConnection(pendingTokenOverride)
-    fun checkInboxNow() = backupCoordinator.checkInboxNow()
-    fun confirmInboxImport() = backupCoordinator.confirmInboxImport()
-    fun discardInboxPreview() = backupCoordinator.discardInboxPreview()
-    fun dismissInboxLastSummary() = backupCoordinator.dismissInboxLastSummary()
-
     fun triggerFactoryReset() = backupCoordinator.triggerFactoryReset()
     fun dismissFactoryResetFeedback() = backupCoordinator.dismissFactoryResetFeedback()
 
@@ -501,8 +477,7 @@ class NexusViewModel(
         private val marketQuoteRepository: MarketQuoteRepository? = null,
         private val marketHistoryRepository: MarketHistoryRepository? = null,
         private val marketWatchlistRepository: MarketWatchlistRepository? = null,
-        private val marketAlertRepository: MarketAlertRepository? = null,
-        private val inboxRepository: InboxRepository? = null
+        private val marketAlertRepository: MarketAlertRepository? = null
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -512,8 +487,7 @@ class NexusViewModel(
                 marketQuoteRepository = marketQuoteRepository,
                 marketHistoryRepository = marketHistoryRepository,
                 marketWatchlistRepository = marketWatchlistRepository,
-                marketAlertRepository = marketAlertRepository,
-                inboxRepository = inboxRepository
+                marketAlertRepository = marketAlertRepository
             ) as T
         }
     }

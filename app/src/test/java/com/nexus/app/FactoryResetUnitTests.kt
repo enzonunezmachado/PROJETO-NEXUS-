@@ -6,17 +6,6 @@ import com.nexus.app.data.db.entity.CategoryEntity
 import com.nexus.app.data.db.entity.PersonalizationSettingsEntity
 import com.nexus.app.data.db.entity.RoutineAssistantSettingsEntity
 import com.nexus.app.data.db.entity.SettingsEntity
-import com.nexus.app.data.inbox.InboxConfig
-import com.nexus.app.data.inbox.InboxConfigStorage
-import com.nexus.app.data.inbox.InboxConnectionTestResult
-import com.nexus.app.data.inbox.InboxIngestionPort
-import com.nexus.app.data.inbox.InboxRemoteDataSource
-import com.nexus.app.data.inbox.InboxRemoteFile
-import com.nexus.app.data.inbox.InboxRepository
-import com.nexus.app.data.inbox.InboxTokenStore
-import com.nexus.app.data.ingestion.StructuredBatchPreview
-import com.nexus.app.data.ingestion.StructuredBatchResult
-import com.nexus.app.data.ingestion.StructuredInputEnvelope
 import com.nexus.app.data.market.FailureReason
 import com.nexus.app.data.market.FileMarketHistoryStore
 import com.nexus.app.data.market.MarketAlertRepository
@@ -49,9 +38,6 @@ import com.nexus.app.domain.model.NexusDateFormat
 import com.nexus.app.domain.model.QuoteModality
 import com.nexus.app.domain.model.QuoteTrend
 import com.nexus.app.ui.FactoryResetUiState
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -63,7 +49,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import java.nio.file.Files
-import java.util.concurrent.atomic.AtomicInteger
 
 class FactoryResetUnitTests {
 
@@ -118,44 +103,6 @@ class FactoryResetUnitTests {
             range: MarketHistoryRange
         ): RemoteHistoryFetchResult =
             RemoteHistoryFetchResult.Failure(FailureReason.NETWORK_UNAVAILABLE, detail = "offline")
-    }
-
-    private class InMemoryInboxConfigStorage : InboxConfigStorage {
-        var cfg = InboxConfig()
-        val keys = linkedSetOf<String>()
-        var fingerprint: String? = null
-        override fun loadConfig(): InboxConfig = cfg
-        override fun saveConfig(config: InboxConfig) { cfg = config }
-        override fun getProcessedFileVersionKeys(): Set<String> = keys.toSet()
-        override fun addProcessedFileVersionKeys(keys: Set<String>) { this.keys.addAll(keys) }
-        override fun clearProcessedFileVersionKeys() { keys.clear() }
-        override fun getLastNotifiedFingerprint(): String? = fingerprint
-        override fun setLastNotifiedFingerprint(fingerprint: String?) { this.fingerprint = fingerprint }
-    }
-
-    private class InMemoryInboxTokenStore(private var token: String? = null) : InboxTokenStore {
-        override fun hasToken(): Boolean = !token.isNullOrBlank()
-        override fun getToken(): String? = token
-        override fun saveToken(token: String) { this.token = token }
-        override fun clearToken() { this.token = null }
-    }
-
-    private class NoopInboxRemote : InboxRemoteDataSource {
-        override suspend fun testConnection(config: InboxConfig, token: String): InboxConnectionTestResult =
-            InboxConnectionTestResult.Failure("offline")
-        override suspend fun listInboxJsonFiles(config: InboxConfig, token: String): Result<List<InboxRemoteFile>> =
-            Result.failure(IllegalStateException("offline"))
-        override suspend fun downloadFileRawContent(config: InboxConfig, file: InboxRemoteFile, token: String): Result<String> =
-            Result.failure(IllegalStateException("offline"))
-    }
-
-    private class NoopInboxPort : InboxIngestionPort {
-        override suspend fun previewInboxEnvelope(envelope: StructuredInputEnvelope): Result<StructuredBatchPreview> =
-            Result.failure(IllegalStateException("noop"))
-        override suspend fun applyInboxEnvelope(envelope: StructuredInputEnvelope): Result<StructuredBatchResult> =
-            Result.failure(IllegalStateException("noop"))
-        override suspend fun recordInboxImportLog(batchId: String, serializedSummaryJson: String): Result<Unit> =
-            Result.success(Unit)
     }
 
     // 1. Default factory categories contain exact 4 general + 12 financial categories = 16 total
@@ -300,71 +247,7 @@ class FactoryResetUnitTests {
         }
     }
 
-    // 7. InboxRepository.resetLocalTrackingPreservingCredentials clears tracking while preserving PAT & coordinates
-    @Test
-    fun `InboxRepository resetLocalTrackingPreservingCredentials wipes tracking and preserves PAT and config`() = runBlocking {
-        val cfgStore = InMemoryInboxConfigStorage()
-        cfgStore.cfg = InboxConfig(
-            owner = "enzo",
-            repo = "NEXUS-INBOX",
-            branch = "main",
-            pathPrefix = "inbox",
-            autoCheckEnabled = true
-        )
-        cfgStore.keys.add("inbox/2026-11-27.json#sha1")
-        cfgStore.fingerprint = "fp-123"
-        val tokenStore = InMemoryInboxTokenStore("pat_secret_123")
-        val repo = InboxRepository(
-            configStorage = cfgStore,
-            tokenStore = tokenStore,
-            remoteDataSource = NoopInboxRemote(),
-            nexusRepository = NoopInboxPort(),
-            clockMillis = { t0 }
-        )
-
-        val cleared = repo.resetLocalTrackingPreservingCredentials()
-        assertTrue(cleared)
-        assertTrue(repo.hasSavedToken.value)
-        assertTrue(repo.config.value.isConfigured)
-        assertTrue(cfgStore.keys.isEmpty())
-        assertNull(cfgStore.fingerprint)
-        assertEquals("pat_secret_123", tokenStore.getToken())
-        assertEquals("enzo", repo.config.value.owner)
-        assertEquals("NEXUS-INBOX", repo.config.value.repo)
-        assertEquals("main", repo.config.value.branch)
-        assertEquals("inbox", repo.config.value.pathPrefix)
-        assertTrue(repo.config.value.autoCheckEnabled)
-    }
-
-    // 8. InboxRepository.withExclusiveOperationLock serializes reset against concurrent inbox operations
-    @Test
-    fun `InboxRepository withExclusiveOperationLock serializes concurrent executions cleanly`() = runBlocking {
-        val repo = InboxRepository(
-            configStorage = InMemoryInboxConfigStorage(),
-            tokenStore = InMemoryInboxTokenStore(),
-            remoteDataSource = NoopInboxRemote(),
-            nexusRepository = NoopInboxPort(),
-            clockMillis = { t0 }
-        )
-        val activeCount = AtomicInteger(0)
-        val maxConcurrent = AtomicInteger(0)
-
-        (1..5).map { idx ->
-            async {
-                repo.withExclusiveOperationLock {
-                    val nowActive = activeCount.incrementAndGet()
-                    maxConcurrent.updateAndGet { prev -> maxOf(prev, nowActive) }
-                    delay(10L)
-                    activeCount.decrementAndGet()
-                    idx
-                }
-            }
-        }.awaitAll()
-
-        assertEquals(1, maxConcurrent.get())
-    }
-
-    // 9. Database version and table count parity remain synchronized (28 tables at v9 / backup v9)
+    // 7. Database version and table count parity remain synchronized (28 tables at v9 / backup v9)
     @Test
     fun `NexusDatabase version 9 exposes 28 tables matching FactoryReset table model`() {
         assertEquals(9, NexusDatabase.DATABASE_VERSION)
@@ -374,19 +257,15 @@ class FactoryResetUnitTests {
             clearedMarketFavoritesCount = 2,
             clearedMarketAlertsCount = 1,
             marketCachesCleared = true,
-            inboxTrackingCleared = true,
-            preservedCredentials = true,
-            preservedInboxConfig = true,
             restoredDefaultCategoriesCount = 16
         )
-        assertTrue(summary.preservedCredentials)
-        assertTrue(summary.preservedInboxConfig)
+        assertTrue(summary.marketCachesCleared)
         assertEquals(16, summary.restoredDefaultCategoriesCount)
         val uiState = FactoryResetUiState(isResetting = false, lastSummary = summary, lastError = null)
         assertNotNull(uiState.lastSummary)
     }
 
-    // 10. Transactional rollback pattern preserves pre-reset state & skips notification cancellation on failure
+    // 8. Transactional rollback pattern preserves pre-reset state & skips notification cancellation on failure
     @Test
     fun `simulated transactional reset failure rolls back state and does not cancel notifications`() = runBlocking {
         val dbMutex = Mutex()
@@ -395,8 +274,7 @@ class FactoryResetUnitTests {
         val externalState = FactoryResetExternalState(
             clearedMarketFavoritesCount = 0,
             clearedMarketAlertsCount = 0,
-            marketCachesCleared = false,
-            inboxTrackingCleared = false
+            marketCachesCleared = false
         )
 
         val result = runCatching {

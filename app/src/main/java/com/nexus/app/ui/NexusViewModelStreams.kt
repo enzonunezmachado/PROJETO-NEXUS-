@@ -15,8 +15,6 @@ import com.nexus.app.data.db.entity.RoutineAssistantSettingsEntity
 import com.nexus.app.data.db.entity.ScheduleChecklistItemEntity
 import com.nexus.app.data.db.entity.SettingsEntity
 import com.nexus.app.data.db.entity.TaskRecurrenceEntity
-import com.nexus.app.data.inbox.InboxSummaryFormatter
-import com.nexus.app.data.inbox.InboxUpdateLogEntry
 import com.nexus.app.data.repository.NexusRepository
 import com.nexus.app.domain.model.BudgetProgress
 import com.nexus.app.domain.model.CardWithStatements
@@ -119,10 +117,6 @@ internal class NexusViewModelStreams(
         .stateIn(scope, subscribed, emptyList())
 
     val auditHistory: StateFlow<List<AuditHistoryEntity>> = repository.observeAuditHistory()
-        .stateIn(scope, subscribed, emptyList())
-
-    val inboxUpdateLogs: StateFlow<List<InboxUpdateLogEntry>> = repository.observeInboxImportLogs()
-        .map { entries -> entries.mapNotNull { InboxSummaryFormatter.decodeAuditEntry(it) } }
         .stateIn(scope, subscribed, emptyList())
 
     val routineSettings: StateFlow<RoutineAssistantSettingsEntity> = repository.observeRoutineSettings()

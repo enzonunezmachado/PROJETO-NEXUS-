@@ -45,6 +45,7 @@ internal fun GreetingBlock(
     showDate: Boolean,
     quoteSelection: DailyQuoteSelection?,
     showQuoteAuthor: Boolean,
+    useSubtleColor: Boolean = false,
     onOpenQuoteLibrary: () -> Unit,
     onCustomize: () -> Unit
 ) {
@@ -85,7 +86,7 @@ internal fun GreetingBlock(
                 Icon(
                     imageVector = Icons.Outlined.DashboardCustomize,
                     contentDescription = "Personalizar dashboard",
-                    tint = palette.textPrimary,
+                    tint = if (useSubtleColor) palette.info else palette.textPrimary,
                     modifier = Modifier.size(18.dp)
                 )
             }

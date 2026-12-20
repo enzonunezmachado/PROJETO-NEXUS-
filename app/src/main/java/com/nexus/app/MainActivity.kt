@@ -101,8 +101,7 @@ class MainActivity : ComponentActivity() {
                     marketQuoteRepository = appContainer.marketQuoteRepository,
                     marketHistoryRepository = appContainer.marketHistoryRepository,
                     marketWatchlistRepository = appContainer.marketWatchlistRepository,
-                    marketAlertRepository = appContainer.marketAlertRepository,
-                    inboxRepository = appContainer.inboxRepository
+                    marketAlertRepository = appContainer.marketAlertRepository
                 )
             )
             val incomingIntent by incomingIntentFlow.collectAsStateWithLifecycle()
@@ -175,13 +174,6 @@ private fun NexusAppRoot(
     val allPersonalGoals by viewModel.allPersonalGoals.collectAsStateWithLifecycle()
     val filteredPersonalGoals by viewModel.filteredPersonalGoals.collectAsStateWithLifecycle()
     val goalsFilter by viewModel.goalsFilter.collectAsStateWithLifecycle()
-    val inboxConfig by viewModel.inboxConfig.collectAsStateWithLifecycle()
-    val inboxHasToken by viewModel.inboxHasToken.collectAsStateWithLifecycle()
-    val inboxIsBusy by viewModel.inboxIsBusy.collectAsStateWithLifecycle()
-    val inboxPendingCheck by viewModel.inboxPendingCheck.collectAsStateWithLifecycle()
-    val inboxLastConnectionTest by viewModel.inboxLastConnectionTest.collectAsStateWithLifecycle()
-    val inboxLastUpdateLog by viewModel.inboxLastUpdateLog.collectAsStateWithLifecycle()
-    val inboxUpdateLogs by viewModel.inboxUpdateLogs.collectAsStateWithLifecycle()
 
     val visualPrefs by NexusVisualPreferencesStore.state.collectAsStateWithLifecycle()
     val systemDark = isSystemInDarkTheme()
@@ -449,13 +441,6 @@ private fun NexusAppRoot(
                         marketHistoryStates = marketHistoryStates,
                         marketFavoriteCodes = marketFavoriteCodes,
                         marketAlerts = marketAlerts,
-                        inboxConfig = inboxConfig,
-                        inboxHasToken = inboxHasToken,
-                        inboxIsBusy = inboxIsBusy,
-                        inboxPendingCheck = inboxPendingCheck,
-                        inboxLastConnectionTest = inboxLastConnectionTest,
-                        inboxLastUpdateLog = inboxLastUpdateLog,
-                        inboxUpdateLogs = inboxUpdateLogs,
                         navigateToSubRoute = navigateToSubRoute,
                         popSubRoute = popSubRoute,
                         onSelectMainTab = { currentTab = it },

@@ -32,7 +32,6 @@ import com.nexus.app.data.db.entity.SubtaskEntity
 import com.nexus.app.data.db.entity.TaskEntity
 import com.nexus.app.data.db.entity.TaskRecurrenceEntity
 import com.nexus.app.data.db.entity.TransactionEntity
-import com.nexus.app.data.inbox.InboxIngestionPort
 import com.nexus.app.data.ingestion.RoomStructuredInputGateway
 import com.nexus.app.data.ingestion.StructuredBatchPreview
 import com.nexus.app.data.ingestion.StructuredBatchResult
@@ -98,7 +97,7 @@ class NexusRepository(
     backupManager: BackupManager,
     notificationScheduler: NexusNotificationScheduler? = null,
     onDataChanged: (suspend () -> Unit)? = null
-) : InboxIngestionPort {
+) {
 
     private val core = RepositoryCore(database, notificationScheduler, onDataChanged)
     private val queries = RepositoryQueryObservers(database, core)
@@ -158,7 +157,6 @@ class NexusRepository(
         queries.observeBudgetProgress(yearMonth)
     fun observeFinancialGoals(): Flow<List<FinancialGoalEntity>> = queries.observeFinancialGoals()
     fun observeAuditHistory(): Flow<List<AuditHistoryEntity>> = queries.observeAuditHistory()
-    fun observeInboxImportLogs(): Flow<List<AuditHistoryEntity>> = queries.observeInboxImportLogs()
     fun observeMonthlyFinanceDashboard(monthFlow: Flow<YearMonth>): Flow<MonthlyFinanceDashboardData> =
         queries.observeMonthlyFinanceDashboard(monthFlow)
     fun observeFinanceSummary(): Flow<FinanceSummary> = queries.observeFinanceSummary()
@@ -520,12 +518,6 @@ class NexusRepository(
         envelope: StructuredInputEnvelope,
         atomicBatch: Boolean = false
     ): Result<StructuredBatchResult> = backupAndIngestion.processStructuredInputEnvelope(envelope, atomicBatch)
-    override suspend fun previewInboxEnvelope(envelope: StructuredInputEnvelope): Result<StructuredBatchPreview> =
-        previewStructuredInputEnvelope(envelope)
-    override suspend fun applyInboxEnvelope(envelope: StructuredInputEnvelope): Result<StructuredBatchResult> =
-        processStructuredInputEnvelope(envelope, atomicBatch = false)
-    override suspend fun recordInboxImportLog(batchId: String, serializedSummaryJson: String): Result<Unit> =
-        backupAndIngestion.recordInboxImportLog(batchId, serializedSummaryJson)
     suspend fun logError(source: String, throwable: Throwable) = core.logError(source, throwable)
     suspend fun clearErrorLogs(): Result<Unit> = core.clearErrorLogs()
 
@@ -622,8 +614,6 @@ class NexusRepository(
         personalizationAndGoals.linkProjectToGoal(projectId, goalId)
 
     companion object {
-        const val AUDIT_ENTITY_INBOX_IMPORT_LOG = "INBOX_IMPORT_LOG"
-
         fun defaultDashboardBlocks(): List<DashboardBlockConfig> = defaultDashboardBlocksImpl()
 
         fun computeMonthlyTaskDistribution(

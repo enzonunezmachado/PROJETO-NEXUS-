@@ -491,13 +491,13 @@ fun SettingsScreen(
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Apaga todos os dados locais do aparelho (tarefas, compromissos, eventos, checklists, projetos, metas, financeiro, lembretes, séries recorrentes, frases, favoritos/alertas do Mercado e rastreamento local da NEXUS-INBOX) e recria a base inicial de fábrica.",
+                        text = "Apaga todos os dados locais do aparelho (tarefas, compromissos, eventos, checklists, projetos, metas, financeiro, lembretes, séries recorrentes, frases e favoritos/alertas do Mercado) e recria a base inicial de fábrica.",
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.textSecondary
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Preserva: instalação do app, repositório remoto GitHub, token PAT criptografado e coordenadas configuradas da NEXUS-INBOX.",
+                        text = "Preserva: instalação do app e chave criptografada da IA no aparelho.",
                         style = MaterialTheme.typography.labelMedium,
                         color = palette.info
                     )

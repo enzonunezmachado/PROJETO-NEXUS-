@@ -76,12 +76,12 @@ internal fun FactoryResetDialogs(
             }
         ) {
             Text(
-                text = "Esta operação apaga todos os registros locais do aplicativo, cancela lembretes agendados, limpa favoritos e alertas do Mercado e zera o histórico local da NEXUS-INBOX.",
+                text = "Esta operação apaga todos os registros locais do aplicativo, cancela lembretes agendados e limpa favoritos, alertas e caches do Mercado.",
                 style = MaterialTheme.typography.bodySmall,
                 color = palette.textPrimary
             )
             Text(
-                text = "As configurações padrão iniciais serão recriadas. Suas credenciais (token GitHub PAT) e coordenadas da NEXUS-INBOX serão mantidas.",
+                text = "As configurações padrão iniciais serão recriadas do zero.",
                 style = MaterialTheme.typography.bodySmall,
                 color = palette.textSecondary
             )
@@ -232,15 +232,6 @@ internal fun FactoryResetDialogs(
                 text = "Categorias iniciais restauradas: ${summary.restoredDefaultCategoriesCount}",
                 style = MaterialTheme.typography.bodySmall,
                 color = palette.textPrimary
-            )
-            Text(
-                text = if (summary.preservedCredentials && summary.preservedInboxConfig) {
-                    "Credenciais GitHub PAT e coordenadas NEXUS-INBOX preservadas."
-                } else {
-                    "Rastreamento local da NEXUS-INBOX limpo."
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = palette.info
             )
         }
     }

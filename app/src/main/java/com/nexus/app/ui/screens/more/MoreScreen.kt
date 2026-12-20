@@ -19,7 +19,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.BugReport
-import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.ContactPhone
 import androidx.compose.material.icons.outlined.DashboardCustomize
 import androidx.compose.material.icons.outlined.Flag
@@ -53,7 +52,6 @@ fun MoreScreen(
     onOpenSearch: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenBackup: () -> Unit,
-    onOpenInboxBridge: () -> Unit = {},
     onOpenCrmLeads: () -> Unit = {},
     onOpenDiagnostics: () -> Unit,
     onBack: (() -> Unit)? = null,
@@ -71,8 +69,7 @@ fun MoreScreen(
     )
     val dataEntries = listOf(
         Triple(Icons.Outlined.Search, "Pesquisa global", "Encontre tarefas, objetivos, projetos, eventos, compromissos e finanças") to onOpenSearch,
-        Triple(Icons.Outlined.Backup, "Backup e Restauração", "Exporte ou restaure seus dados e configurações em um arquivo de segurança") to onOpenBackup,
-        Triple(Icons.Outlined.CloudDownload, "NEXUS-INBOX (Ponte ChatGPT)", "Revise atualizações enviadas pelo ChatGPT, valide a prévia e acompanhe o histórico") to onOpenInboxBridge
+        Triple(Icons.Outlined.Backup, "Backup e Restauração", "Exporte ou restaure seus dados e configurações em um arquivo de segurança") to onOpenBackup
     )
     val systemEntries = listOf(
         Triple(Icons.Outlined.Settings, "Configurações", "Aparência, saudação, formato de data, categorias e preferências do app") to onOpenSettings,
