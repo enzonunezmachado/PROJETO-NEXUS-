@@ -308,6 +308,7 @@ internal fun NexusEditorOverlayHost(
                 events = allEvents,
                 tasks = allTasks,
                 creditCards = cardsWithStatements.map { it.card },
+                existingTransactions = allTransactions.map { it.transaction },
                 onDismiss = closeEditor,
                 onSave = { id, type, desc, amount, catId, st, payMethod, occurredAt, dueAt, settledAt, projId, evId, taskId, evCostType, cardId, notes, reminderMins ->
                     viewModel.saveTransaction(

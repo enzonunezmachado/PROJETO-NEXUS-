@@ -490,7 +490,7 @@ internal fun AiSheetHeaderBar(
         }
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "NEXUS IA",
+                text = "NOTYR IA",
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                 color = palette.textPrimary
             )

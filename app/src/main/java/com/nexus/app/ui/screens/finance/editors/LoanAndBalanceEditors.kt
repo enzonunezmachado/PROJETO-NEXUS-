@@ -383,6 +383,7 @@ fun DeclaredBalanceDialog(
     onSave: (Long) -> Unit,
     onDirtyStateChange: (Boolean) -> Unit = {}
 ) {
+    val palette = LocalNexusPalette.current
     val initialInput = remember(currentBalanceCents) {
         if (currentBalanceCents == 0L) "0,00" else DateTimeUtils.centsToInputString(currentBalanceCents)
     }
@@ -436,6 +437,11 @@ fun DeclaredBalanceDialog(
             placeholder = "0,00",
             errorText = inputError,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+        )
+        Text(
+            text = "Referência manual do seu caixa atual — não soma lançamentos retroativos automaticamente, evitando dupla contagem.",
+            style = MaterialTheme.typography.bodySmall,
+            color = palette.textSecondary
         )
     }
 

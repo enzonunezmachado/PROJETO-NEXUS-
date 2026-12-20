@@ -176,7 +176,7 @@ internal fun NotificationsSettingsTab(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Notificações locais do NEXUS", style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
+                        Text("Notificações locais do NOTYR", style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
                         Text(
                             text = "Funcionam mesmo sem internet, direto no seu aparelho",
                             style = MaterialTheme.typography.labelMedium,

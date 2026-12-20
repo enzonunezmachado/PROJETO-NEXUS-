@@ -76,7 +76,7 @@ fun GlobalSearchScreen(
             NexusTextField(
                 value = query,
                 onValueChange = onQueryChange,
-                label = "Pesquisar no NEXUS",
+                label = "Pesquisar no NOTYR",
                 placeholder = "Tarefas, objetivos, projetos, eventos ou financeiro",
                 trailingIcon = {
                     if (query.isNotEmpty()) {

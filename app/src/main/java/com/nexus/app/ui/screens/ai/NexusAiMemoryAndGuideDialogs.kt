@@ -131,7 +131,7 @@ internal fun AiInputGuideDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "Cada tipo tem um papel diferente no NEXUS. Para lançar vários itens de uma vez (online ou offline), coloque 1 por linha ou separe com ponto e vírgula (;).",
+                    text = "Cada tipo tem um papel diferente no NOTYR. Para lançar vários itens de uma vez (online ou offline), coloque 1 por linha ou separe com ponto e vírgula (;).",
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.textSecondary
                 )
@@ -350,7 +350,7 @@ internal fun AiPersonalMemoryDialog(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Ativar memória no NEXUS IA",
+                            text = "Ativar memória no NOTYR IA",
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                             color = palette.textPrimary
                         )

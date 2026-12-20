@@ -452,7 +452,7 @@ fun SettingsScreen(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "O NEXUS funciona localmente sem nuvem, login ou rastreamento. Ocultar blocos ou detalhes do dashboard altera somente a exibição e nunca apaga registros reais.",
+                        text = "O NOTYR funciona localmente sem nuvem, login ou rastreamento. Ocultar blocos ou detalhes do dashboard altera somente a exibição e nunca apaga registros reais.",
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.textSecondary
                     )
@@ -530,7 +530,7 @@ fun SettingsScreen(
             item {
                 NexusCard(modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        text = "NEXUS ${BuildConfig.VERSION_NAME} (compilação ${BuildConfig.VERSION_CODE} · base v${NexusDatabase.DATABASE_VERSION})",
+                        text = "NOTYR ${BuildConfig.VERSION_NAME} (compilação ${BuildConfig.VERSION_CODE} · base v${NexusDatabase.DATABASE_VERSION})",
                         style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                         color = palette.textSecondary
                     )

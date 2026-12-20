@@ -177,7 +177,7 @@ fun DiagnosticsScreen(
                             leadingIcon = Icons.Outlined.ContentCopy,
                             onClick = {
                                 val report = buildString {
-                                    appendLine("NEXUS Diagnóstico")
+                                    appendLine("NOTYR Diagnóstico")
                                     appendLine("App: ${BuildConfig.VERSION_NAME} | DB v${NexusDatabase.DATABASE_VERSION}")
                                     appendLine("Tabelas: " + tableRows.joinToString(", ") { "${it.first}=${it.second}" })
                                     appendLine("---")
@@ -312,47 +312,47 @@ fun WidgetsHubScreen(
     val widgetSpecs = remember {
         listOf(
             WidgetCatalogSpec(
-                title = "NEXUS — IA Dinâmico",
+                title = "NOTYR — IA Dinâmico",
                 description = "Briefing inteligente configurável por prompt com atualização periódica, capa de evento e checkboxes interativos.",
                 receiverClassName = "com.nexus.app.widgets.AiDynamicWidgetReceiver"
             ),
             WidgetCatalogSpec(
-                title = "NEXUS — Eventos & Capas",
+                title = "NOTYR — Eventos & Capas",
                 description = "Próximos eventos com foto de capa arredondada, contagem regressiva e local.",
                 receiverClassName = "com.nexus.app.widgets.EventsWidgetReceiver"
             ),
             WidgetCatalogSpec(
-                title = "NEXUS — Barra Rápida 4x1",
+                title = "NOTYR — Barra Rápida 4x1",
                 description = "Dock compacto em 1 linha com blocos configuráveis de Tarefas, Agenda, Evento, Caixa e atalho IA.",
                 receiverClassName = "com.nexus.app.widgets.PulseBarWidgetReceiver"
             ),
             WidgetCatalogSpec(
-                title = "NEXUS — Mercado 4x1",
+                title = "NOTYR — Mercado 4x1",
                 description = "Até 3 ativos favoritos com preço, variação e mini-gráfico sparkline.",
                 receiverClassName = "com.nexus.app.widgets.MarketBarWidgetReceiver"
             ),
             WidgetCatalogSpec(
-                title = "NEXUS — Barra NEXUS IA",
+                title = "NOTYR — Barra NOTYR IA",
                 description = "Barra direta com esfera Halftone Orbit e atalhos para Criar, Consultar e Voz.",
                 receiverClassName = "com.nexus.app.widgets.AiBarWidgetReceiver"
             ),
             WidgetCatalogSpec(
-                title = "NEXUS — Meu Dia",
+                title = "NOTYR — Meu Dia",
                 description = "Data de hoje, compromissos, tarefas com prazo hoje, contagem de pendentes/concluídas e atalhos diretos.",
                 receiverClassName = "com.nexus.app.widgets.MyDayWidgetReceiver"
             ),
             WidgetCatalogSpec(
-                title = "NEXUS — Minhas Tarefas",
+                title = "NOTYR — Minhas Tarefas",
                 description = "Lista priorizada por urgência e prazo com conclusão em 2 etapas diretamente no widget e barra de prioridade.",
                 receiverClassName = "com.nexus.app.widgets.MyTasksWidgetReceiver"
             ),
             WidgetCatalogSpec(
-                title = "NEXUS — Financeiro",
+                title = "NOTYR — Financeiro",
                 description = "Saldo declarado separado dos cálculos, receitas/despesas previstas e realizadas, contas vencidas e faturas abertas.",
                 receiverClassName = "com.nexus.app.widgets.FinanceWidgetReceiver"
             ),
             WidgetCatalogSpec(
-                title = "NEXUS — Resumo NEXUS",
+                title = "NOTYR — Resumo NOTYR",
                 description = "Painel consolidado com miniatura da capa do próximo evento, tarefas, compromissos, vencimentos e metas.",
                 receiverClassName = "com.nexus.app.widgets.NexusSummaryWidgetReceiver"
             )
@@ -447,7 +447,7 @@ fun WidgetsHubScreen(
                                         onNotifyMessage("Este launcher não permitiu fixar automaticamente; adicione pela tela inicial.")
                                     }
                                 } else {
-                                    onNotifyMessage("Pressione e segure na tela inicial do Android → Widgets → NEXUS.")
+                                    onNotifyMessage("Pressione e segure na tela inicial do Android → Widgets → NOTYR.")
                                 }
                             },
                             modifier = Modifier.weight(1f)
@@ -479,7 +479,7 @@ fun WidgetsHubScreen(
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "1. Pressione e segure uma área vazia da tela inicial do Android.\n2. Toque em Widgets e procure por NEXUS.\n3. Escolha entre os 9 widgets (IA Dinâmico, Eventos & Capas, Barra Rápida 4x1, Mercado 4x1, Barra NEXUS IA, Meu Dia, Minhas Tarefas, Financeiro ou Resumo NEXUS).\n4. Redimensione livremente e toque no ícone de engrenagem no widget (ou em Configurar acima) para personalizar.",
+                        text = "1. Pressione e segure uma área vazia da tela inicial do Android.\n2. Toque em Widgets e procure por NOTYR.\n3. Escolha entre os 9 widgets (IA Dinâmico, Eventos & Capas, Barra Rápida 4x1, Mercado 4x1, Barra NOTYR IA, Meu Dia, Minhas Tarefas, Financeiro ou Resumo NOTYR).\n4. Redimensione livremente e toque no ícone de engrenagem no widget (ou em Configurar acima) para personalizar.",
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.textSecondary
                     )

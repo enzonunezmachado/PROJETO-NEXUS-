@@ -1,21 +1,26 @@
 package com.nexus.app.ui.screens.finance.editors
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SheetValue
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -25,6 +30,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -34,6 +40,7 @@ import com.nexus.app.core.DateTimeUtils
 import com.nexus.app.data.db.entity.CategoryEntity
 import com.nexus.app.data.db.entity.CreditCardEntity
 import com.nexus.app.data.db.entity.ReminderEntity
+import com.nexus.app.data.db.entity.TransactionEntity
 import com.nexus.app.domain.model.EventCostType
 import com.nexus.app.domain.model.EventWithDetails
 import com.nexus.app.domain.model.FinancialStatus
@@ -46,6 +53,7 @@ import com.nexus.app.domain.rules.BackAction
 import com.nexus.app.domain.rules.BackNavigationState
 import com.nexus.app.domain.rules.BackSubRouteKind
 import com.nexus.app.domain.rules.BackTabKind
+import com.nexus.app.domain.rules.FinanceRules
 import com.nexus.app.domain.rules.resolveBackAction
 import com.nexus.app.ui.components.NexusCard
 import com.nexus.app.ui.components.NexusFormSheet
@@ -76,6 +84,7 @@ fun TransactionEditorSheet(
     events: List<EventWithDetails>,
     tasks: List<TaskWithDetails> = emptyList(),
     creditCards: List<CreditCardEntity>,
+    existingTransactions: List<TransactionEntity> = emptyList(),
     onDismiss: () -> Unit,
     onSave: (
         id: String?,
@@ -212,6 +221,26 @@ fun TransactionEditorSheet(
     val selectedProject = projects.firstOrNull { it.project.id == projectId }
     val selectedEvent = events.firstOrNull { it.event.id == eventId }
     val selectedTask = tasks.firstOrNull { it.task.id == taskId }
+    val potentialDuplicate = remember(type, description, amountInput, dueDate, existingTransactions, txId) {
+        val parsedAmount = DateTimeUtils.validateBrlAmountInput(
+            raw = amountInput,
+            allowBlankAsZero = false,
+            allowZero = false,
+            allowNegative = false
+        )
+        if (parsedAmount is BrlAmountValidationResult.Valid) {
+            FinanceRules.findPotentialDuplicateTransaction(
+                type = type,
+                amountCents = parsedAmount.cents,
+                description = description,
+                targetDate = dueDate,
+                existingTransactions = existingTransactions,
+                excludeId = txId
+            )
+        } else {
+            null
+        }
+    }
 
     NexusFormSheet(
         title = if (tx == null) "Novo lançamento" else "Editar lançamento",
@@ -325,6 +354,44 @@ fun TransactionEditorSheet(
                 errorText = amountError,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
             )
+        }
+
+        if (potentialDuplicate != null) {
+            val dupDateLabel = DateTimeUtils.formatDate(potentialDuplicate.dueAt ?: potentialDuplicate.occurredAt)
+            val dupValueLabel = DateTimeUtils.formatBrl(potentialDuplicate.amountCents)
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = palette.warning.copy(alpha = 0.12f),
+                border = BorderStroke(1.dp, palette.warning.copy(alpha = 0.45f))
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.WarningAmber,
+                        contentDescription = "Possível duplicidade",
+                        tint = palette.warning,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "Possível lançamento duplicado",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = palette.warning
+                        )
+                        Text(
+                            text = "Já existe \"${potentialDuplicate.description}\" de $dupValueLabel em $dupDateLabel. Revise antes de salvar.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.textPrimary
+                        )
+                    }
+                }
+            }
         }
 
         NexusGlassSurface(

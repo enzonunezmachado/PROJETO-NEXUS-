@@ -173,7 +173,7 @@ fun NexusAiSheet(
                 if (activeMode == NexusAiTabMode.SMART_INPUT) {
                     "Fale sua tarefa, compromisso, evento ou gasto..."
                 } else {
-                    "Faça sua pergunta privada ao NEXUS..."
+                    "Faça sua pergunta privada ao NOTYR..."
                 }
             )
         }
@@ -294,7 +294,7 @@ fun NexusAiSheet(
                         )
                     }
                     Text(
-                        text = if (isBusy) "Processando..." else "NEXUS IA",
+                        text = if (isBusy) "Processando..." else "NOTYR IA",
                         style = MaterialTheme.typography.labelMedium,
                         color = if (isBusy) palette.info else palette.textSecondary
                     )

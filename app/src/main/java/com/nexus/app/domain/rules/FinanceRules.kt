@@ -10,10 +10,13 @@ import com.nexus.app.domain.model.FinancialStatus
 import com.nexus.app.domain.model.MonthlyCashflowPoint
 import com.nexus.app.domain.model.TransactionType
 import com.nexus.app.domain.model.TransactionWithDetails
+import java.text.Normalizer
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import java.util.UUID
+import kotlin.math.abs
 
 data class MonthlyFinanceSummary(
     val receivedIncomeCents: Long = 0L,
@@ -69,6 +72,10 @@ object FinanceRules {
     private const val OTHERS_COLOR_HEX = "#7A8699"
     private val monthChartFormatter: DateTimeFormatter =
         DateTimeFormatter.ofPattern("MM/yy", DateTimeUtils.LOCALE_PT_BR)
+    private val duplicateStopWords = setOf(
+        "pix", "pagamento", "compra", "conta", "valor",
+        "para", "com", "dos", "das", "por", "uma"
+    )
 
     fun effectiveTransactionStatus(
         tx: TransactionEntity,
@@ -375,4 +382,63 @@ object FinanceRules {
             declaredAvailableCents = declared
         )
     }
+
+    /**
+     * Detecta possível lançamento duplicado (mesmo tipo, mesmo valor, data próxima dentro de [dayWindow] dias
+     * e descrição semelhante) ignorando registros cancelados e o próprio [excludeId].
+     */
+    fun findPotentialDuplicateTransaction(
+        type: TransactionType,
+        amountCents: Long,
+        description: String,
+        targetDate: LocalDate,
+        existingTransactions: List<TransactionEntity>,
+        excludeId: String? = null,
+        dayWindow: Long = 3L
+    ): TransactionEntity? {
+        if (amountCents <= 0L) return null
+        val candidateNorm = normalizeForDuplicateCheck(description)
+        if (candidateNorm.length < 2) return null
+        val candidateTokens = duplicateTokens(candidateNorm)
+
+        return existingTransactions
+            .asSequence()
+            .filter { tx ->
+                tx.id != excludeId &&
+                    tx.status != FinancialStatus.CANCELLED &&
+                    tx.type == type &&
+                    tx.amountCents == amountCents
+            }
+            .filter { tx ->
+                val txDate = DateTimeUtils.toLocalDate(tx.dueAt ?: tx.occurredAt)
+                abs(ChronoUnit.DAYS.between(txDate, targetDate)) <= dayWindow
+            }
+            .firstOrNull { tx ->
+                val existingNorm = normalizeForDuplicateCheck(tx.description)
+                if (existingNorm.isEmpty()) return@firstOrNull false
+                if (existingNorm == candidateNorm) return@firstOrNull true
+                if (minOf(existingNorm.length, candidateNorm.length) >= 3 &&
+                    (existingNorm.contains(candidateNorm) || candidateNorm.contains(existingNorm))
+                ) {
+                    return@firstOrNull true
+                }
+                val existingTokens = duplicateTokens(existingNorm)
+                candidateTokens.isNotEmpty() && existingTokens.any { it in candidateTokens }
+            }
+    }
+
+    private fun normalizeForDuplicateCheck(raw: String): String {
+        val decomposed = Normalizer.normalize(raw.trim().lowercase(), Normalizer.Form.NFD)
+        return decomposed
+            .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
+            .replace(Regex("[^a-z0-9\\s]"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+    }
+
+    private fun duplicateTokens(normalized: String): Set<String> =
+        normalized
+            .split(' ')
+            .filter { it.length >= 3 && it !in duplicateStopWords }
+            .toSet()
 }

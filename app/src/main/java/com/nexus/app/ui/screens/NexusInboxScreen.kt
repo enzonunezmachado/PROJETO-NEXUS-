@@ -131,7 +131,7 @@ fun NexusInboxScreen(
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Caixa de entrada ChatGPT → NEXUS",
+                                text = "Caixa de entrada ChatGPT → NOTYR",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = palette.textPrimary
                             )
