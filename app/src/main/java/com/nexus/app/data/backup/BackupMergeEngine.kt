@@ -6,6 +6,7 @@ import com.nexus.app.data.db.NexusDatabase
 import com.nexus.app.data.events.NotyrEventBudgetStore
 import com.nexus.app.data.market.MarketAlertRepository
 import com.nexus.app.data.market.MarketWatchlistRepository
+import com.nexus.app.data.wellness.NotyrWellnessStore
 
 internal object BackupMergeEngine {
 
@@ -132,6 +133,7 @@ internal object BackupMergeEngine {
         if (payload.notyrEventBudgets.isNotEmpty()) {
             NotyrEventBudgetStore.mergeAllFromBackup(payload.notyrEventBudgets)
         }
+        payload.notyrWellnessState?.let { NotyrWellnessStore.mergeStateFromBackup(it) }
 
         val finalPlan = requireNotNull(planResult)
         return finalPlan.summary.copy(marketConfigApplied = marketApplied)

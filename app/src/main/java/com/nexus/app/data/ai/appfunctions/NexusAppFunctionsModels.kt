@@ -26,10 +26,11 @@ data class AppFunctionExecutionResult(
 
 object NexusAiDeepLink {
     const val SCHEME = "nexus"
+    const val ALT_SCHEME = "notyr"
     const val HOST = "ai"
 
     fun parse(uri: Uri?): NexusAiLaunchRequest? {
-        if (uri == null || uri.scheme != SCHEME || uri.host != HOST) return null
+        if (uri == null || (uri.scheme != SCHEME && uri.scheme != ALT_SCHEME) || uri.host != HOST) return null
         val pathSegment = uri.pathSegments.firstOrNull()?.lowercase().orEmpty()
         val modeParam = uri.getQueryParameter("mode")?.lowercase().orEmpty()
         val mode = when {

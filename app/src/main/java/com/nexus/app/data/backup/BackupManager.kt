@@ -6,6 +6,7 @@ import com.nexus.app.data.db.NexusDatabase
 import com.nexus.app.data.events.NotyrEventBudgetStore
 import com.nexus.app.data.market.MarketAlertRepository
 import com.nexus.app.data.market.MarketWatchlistRepository
+import com.nexus.app.data.wellness.NotyrWellnessStore
 import com.nexus.app.domain.model.MarketPriceAlert
 import kotlinx.serialization.json.Json
 
@@ -130,6 +131,7 @@ class BackupManager internal constructor(
         if (payload.notyrEventBudgets.isNotEmpty()) {
             NotyrEventBudgetStore.replaceAllFromBackup(payload.notyrEventBudgets)
         }
+        payload.notyrWellnessState?.let { NotyrWellnessStore.replaceStateFromBackup(it) }
 
         return RestoreSummary(
             settingsRestored = core.settings.size,

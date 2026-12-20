@@ -2,6 +2,7 @@ package com.nexus.app.data.backup
 
 import com.nexus.app.data.crm.NotyrCrmState
 import com.nexus.app.data.events.NotyrEventBudgetDraft
+import com.nexus.app.data.wellness.NotyrWellnessState
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -40,7 +41,8 @@ data class NexusBackupPayload(
     val scheduleChecklistItems: List<ScheduleChecklistItemBackupDto> = emptyList(),
     val marketConfig: MarketBackupConfigDto? = null,
     val notyrCrmState: NotyrCrmState? = null,
-    val notyrEventBudgets: Map<String, NotyrEventBudgetDraft> = emptyMap()
+    val notyrEventBudgets: Map<String, NotyrEventBudgetDraft> = emptyMap(),
+    val notyrWellnessState: NotyrWellnessState? = null
 ) {
     companion object {
         const val CURRENT_FORMAT_VERSION = 9

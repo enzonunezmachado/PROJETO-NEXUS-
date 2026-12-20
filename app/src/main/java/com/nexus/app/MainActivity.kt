@@ -34,6 +34,7 @@ import com.nexus.app.data.ai.NexusAiService
 import com.nexus.app.data.ai.appfunctions.NexusAiLaunchRequest
 import com.nexus.app.data.crm.NotyrCrmStore
 import com.nexus.app.data.events.NotyrEventBudgetStore
+import com.nexus.app.data.wellness.NotyrWellnessStore
 import com.nexus.app.data.db.entity.AppointmentEntity
 import com.nexus.app.data.db.entity.EventEntity
 import com.nexus.app.data.db.entity.TaskRecurrenceEntity
@@ -91,6 +92,7 @@ class MainActivity : ComponentActivity() {
         NexusVisualPreferencesStore.init(applicationContext)
         NotyrCrmStore.init(applicationContext)
         NotyrEventBudgetStore.init(applicationContext)
+        NotyrWellnessStore.init(applicationContext)
         incomingIntentFlow.value = intent
 
         val appContainer = (application as NexusApplication).container
@@ -542,7 +544,8 @@ private fun NexusAppRoot(
                     onOpenWidgets = { navigateToSubRoute(SubRoute.WidgetsHub) },
                     onOpenSettings = { navigateToSubRoute(SubRoute.Settings) },
                     onOpenBackup = { navigateToSubRoute(SubRoute.Backup) },
-                    onOpenDiagnostics = { navigateToSubRoute(SubRoute.Diagnostics) }
+                    onOpenDiagnostics = { navigateToSubRoute(SubRoute.Diagnostics) },
+                    onOpenWorkout = { navigateToSubRoute(SubRoute.Workout) }
                 )
             }
         }

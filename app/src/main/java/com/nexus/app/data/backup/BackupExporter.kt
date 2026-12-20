@@ -7,6 +7,7 @@ import com.nexus.app.data.db.NexusDatabase
 import com.nexus.app.data.events.NotyrEventBudgetStore
 import com.nexus.app.data.market.MarketAlertRepository
 import com.nexus.app.data.market.MarketWatchlistRepository
+import com.nexus.app.data.wellness.NotyrWellnessStore
 import com.nexus.app.domain.model.MarketAlertRules
 import com.nexus.app.domain.model.MarketAssetCatalog
 import kotlinx.serialization.encodeToString
@@ -518,7 +519,8 @@ internal suspend fun exportBackupToJson(
         notyrCrmState = NotyrCrmStore.state.value.takeIf {
             it.leads.isNotEmpty() || it.spreadsheetUrl.isNotBlank() || it.savedTabs.isNotEmpty()
         },
-        notyrEventBudgets = NotyrEventBudgetStore.budgets.value
+        notyrEventBudgets = NotyrEventBudgetStore.budgets.value,
+        notyrWellnessState = NotyrWellnessStore.snapshotForBackup()
     )
     return tolerantJson.encodeToString(payload)
 }

@@ -39,6 +39,7 @@ import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.ContactPhone
 import androidx.compose.material.icons.outlined.DashboardCustomize
+import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.FormatQuote
 import androidx.compose.material.icons.outlined.NotificationsActive
@@ -88,6 +89,7 @@ internal fun NexusTopMorePopover(
     onOpenSettings: () -> Unit,
     onOpenBackup: () -> Unit,
     onOpenDiagnostics: () -> Unit,
+    onOpenWorkout: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val palette = LocalNexusPalette.current
@@ -102,6 +104,12 @@ internal fun NexusTopMorePopover(
     }
 
     val modulesEntries = listOf(
+        PopoverMenuEntry(
+            icon = Icons.Outlined.FitnessCenter,
+            label = "Treino",
+            iconTint = palette.positive,
+            onClick = runAndDismiss(onOpenWorkout)
+        ),
         PopoverMenuEntry(
             icon = Icons.Outlined.ContactPhone,
             label = "CRM & Leads",

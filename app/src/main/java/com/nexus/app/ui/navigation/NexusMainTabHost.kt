@@ -129,6 +129,9 @@ internal fun NexusMainTabHost(
                 onOpenCrmLeads = {
                     navigateToSubRoute(SubRoute.CrmLeads)
                 },
+                onOpenWorkout = {
+                    navigateToSubRoute(SubRoute.Workout)
+                },
                 onOpenNightReview = {
                     navigateToSubRoute(SubRoute.RoutineAssistant(1))
                 },

@@ -29,6 +29,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nexus.app.core.DateTimeUtils
 import com.nexus.app.data.crm.NotyrCrmStore
 import com.nexus.app.data.crm.resolveRadarCrmLeads
+import com.nexus.app.data.wellness.NotyrWellnessStore
 import com.nexus.app.domain.model.DailyBriefingSnapshot
 import com.nexus.app.domain.model.DashboardBlockType
 import com.nexus.app.domain.model.DashboardSnapshot
@@ -77,6 +78,7 @@ fun HomeScreen(
     onOpenMarket: () -> Unit = onOpenFinance,
     onOpenMarketTickerConfig: () -> Unit = {},
     onOpenCrmLeads: () -> Unit = {},
+    onOpenWorkout: () -> Unit = {},
     onOpenNightReview: () -> Unit = onOpenRoutineAssistant,
     onPostponeTaskToTomorrow: (String) -> Unit = {},
     onOpenEvents: () -> Unit = {},
@@ -85,6 +87,7 @@ fun HomeScreen(
     val palette = LocalNexusPalette.current
     val visualPrefs by NexusVisualPreferencesStore.state.collectAsStateWithLifecycle()
     val crmState by NotyrCrmStore.state.collectAsStateWithLifecycle()
+    val wellnessState by NotyrWellnessStore.state.collectAsStateWithLifecycle()
     val radarCrmLeads = remember(crmState.leads) { resolveRadarCrmLeads(crmState.leads, maxItems = 3) }
     val activeCrmCount = remember(crmState.leads) {
         crmState.leads.count {
@@ -395,11 +398,21 @@ fun HomeScreen(
                                     totalGoalsCount = totalGoals,
                                     useSubtleColor = useSubtleColor,
                                     onOpenPlanning = onOpenPlanning,
-                                    onOpenFinance = onOpenFinance
+                                    onOpenFinance = onOpenFinance,
+                                    wellnessState = wellnessState,
+                                    today = today
                                 )
                             }
                         }
                     }
+                }
+
+                item(key = "blk_workout_today_card") {
+                    HomeWorkoutTodayCard(
+                        wellnessState = wellnessState,
+                        today = today,
+                        onOpenWorkout = onOpenWorkout
+                    )
                 }
 
                 item(key = "blk_crm_radar_card") {

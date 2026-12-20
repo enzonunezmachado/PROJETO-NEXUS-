@@ -252,7 +252,7 @@ class NexusGeminiClient(
             )
         }
         val systemInstruction = """
-            Você é o motor do Widget Dinâmico da tela inicial do app NEXUS.
+            Você é o motor do Widget Dinâmico da tela inicial do app NOTYR.
             Analise o pedido do usuário e os dados locais reais fornecidos no contexto.
             REGRAS ESTRITAS:
             1. Em `headline`, escreva no máximo 1 frase curta e objetiva em português (até 75 caracteres).

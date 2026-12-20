@@ -3,6 +3,8 @@ package com.nexus.app.data.ai
 import com.nexus.app.core.DateTimeUtils
 import com.nexus.app.data.crm.NotyrCrmStore
 import com.nexus.app.data.repository.NexusRepository
+import com.nexus.app.data.wellness.NotyrWellnessDomain
+import com.nexus.app.data.wellness.NotyrWellnessStore
 import com.nexus.app.domain.model.FinancialStatus
 import com.nexus.app.domain.model.TaskPriority
 import com.nexus.app.domain.model.TaskStatus
@@ -48,6 +50,7 @@ internal class NexusAiQueryTools(
         TOOL_RESUMO_FINANCEIRO -> executeFinanceSummary(args, today, discretionConfig)
         TOOL_TAREFAS_FILTRO -> executeTasksFilter(args, today, discretionConfig)
         TOOL_CRM_LEADS -> executeCrmLeads(args, discretionConfig)
+        TOOL_TREINO_HABITOS -> executeWorkoutAndHabits(today)
         else -> LocalToolExecutionResult(
             responsePayload = buildJsonObject {
                 put("erro", "Ferramenta local desconhecida: $toolName")
@@ -102,6 +105,68 @@ internal class NexusAiQueryTools(
                 summaryLabel = "CRM (${filtered.size} lead(s))"
             ),
             maskedCount = maskedCount
+        )
+    }
+
+    private fun executeWorkoutAndHabits(today: LocalDate): LocalToolExecutionResult {
+        val wellness = NotyrWellnessStore.state.value
+        val todayWorkout = NotyrWellnessDomain.resolveTodayWorkoutView(wellness, today)
+        val workoutStreak = NotyrWellnessDomain.computeWorkoutStreak(wellness, today)
+        val xp = NotyrWellnessDomain.computeXpSummary(wellness)
+
+        val scheduledHabits = wellness.habits.filter { NotyrWellnessDomain.isHabitScheduledOn(it, today) }
+        val completedHabits = scheduledHabits.filter { NotyrWellnessDomain.isHabitCompletedOn(it, today) }
+        val pendingHabits = scheduledHabits.filterNot { NotyrWellnessDomain.isHabitCompletedOn(it, today) }
+
+        val workoutStatus = when {
+            todayWorkout.scheduledPlan.isRestDay -> "DESCANSO"
+            todayWorkout.isScheduledCompletedToday -> "CONCLUIDO"
+            todayWorkout.isScheduledPostponedToday -> "ADIADO_PARA_AMANHA"
+            else -> "PENDENTE"
+        }
+
+        val payload = buildJsonObject {
+            put("data", today.toString())
+            put("treinoHoje", buildJsonObject {
+                put("titulo", todayWorkout.scheduledPlan.title)
+                put("grupoMuscular", todayWorkout.scheduledPlan.muscleGroup)
+                put("status", workoutStatus)
+                put("quantidadeExercicios", todayWorkout.scheduledPlan.exercises.size)
+                put("sequenciaTreinoDias", workoutStreak)
+            })
+            put("treinosAdiadosPendentes", buildJsonArray {
+                todayWorkout.pendingCarriedOver.forEach { item ->
+                    add(buildJsonObject {
+                        put("titulo", item.title)
+                        put("grupoMuscular", item.muscleGroup)
+                        put("adiadoDe", item.originalDateIso)
+                    })
+                }
+            })
+            put("habitosHojeResumo", "${completedHabits.size}/${scheduledHabits.size} concluídos")
+            put("habitosPendentesHoje", buildJsonArray {
+                pendingHabits.forEach { h ->
+                    add(buildJsonObject {
+                        put("titulo", h.title)
+                        put("streakDias", NotyrWellnessDomain.computeHabitStreak(h, today))
+                    })
+                }
+            })
+            put("habitosConcluidosHoje", buildJsonArray {
+                completedHabits.forEach { h ->
+                    add(JsonPrimitive(h.title))
+                }
+            })
+            put("nivelXp", "Nível ${xp.level} (${xp.totalXp} XP)")
+        }
+
+        return LocalToolExecutionResult(
+            responsePayload = payload,
+            badge = AiExecutedToolBadge(
+                toolName = TOOL_TREINO_HABITOS,
+                summaryLabel = "Treino & Hábitos (${pendingHabits.size} pend.)"
+            ),
+            maskedCount = 0
         )
     }
 
@@ -485,6 +550,7 @@ internal class NexusAiQueryTools(
         const val TOOL_RESUMO_FINANCEIRO = "consultarResumoFinanceiro"
         const val TOOL_TAREFAS_FILTRO = "consultarTarefasPorFiltro"
         const val TOOL_CRM_LEADS = "consultarCrmLeads"
+        const val TOOL_TREINO_HABITOS = "consultarTreinoEHabitos"
 
         private const val MAX_AGENDA_ITEMS = 45
         private const val MAX_TASK_ITEMS = 30

@@ -46,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nexus.app.core.DateTimeUtils
 import com.nexus.app.data.db.entity.FinancialGoalEntity
+import com.nexus.app.data.wellness.NotyrWellnessState
 import com.nexus.app.domain.model.AgendaItem
 import com.nexus.app.domain.model.EventWithDetails
 import com.nexus.app.domain.model.FinanceSummary
@@ -911,6 +912,8 @@ internal fun HomeGoalsGroupedCard(
     useSubtleColor: Boolean,
     onOpenPlanning: (String?) -> Unit,
     onOpenFinance: () -> Unit,
+    wellnessState: NotyrWellnessState? = null,
+    today: LocalDate = DateTimeUtils.todayLocalDate(),
     modifier: Modifier = Modifier
 ) {
     val palette = LocalNexusPalette.current
@@ -923,7 +926,7 @@ internal fun HomeGoalsGroupedCard(
         HomeCardHeader(
             icon = Icons.Outlined.LocalFireDepartment,
             iconTint = palette.warning,
-            title = "Objetivos & Metas",
+            title = "Hábitos & Metas",
             badgeText = if (totalGoalsCount > 0) "$totalGoalsCount" else null,
             badgeColor = palette.warning,
             actionLabel = "Planejar",
@@ -932,15 +935,30 @@ internal fun HomeGoalsGroupedCard(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        if (!hasAny) {
-            Text(
-                text = "Nenhum objetivo ativo ainda. Toque em Planejar para criar metas e acompanhar evolução.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = palette.textSecondary,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onOpenPlanning(null) }
+        if (wellnessState != null) {
+            HomeDailyHabitsEmbeddedSection(
+                wellnessState = wellnessState,
+                today = today
             )
+            if (hasAny) {
+                HorizontalDivider(
+                    color = palette.border.copy(alpha = 0.65f),
+                    modifier = Modifier.padding(vertical = 10.dp)
+                )
+            }
+        }
+
+        if (!hasAny) {
+            if (wellnessState == null) {
+                Text(
+                    text = "Nenhum objetivo ativo ainda. Toque em Planejar para criar metas e acompanhar evolução.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.textSecondary,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onOpenPlanning(null) }
+                )
+            }
         } else {
             var renderedCount = 0
             personalGoals.forEach { pg ->

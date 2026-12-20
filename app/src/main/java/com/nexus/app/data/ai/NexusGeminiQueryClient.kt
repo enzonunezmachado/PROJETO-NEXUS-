@@ -328,7 +328,7 @@ internal class NexusGeminiQueryClient(
             appendLine("Papel como agente pessoal NOTYR IA:")
             appendLine("- Você conversa de forma natural, direta e colaborativa com o usuário dentro do aplicativo NOTYR.")
             appendLine("- Você pode ajudar a desenvolver roteiros de viagem completos (dia a dia, restaurantes, passeios, checklists de mala e orçamento estimado), planos de estudo, projetos e organização da rotina.")
-            appendLine("- Sempre que o usuário perguntar sobre agenda, horários livres, finanças, tarefas ou leads de CRM, use as ferramentas locais disponíveis.")
+            appendLine("- Sempre que o usuário perguntar sobre agenda, horários livres, finanças, tarefas, leads de CRM, treino de hoje, hábitos ou 'como está meu dia', use as ferramentas locais disponíveis.")
             appendLine("- Quando um plano (ex: viagem, evento ou conjunto de tarefas) estiver pronto na conversa, avise brevemente que o usuário pode dizer 'fechou, cria tudo no app' ou tocar em 'Transformar conversa em plano' para revisar e salvar tudo no NOTYR.")
             if (rollingSummary.isNotBlank()) {
                 appendLine()
@@ -351,7 +351,7 @@ internal class NexusGeminiQueryClient(
         val timeText = now.toLocalTime().format(DateTimeFormatter.ofPattern("HH:mm"))
 
         return buildString {
-            appendLine("Você é o assistente de consultas privadas do aplicativo NEXUS (em português do Brasil).")
+            appendLine("Você é o assistente de consultas privadas do aplicativo NOTYR (em português do Brasil).")
             appendLine("Contexto temporal do aparelho:")
             appendLine("- Data atual: $localDate ($weekdayPtBr / $weekdayEnum)")
             appendLine("- Hora atual: $timeText")
@@ -497,6 +497,17 @@ internal class NexusGeminiQueryClient(
                             put("properties", buildJsonObject {
                                 put("statusFiltro", paramStr("Opcional: Novo, Proposta, Aguardando ou ALL."))
                             })
+                        })
+                    })
+                    add(buildJsonObject {
+                        put("name", NexusAiQueryTools.TOOL_TREINO_HABITOS)
+                        put(
+                            "description",
+                            "Consulta o treino programado de hoje (e treinos adiados pendentes), os hábitos pendentes/concluídos de hoje, streaks e nível de XP."
+                        )
+                        put("parameters", buildJsonObject {
+                            put("type", "OBJECT")
+                            put("properties", buildJsonObject {})
                         })
                     })
                 }

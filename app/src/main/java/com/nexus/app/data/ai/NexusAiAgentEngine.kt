@@ -3,6 +3,8 @@ package com.nexus.app.data.ai
 import com.nexus.app.core.DateTimeUtils
 import com.nexus.app.data.crm.NotyrCrmStore
 import com.nexus.app.data.repository.NexusRepository
+import com.nexus.app.data.wellness.NotyrWellnessDomain
+import com.nexus.app.data.wellness.NotyrWellnessStore
 import com.nexus.app.domain.model.FinancialStatus
 import com.nexus.app.domain.model.TaskStatus
 import com.nexus.app.domain.model.TaskWithDetails
@@ -627,11 +629,12 @@ internal class NexusAiAgentEngine(
         val badges = mutableListOf<AiChatToolBadge>()
 
         val asksFinance = norm.containsAny("gast", "financ", "saldo", "despes", "receit", "pagar", "fatura", "dinheiro")
-        val asksAgenda = norm.containsAny("agenda", "hoje", "amanha", "evento", "compromisso", "horario", "livre", "semana")
-        val asksTasks = norm.containsAny("tarefa", "pendente", "atrasad", "fazer", "checklist")
+        val asksAgenda = norm.containsAny("agenda", "hoje", "amanha", "evento", "compromisso", "horario", "livre", "semana", "meu dia")
+        val asksTasks = norm.containsAny("tarefa", "pendente", "atrasad", "fazer", "checklist", "meu dia")
         val asksCrm = norm.containsAny("crm", "lead", "cliente", "follow", "prospect")
+        val asksWellness = norm.containsAny("treino", "academia", "exercicio", "habito", "streak", "meu dia")
 
-        if (asksFinance || asksAgenda || asksTasks || asksCrm) {
+        if (asksFinance || asksAgenda || asksTasks || asksCrm || asksWellness) {
             val sections = mutableListOf<String>()
 
             if (asksTasks) {
@@ -711,6 +714,32 @@ internal class NexusAiAgentEngine(
                     activeLeads.take(5).forEach { lead ->
                         val next = lead.nextStep.ifBlank { lead.status }
                         appendLine("• ${lead.name} (${lead.company.ifBlank { "Sem empresa" }}) — $next")
+                    }
+                }.trim())
+            }
+
+            if (asksWellness) {
+                val wellness = NotyrWellnessStore.state.value
+                val todayWorkout = NotyrWellnessDomain.resolveTodayWorkoutView(wellness, today)
+                val scheduledHabits = wellness.habits.filter { NotyrWellnessDomain.isHabitScheduledOn(it, today) }
+                val pendingHabits = scheduledHabits.filterNot { NotyrWellnessDomain.isHabitCompletedOn(it, today) }
+                val workoutLabel = when {
+                    todayWorkout.scheduledPlan.isRestDay -> "Dia de descanso"
+                    todayWorkout.isScheduledCompletedToday -> "${todayWorkout.scheduledPlan.title} (concluído)"
+                    todayWorkout.isScheduledPostponedToday -> "${todayWorkout.scheduledPlan.title} (adiado p/ amanhã)"
+                    else -> "${todayWorkout.scheduledPlan.title} · ${todayWorkout.scheduledPlan.muscleGroup} (pendente)"
+                }
+                badges.add(AiChatToolBadge(NexusAiQueryTools.TOOL_TREINO_HABITOS, "Treino & Hábitos · ${pendingHabits.size} pend."))
+                sections.add(buildString {
+                    appendLine("Treino de hoje: $workoutLabel")
+                    if (todayWorkout.pendingCarriedOver.isNotEmpty()) {
+                        appendLine("• Treino(s) adiado(s) pendente(s): ${todayWorkout.pendingCarriedOver.joinToString { it.title }}")
+                    }
+                    appendLine("Hábitos pendentes hoje (${pendingHabits.size}/${scheduledHabits.size}):")
+                    if (pendingHabits.isEmpty()) {
+                        appendLine("• Todos os hábitos de hoje concluídos!")
+                    } else {
+                        pendingHabits.take(5).forEach { h -> appendLine("• ${h.title}") }
                     }
                 }.trim())
             }

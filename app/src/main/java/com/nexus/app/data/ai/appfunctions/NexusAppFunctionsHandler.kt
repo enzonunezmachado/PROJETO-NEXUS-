@@ -49,7 +49,7 @@ class NexusAppFunctionsHandler(
         if (cleanTitle.isEmpty()) {
             return AppFunctionExecutionResult(
                 success = false,
-                summary = "Informe um título para criar a tarefa no NEXUS."
+                summary = "Informe um título para criar a tarefa no NOTYR."
             )
         }
         val draft = SmartTaskDraft(
@@ -66,13 +66,13 @@ class NexusAppFunctionsHandler(
                 AppFunctionExecutionResult(
                     success = true,
                     recordId = id,
-                    summary = "Tarefa \"$cleanTitle\" criada no NEXUS."
+                    summary = "Tarefa \"$cleanTitle\" criada no NOTYR."
                 )
             },
             onFailure = { err ->
                 AppFunctionExecutionResult(
                     success = false,
-                    summary = err.message ?: "Não foi possível criar a tarefa no NEXUS."
+                    summary = err.message ?: "Não foi possível criar a tarefa no NOTYR."
                 )
             }
         )
@@ -106,7 +106,7 @@ class NexusAppFunctionsHandler(
         if (cleanTitle.isEmpty()) {
             return AppFunctionExecutionResult(
                 success = false,
-                summary = "Informe um título para agendar o compromisso no NEXUS."
+                summary = "Informe um título para agendar o compromisso no NOTYR."
             )
         }
         val resolvedDate = dataIso?.trim()?.takeIf { isValidIsoDate(it) } ?: LocalDate.now().toString()
@@ -135,7 +135,7 @@ class NexusAppFunctionsHandler(
             onFailure = { err ->
                 AppFunctionExecutionResult(
                     success = false,
-                    summary = err.message ?: "Não foi possível agendar o compromisso no NEXUS."
+                    summary = err.message ?: "Não foi possível agendar o compromisso no NOTYR."
                 )
             }
         )
@@ -171,7 +171,7 @@ class NexusAppFunctionsHandler(
         if (cleanName.isEmpty()) {
             return AppFunctionExecutionResult(
                 success = false,
-                summary = "Informe o nome do evento para salvar no NEXUS."
+                summary = "Informe o nome do evento para salvar no NOTYR."
             )
         }
         val resolvedDate = dataIso?.trim()?.takeIf { isValidIsoDate(it) } ?: LocalDate.now().toString()
@@ -201,7 +201,7 @@ class NexusAppFunctionsHandler(
             onFailure = { err ->
                 AppFunctionExecutionResult(
                     success = false,
-                    summary = err.message ?: "Não foi possível salvar o evento no NEXUS."
+                    summary = err.message ?: "Não foi possível salvar o evento no NOTYR."
                 )
             }
         )
@@ -236,7 +236,7 @@ class NexusAppFunctionsHandler(
         if (cleanDesc.isEmpty() || amountCents <= 0L) {
             return AppFunctionExecutionResult(
                 success = false,
-                summary = "Informe descrição e valor positivo para registrar no financeiro do NEXUS."
+                summary = "Informe descrição e valor positivo para registrar no financeiro do NOTYR."
             )
         }
         val resolvedDate = dataIso?.trim()?.takeIf { isValidIsoDate(it) } ?: LocalDate.now().toString()
@@ -257,7 +257,7 @@ class NexusAppFunctionsHandler(
                 AppFunctionExecutionResult(
                     success = true,
                     recordId = id,
-                    summary = "Lançamento \"$cleanDesc\" ($formatted) registrado no NEXUS."
+                    summary = "Lançamento \"$cleanDesc\" ($formatted) registrado no NOTYR."
                 )
             },
             onFailure = { err ->
@@ -304,20 +304,20 @@ class NexusAppFunctionsHandler(
         if (!memory.enabled || !memory.allowExternalAssistant) {
             return AppFunctionExecutionResult(
                 success = false,
-                summary = "Leitura da memória pessoal por assistentes externos está desativada nas configurações do NEXUS IA."
+                summary = "Leitura da memória pessoal por assistentes externos está desativada nas configurações do NOTYR IA."
             )
         }
         val content = memory.effectiveContentForPrompt()
         if (content.isBlank()) {
             return AppFunctionExecutionResult(
                 success = true,
-                summary = "O usuário ainda não preencheu preferências na memória pessoal do NEXUS.",
+                summary = "O usuário ainda não preencheu preferências na memória pessoal do NOTYR.",
                 payloadJson = ""
             )
         }
         return AppFunctionExecutionResult(
             success = true,
-            summary = "Memória pessoal do NEXUS carregada (${memory.lineCount} linhas).",
+            summary = "Memória pessoal do NOTYR carregada (${memory.lineCount} linhas).",
             payloadJson = content
         )
     }

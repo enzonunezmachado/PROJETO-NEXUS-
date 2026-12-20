@@ -154,7 +154,7 @@ data class AiPersonalMemory(
         }
 
         val SAMPLE_TEMPLATE = """
-            # Perfil e preferências (NEXUS IA)
+            # Perfil e preferências (NOTYR IA)
             - Idioma: português do Brasil, respostas curtas e diretas.
             - Quando eu citar "cartão principal" ou "roxo", usar o cartão Nubank.
             - Gastos de mercado, padaria e iFood vão na categoria Alimentação.

@@ -41,6 +41,7 @@ import com.nexus.app.ui.screens.more.SettingsScreen
 import com.nexus.app.ui.screens.more.WidgetsHubScreen
 import com.nexus.app.ui.screens.planning.PlanningGoalsScreen
 import com.nexus.app.ui.screens.routine.RoutineAssistantScreen
+import com.nexus.app.ui.screens.wellness.NotyrWorkoutScreen
 
 @Composable
 internal fun NexusSubRouteHost(
@@ -289,6 +290,11 @@ internal fun NexusSubRouteHost(
             modifier = modifier
         )
         SubRoute.CrmLeads -> NotyrCrmScreen(
+            onBack = popSubRoute,
+            onNotify = viewModel::emitMessage,
+            modifier = modifier
+        )
+        SubRoute.Workout -> NotyrWorkoutScreen(
             onBack = popSubRoute,
             onNotify = viewModel::emitMessage,
             modifier = modifier

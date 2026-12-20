@@ -135,7 +135,8 @@ class NotyrAiAgentUnitTests {
         val agentNames = queryClient.buildToolDeclarations(includeCrmTool = true)
             .first().jsonObject["function_declarations"]!!.jsonArray
             .map { it.jsonObject["name"]!!.jsonPrimitive.content }
-        assertEquals(5, agentNames.size)
+        assertEquals(6, agentNames.size)
         assertTrue(agentNames.contains(NexusAiQueryTools.TOOL_CRM_LEADS))
+        assertTrue(agentNames.contains(NexusAiQueryTools.TOOL_TREINO_HABITOS))
     }
 }
