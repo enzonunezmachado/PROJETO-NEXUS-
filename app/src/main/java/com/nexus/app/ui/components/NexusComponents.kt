@@ -47,13 +47,14 @@ import androidx.compose.material3.TimePickerDefaults
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
@@ -169,74 +170,104 @@ private fun buildNexusN1Path(): Path = Path().apply {
     close()
 }
 
-private fun buildNexusWordmarkPath(): Path = Path().apply {
-    // N-1 (Monolito Chanfrado)
-    addPath(buildNexusN1Path())
-    // E (Kinetik Cut)
-    addRect(Rect(74f, 10f, 83.5f, 54f))
-    addRect(Rect(87f, 10f, 118f, 18.5f))
-    moveTo(87f, 27.8f)
-    lineTo(112f, 27.8f)
-    lineTo(108.5f, 36.2f)
-    lineTo(87f, 36.2f)
-    close()
-    addRect(Rect(87f, 45.5f, 118f, 54f))
-    // X (Kinetik Cut)
-    moveTo(136f, 10f)
-    lineTo(147.5f, 10f)
-    lineTo(182f, 54f)
-    lineTo(170.5f, 54f)
-    close()
-    moveTo(170.5f, 10f)
-    lineTo(182f, 10f)
-    lineTo(166.9f, 29.1f)
-    lineTo(161.2f, 21.8f)
-    close()
-    moveTo(156.8f, 42.2f)
-    lineTo(151.1f, 34.9f)
-    lineTo(136f, 54f)
-    lineTo(147.5f, 54f)
-    close()
-    // U (Kinetik Cut)
-    moveTo(200f, 10f)
-    lineTo(209.5f, 10f)
-    lineTo(209.5f, 40.5f)
-    quadraticTo(209.5f, 45.5f, 214.5f, 45.5f)
-    lineTo(229.5f, 45.5f)
-    quadraticTo(234.5f, 45.5f, 234.5f, 40.5f)
-    lineTo(234.5f, 10f)
-    lineTo(244f, 10f)
-    lineTo(244f, 42f)
-    quadraticTo(244f, 54f, 232f, 54f)
-    lineTo(212f, 54f)
-    quadraticTo(200f, 54f, 200f, 42f)
-    close()
-    // S (Kinetik Cut)
-    moveTo(306f, 10f)
-    lineTo(274f, 10f)
-    quadraticTo(262f, 10f, 262f, 22f)
-    lineTo(262f, 25.5f)
-    quadraticTo(262f, 36f, 274f, 36f)
-    lineTo(292.5f, 36f)
-    quadraticTo(296.5f, 36f, 296.5f, 40f)
-    lineTo(296.5f, 41.5f)
-    quadraticTo(296.5f, 45.5f, 292.5f, 45.5f)
-    lineTo(265.5f, 45.5f)
-    lineTo(262f, 54f)
-    lineTo(294f, 54f)
-    quadraticTo(306f, 54f, 306f, 42f)
-    lineTo(306f, 38.5f)
-    quadraticTo(306f, 28f, 294f, 28f)
-    lineTo(275.5f, 28f)
-    quadraticTo(271.5f, 28f, 271.5f, 24f)
-    lineTo(271.5f, 22.5f)
-    quadraticTo(271.5f, 18.5f, 275.5f, 18.5f)
-    lineTo(302.5f, 18.5f)
-    close()
+private fun buildNotyrWordmarkPaths(): Pair<Path, Path> {
+    val mainPath = Path().apply {
+        // N — Chamfered Monolith inherited from N-1
+        addPath(buildNexusN1Path())
+
+        // T — Angled tip bar + 3.5u surgical Kinetik separation above stem
+        moveTo(134f, 10f)
+        lineTo(178f, 10f)
+        lineTo(174.5f, 18.5f)
+        lineTo(134f, 18.5f)
+        close()
+
+        moveTo(151.2f, 22f)
+        lineTo(160.8f, 22f)
+        lineTo(160.8f, 50.5f)
+        lineTo(151.2f, 54f)
+        close()
+
+        // Y — Continuous monolith spine + detached right upper arm
+        moveTo(190f, 10f)
+        lineTo(201.5f, 10f)
+        lineTo(218f, 33.5f)
+        lineTo(218f, 54f)
+        lineTo(208.2f, 54f)
+        lineTo(208.2f, 35.2f)
+        close()
+
+        moveTo(224.5f, 10f)
+        lineTo(236f, 10f)
+        lineTo(223.8f, 27.6f)
+        lineTo(218.2f, 20.4f)
+        close()
+
+        // R — Separated stem + smooth 12u bowl + crisp stepped leg
+        moveTo(250f, 10f)
+        lineTo(259.5f, 10f)
+        lineTo(259.5f, 54f)
+        lineTo(250f, 54f)
+        close()
+
+        moveTo(263f, 10f)
+        lineTo(283f, 10f)
+        quadraticTo(296f, 10f, 296f, 22f)
+        lineTo(296f, 25f)
+        quadraticTo(296f, 36.5f, 283f, 36.5f)
+        lineTo(263f, 36.5f)
+        lineTo(263f, 28f)
+        lineTo(282f, 28f)
+        quadraticTo(286.5f, 28f, 286.5f, 24f)
+        lineTo(286.5f, 22.5f)
+        quadraticTo(286.5f, 18.5f, 282f, 18.5f)
+        lineTo(263f, 18.5f)
+        close()
+
+        moveTo(275.5f, 40f)
+        lineTo(286.5f, 40f)
+        lineTo(298f, 54f)
+        lineTo(286f, 54f)
+        close()
+    }
+
+    // O — Geometric Squircle with selective top-right Kinetik notch
+    val oOuter = Path().apply {
+        moveTo(84f, 10f)
+        lineTo(108f, 10f)
+        quadraticTo(120f, 10f, 120f, 22f)
+        lineTo(120f, 42f)
+        quadraticTo(120f, 54f, 108f, 54f)
+        lineTo(84f, 54f)
+        quadraticTo(72f, 54f, 72f, 42f)
+        lineTo(72f, 22f)
+        quadraticTo(72f, 10f, 84f, 10f)
+        close()
+    }
+    val oInner = Path().apply {
+        moveTo(86f, 18.5f)
+        quadraticTo(81.5f, 18.5f, 81.5f, 23f)
+        lineTo(81.5f, 41f)
+        quadraticTo(81.5f, 45.5f, 86f, 45.5f)
+        lineTo(106f, 45.5f)
+        quadraticTo(110.5f, 45.5f, 110.5f, 41f)
+        lineTo(110.5f, 23f)
+        quadraticTo(110.5f, 18.5f, 106f, 18.5f)
+        close()
+    }
+    val oNotch = Path().apply {
+        moveTo(104f, 8f)
+        lineTo(111.5f, 8f)
+        lineTo(107f, 20.5f)
+        lineTo(99.5f, 20.5f)
+        close()
+    }
+    val oRing = Path.combine(PathOperation.Difference, oOuter, oInner)
+    val oPath = Path.combine(PathOperation.Difference, oRing, oNotch)
+    return mainPath to oPath
 }
 
 private val NexusN1VectorPath = buildNexusN1Path()
-private val NexusWordmarkVectorPath = buildNexusWordmarkPath()
 
 @Composable
 fun NexusWordmark(
@@ -244,17 +275,19 @@ fun NexusWordmark(
     height: Dp = 18.dp,
     color: Color = LocalNexusPalette.current.highlight
 ) {
-    val width = height * (318f / 64f)
+    val (mainPath, oPath) = remember { buildNotyrWordmarkPaths() }
+    val width = height * (310f / 64f)
     Canvas(
         modifier = modifier
             .width(width)
             .height(height)
-            .semantics { contentDescription = "NEXUS" }
+            .semantics { contentDescription = "NOTYR" }
     ) {
         withTransform({
-            scale(scaleX = size.width / 318f, scaleY = size.height / 64f, pivot = Offset.Zero)
+            scale(scaleX = size.width / 310f, scaleY = size.height / 64f, pivot = Offset.Zero)
         }) {
-            drawPath(path = NexusWordmarkVectorPath, color = color)
+            drawPath(path = mainPath, color = color)
+            drawPath(path = oPath, color = color)
         }
     }
 }
@@ -268,7 +301,7 @@ fun NexusMonogramIcon(
     Canvas(
         modifier = modifier
             .size(size)
-            .semantics { contentDescription = "NEXUS" }
+            .semantics { contentDescription = "NOTYR" }
     ) {
         val canvasSize = this.size
         withTransform({

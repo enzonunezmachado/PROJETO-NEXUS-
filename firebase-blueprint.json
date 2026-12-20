@@ -1,0 +1,404 @@
+{
+  "entities": {
+    "UserWorkspace": {
+      "title": "UserWorkspace",
+      "description": "Private KAIRO workspace settings, XP profile, balance, and module preferences for a single authenticated user.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Firebase Auth UID of the workspace owner." },
+        "appName": { "type": "string", "description": "Custom display name for the personal OS." },
+        "userName": { "type": "string", "description": "User display name." },
+        "userProfile": { "type": "string", "description": "Personal context string provided to the KAIRO AI agent." },
+        "xp": { "type": "number", "description": "Accumulated gamification XP." },
+        "declaredBalance": { "type": "number", "description": "Current personal financial balance." },
+        "sheetsCsvUrl": { "type": "string", "description": "Optional Google Sheets CSV link for CRM import." },
+        "enabledModules": { "type": "object", "description": "Map of built-in module flags." },
+        "activeQuoteIndex": { "type": "number", "description": "Currently selected quote index." },
+        "trainedMusclesToday": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Muscle group IDs trained today."
+        },
+        "seeded": { "type": "boolean", "description": "Whether initial workspace migration/seed has been performed." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp." }
+      },
+      "required": [
+        "ownerId",
+        "appName",
+        "userName",
+        "userProfile",
+        "xp",
+        "declaredBalance",
+        "sheetsCsvUrl",
+        "enabledModules",
+        "activeQuoteIndex",
+        "trainedMusclesToday",
+        "seeded",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Task": {
+      "title": "Task",
+      "description": "Personal task item with optional AI summary, project link, and subtasks.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "title": { "type": "string" },
+        "simplifiedSummary": { "type": "string" },
+        "originalContext": { "type": "string" },
+        "status": { "type": "string", "enum": ["todo", "in_progress", "done"] },
+        "priority": { "type": "string", "enum": ["low", "medium", "high", "urgent"] },
+        "dueDate": { "type": "string" },
+        "projectId": { "type": "string" },
+        "estimatedMinutes": { "type": "number" },
+        "subtasks": { "type": "array", "items": { "type": "object" } },
+        "createdDate": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "simplifiedSummary",
+        "originalContext",
+        "status",
+        "priority",
+        "dueDate",
+        "projectId",
+        "estimatedMinutes",
+        "subtasks",
+        "createdDate",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Project": {
+      "title": "Project",
+      "description": "Personal project grouping tasks and Kanban boards.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "status": { "type": "string", "enum": ["active", "paused", "completed"] },
+        "deadline": { "type": "string" },
+        "accent": { "type": "string", "enum": ["sky", "emerald", "amber", "violet", "silver"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "description",
+        "status",
+        "deadline",
+        "accent",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PersonalGoal": {
+      "title": "PersonalGoal",
+      "description": "Long-term personal goal with milestones and computed progress.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "title": { "type": "string" },
+        "horizon": { "type": "string" },
+        "progress": { "type": "number" },
+        "milestones": { "type": "array", "items": { "type": "object" } },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "horizon",
+        "progress",
+        "milestones",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Appointment": {
+      "title": "Appointment",
+      "description": "Scheduled agenda item with date, time, location, and notes.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "title": { "type": "string" },
+        "date": { "type": "string" },
+        "startTime": { "type": "string" },
+        "endTime": { "type": "string" },
+        "location": { "type": "string" },
+        "category": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "date",
+        "startTime",
+        "endTime",
+        "location",
+        "category",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Event": {
+      "title": "Event",
+      "description": "Upcoming event or trip card with venue, ambient lighting hex, and prep checklist.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "title": { "type": "string" },
+        "category": { "type": "string", "enum": ["Show", "Bar", "Tech", "Corrida", "Viagem", "Social"] },
+        "date": { "type": "string" },
+        "time": { "type": "string" },
+        "venueName": { "type": "string" },
+        "address": { "type": "string" },
+        "cityUf": { "type": "string" },
+        "mapsUrl": { "type": "string" },
+        "ticketUrl": { "type": "string" },
+        "estimatedCost": { "type": "number" },
+        "coverUrl": { "type": "string" },
+        "monochromeCover": { "type": "boolean" },
+        "ambientHex": { "type": "string" },
+        "description": { "type": "string" },
+        "prepChecklist": { "type": "array", "items": { "type": "object" } },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "category",
+        "date",
+        "time",
+        "venueName",
+        "address",
+        "cityUf",
+        "mapsUrl",
+        "ticketUrl",
+        "estimatedCost",
+        "coverUrl",
+        "monochromeCover",
+        "ambientHex",
+        "description",
+        "prepChecklist",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Personal income or expense entry.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "title": { "type": "string" },
+        "type": { "type": "string", "enum": ["income", "expense"] },
+        "amount": { "type": "number" },
+        "category": { "type": "string" },
+        "date": { "type": "string" },
+        "source": { "type": "string", "enum": ["card", "fixed", "installment", "direct"] },
+        "status": { "type": "string", "enum": ["paid", "pending"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "type",
+        "amount",
+        "category",
+        "date",
+        "source",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Habit": {
+      "title": "Habit",
+      "description": "Daily gamified habit with streak and XP reward.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "title": { "type": "string" },
+        "category": { "type": "string" },
+        "xpReward": { "type": "number" },
+        "streak": { "type": "number" },
+        "completedDates": { "type": "array", "items": { "type": "string" } },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "category",
+        "xpReward",
+        "streak",
+        "completedDates",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkoutDay": {
+      "title": "WorkoutDay",
+      "description": "Workout split day with targeted muscle groups and exercise list.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "code": { "type": "string" },
+        "weekday": { "type": "string" },
+        "title": { "type": "string" },
+        "focusLabel": { "type": "string" },
+        "muscles": { "type": "array", "items": { "type": "string" } },
+        "exercises": { "type": "array", "items": { "type": "object" } },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "code",
+        "weekday",
+        "title",
+        "focusLabel",
+        "muscles",
+        "exercises",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CrmLead": {
+      "title": "CrmLead",
+      "description": "SGS / Google Sheets imported or manually tracked sales lead.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "name": { "type": "string" },
+        "company": { "type": "string" },
+        "contact": { "type": "string" },
+        "stage": { "type": "string", "enum": ["new", "followup", "building", "closed"] },
+        "valueEstimate": { "type": "number" },
+        "nextFollowUp": { "type": "string" },
+        "notes": { "type": "string" },
+        "siteUrl": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "company",
+        "contact",
+        "stage",
+        "valueEstimate",
+        "nextFollowUp",
+        "notes",
+        "siteUrl",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CustomModule": {
+      "title": "CustomModule",
+      "description": "User-defined custom tracker module and its items.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "accent": { "type": "string", "enum": ["sky", "emerald", "amber", "violet", "silver"] },
+        "items": { "type": "array", "items": { "type": "object" } },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "description",
+        "accent",
+        "items",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Quote": {
+      "title": "Quote",
+      "description": "Personal daily quote shown in the Hoje header.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "text": { "type": "string" },
+        "author": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "text",
+        "author",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserWorkspace" },
+      "description": "Root user workspace document containing identity, XP, balance, and module settings."
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/Task" },
+      "description": "User's private tasks and subtasks."
+    },
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/Project" },
+      "description": "User's private projects."
+    },
+    "/users/{userId}/goals/{goalId}": {
+      "schema": { "$ref": "#/entities/PersonalGoal" },
+      "description": "User's personal goals and milestones."
+    },
+    "/users/{userId}/appointments/{appointmentId}": {
+      "schema": { "$ref": "#/entities/Appointment" },
+      "description": "User's agenda appointments."
+    },
+    "/users/{userId}/events/{eventId}": {
+      "schema": { "$ref": "#/entities/Event" },
+      "description": "User's events and trips."
+    },
+    "/users/{userId}/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "User's personal financial transactions."
+    },
+    "/users/{userId}/habits/{habitId}": {
+      "schema": { "$ref": "#/entities/Habit" },
+      "description": "User's gamified habits."
+    },
+    "/users/{userId}/workouts/{workoutId}": {
+      "schema": { "$ref": "#/entities/WorkoutDay" },
+      "description": "User's workout splits and exercise progress."
+    },
+    "/users/{userId}/crmLeads/{leadId}": {
+      "schema": { "$ref": "#/entities/CrmLead" },
+      "description": "User's CRM leads synced from Google Sheets or added manually."
+    },
+    "/users/{userId}/customModules/{moduleId}": {
+      "schema": { "$ref": "#/entities/CustomModule" },
+      "description": "User's custom plug-in tracker modules."
+    },
+    "/users/{userId}/quotes/{quoteId}": {
+      "schema": { "$ref": "#/entities/Quote" },
+      "description": "User's personal quote library."
+    }
+  }
+}

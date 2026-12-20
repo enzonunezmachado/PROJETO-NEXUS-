@@ -1,0 +1,564 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =========================================================================
+    // KAIRO Personal Life OS — Hardened Firestore Security Rules
+    // Strict owner isolation under /users/{userId} with verified email check,
+    // strict schema & bounds validation, URL protocol checks, immutable audit
+    // fields, and global default-deny.
+    // =========================================================================
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function isVerifiedOwner(userId) {
+      return isSignedIn()
+        && request.auth.uid == userId
+        && request.auth.token.email_verified == true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptionalUrl(val, maxLen) {
+      return val is string
+        && val.size() <= maxLen
+        && (val == '' || val.matches('^(https://|/).*'));
+    }
+
+    function isValidEnabledModules(m) {
+      return m is map
+        && m.keys().hasAll(['tasks', 'agenda', 'events', 'finance', 'workout', 'habits', 'crm'])
+        && m.keys().hasOnly(['tasks', 'agenda', 'events', 'finance', 'workout', 'habits', 'crm'])
+        && m.tasks is bool
+        && m.agenda is bool
+        && m.events is bool
+        && m.finance is bool
+        && m.workout is bool
+        && m.habits is bool
+        && m.crm is bool;
+    }
+
+    function isValidWorkspace(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'appName', 'userName', 'userProfile', 'xp',
+          'declaredBalance', 'sheetsCsvUrl', 'enabledModules',
+          'activeQuoteIndex', 'trainedMusclesToday', 'seeded',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'appName', 'userName', 'userProfile', 'xp',
+          'declaredBalance', 'sheetsCsvUrl', 'enabledModules',
+          'activeQuoteIndex', 'trainedMusclesToday', 'seeded',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && isValidString(data.appName, 1, 40)
+        && isValidString(data.userName, 1, 80)
+        && isValidString(data.userProfile, 0, 2000)
+        && data.xp is number && data.xp >= 0 && data.xp <= 10000000
+        && data.declaredBalance is number && data.declaredBalance >= -100000000 && data.declaredBalance <= 100000000
+        && isValidOptionalUrl(data.sheetsCsvUrl, 500)
+        && isValidEnabledModules(data.enabledModules)
+        && data.activeQuoteIndex is number && data.activeQuoteIndex >= 0 && data.activeQuoteIndex <= 1000
+        && data.trainedMusclesToday is list && data.trainedMusclesToday.size() <= 12
+        && data.seeded is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTask(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'simplifiedSummary', 'originalContext',
+          'status', 'priority', 'dueDate', 'projectId', 'estimatedMinutes',
+          'subtasks', 'createdDate', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'simplifiedSummary', 'originalContext',
+          'status', 'priority', 'dueDate', 'projectId', 'estimatedMinutes',
+          'subtasks', 'createdDate', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && isValidString(data.title, 1, 200)
+        && isValidString(data.simplifiedSummary, 0, 2000)
+        && isValidString(data.originalContext, 0, 4000)
+        && data.status in ['todo', 'in_progress', 'done']
+        && data.priority in ['low', 'medium', 'high', 'urgent']
+        && isValidString(data.dueDate, 0, 20)
+        && isValidString(data.projectId, 0, 128)
+        && data.estimatedMinutes is number && data.estimatedMinutes >= 0 && data.estimatedMinutes <= 10000
+        && data.subtasks is list && data.subtasks.size() <= 40
+        && isValidString(data.createdDate, 0, 20)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProject(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'description', 'status', 'deadline', 'accent', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'description', 'status', 'deadline', 'accent', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && isValidString(data.name, 1, 100)
+        && isValidString(data.description, 0, 1000)
+        && data.status in ['active', 'paused', 'completed']
+        && isValidString(data.deadline, 0, 20)
+        && data.accent in ['sky', 'emerald', 'amber', 'violet', 'silver']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGoal(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'horizon', 'progress', 'milestones', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'horizon', 'progress', 'milestones', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && isValidString(data.title, 1, 200)
+        && isValidString(data.horizon, 1, 80)
+        && data.progress is number && data.progress >= 0 && data.progress <= 100
+        && data.milestones is list && data.milestones.size() <= 30
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAppointment(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'date', 'startTime', 'endTime',
+          'location', 'category', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'date', 'startTime', 'endTime',
+          'location', 'category', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && isValidString(data.title, 1, 200)
+        && isValidString(data.date, 1, 20)
+        && isValidString(data.startTime, 1, 10)
+        && isValidString(data.endTime, 0, 10)
+        && isValidString(data.location, 0, 200)
+        && isValidString(data.category, 1, 60)
+        && isValidString(data.notes, 0, 1500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEvent(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'category', 'date', 'time', 'venueName',
+          'address', 'cityUf', 'mapsUrl', 'ticketUrl', 'estimatedCost',
+          'coverUrl', 'monochromeCover', 'ambientHex', 'description',
+          'prepChecklist', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'category', 'date', 'time', 'venueName',
+          'address', 'cityUf', 'mapsUrl', 'ticketUrl', 'estimatedCost',
+          'coverUrl', 'monochromeCover', 'ambientHex', 'description',
+          'prepChecklist', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && isValidString(data.title, 1, 200)
+        && data.category in ['Show', 'Bar', 'Tech', 'Corrida', 'Viagem', 'Social']
+        && isValidString(data.date, 1, 20)
+        && isValidString(data.time, 0, 10)
+        && isValidString(data.venueName, 1, 200)
+        && isValidString(data.address, 0, 300)
+        && isValidString(data.cityUf, 0, 100)
+        && isValidOptionalUrl(data.mapsUrl, 500)
+        && isValidOptionalUrl(data.ticketUrl, 500)
+        && data.estimatedCost is number && data.estimatedCost >= 0 && data.estimatedCost <= 10000000
+        && isValidOptionalUrl(data.coverUrl, 500)
+        && data.monochromeCover is bool
+        && isValidString(data.ambientHex, 4, 16)
+        && isValidString(data.description, 0, 2000)
+        && data.prepChecklist is list && data.prepChecklist.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTransaction(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'type', 'amount', 'category',
+          'date', 'source', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'type', 'amount', 'category',
+          'date', 'source', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && isValidString(data.title, 1, 200)
+        && data.type in ['income', 'expense']
+        && data.amount is number && data.amount >= 0 && data.amount <= 100000000
+        && isValidString(data.category, 1, 80)
+        && isValidString(data.date, 1, 20)
+        && data.source in ['card', 'fixed', 'installment', 'direct']
+        && data.status in ['paid', 'pending']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHabit(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'category', 'xpReward', 'streak',
+          'completedDates', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'category', 'xpReward', 'streak',
+          'completedDates', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && isValidString(data.title, 1, 160)
+        && isValidString(data.category, 1, 60)
+        && data.xpReward is number && data.xpReward >= 0 && data.xpReward <= 500
+        && data.streak is number && data.streak >= 0 && data.streak <= 10000
+        && data.completedDates is list && data.completedDates.size() <= 366
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkout(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'code', 'weekday', 'title', 'focusLabel',
+          'muscles', 'exercises', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'code', 'weekday', 'title', 'focusLabel',
+          'muscles', 'exercises', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && isValidString(data.code, 1, 16)
+        && isValidString(data.weekday, 1, 40)
+        && isValidString(data.title, 1, 160)
+        && isValidString(data.focusLabel, 1, 160)
+        && data.muscles is list && data.muscles.size() <= 12
+        && data.exercises is list && data.exercises.size() <= 30
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCrmLead(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'company', 'contact', 'stage',
+          'valueEstimate', 'nextFollowUp', 'notes', 'siteUrl',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'company', 'contact', 'stage',
+          'valueEstimate', 'nextFollowUp', 'notes', 'siteUrl',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && isValidString(data.name, 1, 160)
+        && isValidString(data.company, 0, 160)
+        && isValidString(data.contact, 0, 160)
+        && data.stage in ['new', 'followup', 'building', 'closed']
+        && data.valueEstimate is number && data.valueEstimate >= 0 && data.valueEstimate <= 100000000
+        && isValidString(data.nextFollowUp, 0, 20)
+        && isValidString(data.notes, 0, 2000)
+        && isValidOptionalUrl(data.siteUrl, 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCustomModule(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'description', 'accent', 'items', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'description', 'accent', 'items', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && isValidString(data.name, 1, 80)
+        && isValidString(data.description, 0, 400)
+        && data.accent in ['sky', 'emerald', 'amber', 'violet', 'silver']
+        && data.items is list && data.items.size() <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidQuote(data, userId) {
+      return data.keys().hasAll(['ownerId', 'text', 'author', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'text', 'author', 'createdAt', 'updatedAt'])
+        && data.ownerId == userId
+        && isValidString(data.text, 1, 400)
+        && isValidString(data.author, 0, 100)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Root User Workspace Document: /users/{userId}
+    // -------------------------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isVerifiedOwner(userId);
+      allow list: if false;
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidWorkspace(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId)
+        && isValidWorkspace(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'appName', 'userName', 'userProfile', 'xp', 'declaredBalance',
+          'sheetsCsvUrl', 'enabledModules', 'activeQuoteIndex',
+          'trainedMusclesToday', 'seeded', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedOwner(userId);
+
+      // Tasks Subcollection
+      match /tasks/{taskId} {
+        allow get: if isVerifiedOwner(userId);
+        allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(taskId)
+          && isValidTask(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidTask(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'simplifiedSummary', 'originalContext', 'status',
+            'priority', 'dueDate', 'projectId', 'estimatedMinutes',
+            'subtasks', 'createdDate', 'updatedAt'
+          ]);
+        allow delete: if isVerifiedOwner(userId);
+      }
+
+      // Projects Subcollection
+      match /projects/{projectId} {
+        allow get: if isVerifiedOwner(userId);
+        allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(projectId)
+          && isValidProject(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidProject(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'description', 'status', 'deadline', 'accent', 'updatedAt'
+          ]);
+        allow delete: if isVerifiedOwner(userId);
+      }
+
+      // Goals Subcollection
+      match /goals/{goalId} {
+        allow get: if isVerifiedOwner(userId);
+        allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(goalId)
+          && isValidGoal(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidGoal(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'horizon', 'progress', 'milestones', 'updatedAt'
+          ]);
+        allow delete: if isVerifiedOwner(userId);
+      }
+
+      // Appointments Subcollection
+      match /appointments/{appointmentId} {
+        allow get: if isVerifiedOwner(userId);
+        allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(appointmentId)
+          && isValidAppointment(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidAppointment(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'date', 'startTime', 'endTime', 'location',
+            'category', 'notes', 'updatedAt'
+          ]);
+        allow delete: if isVerifiedOwner(userId);
+      }
+
+      // Events Subcollection
+      match /events/{eventId} {
+        allow get: if isVerifiedOwner(userId);
+        allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(eventId)
+          && isValidEvent(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidEvent(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'category', 'date', 'time', 'venueName', 'address',
+            'cityUf', 'mapsUrl', 'ticketUrl', 'estimatedCost', 'coverUrl',
+            'monochromeCover', 'ambientHex', 'description', 'prepChecklist', 'updatedAt'
+          ]);
+        allow delete: if isVerifiedOwner(userId);
+      }
+
+      // Transactions Subcollection
+      match /transactions/{transactionId} {
+        allow get: if isVerifiedOwner(userId);
+        allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(transactionId)
+          && isValidTransaction(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidTransaction(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'type', 'amount', 'category', 'date', 'source', 'status', 'updatedAt'
+          ]);
+        allow delete: if isVerifiedOwner(userId);
+      }
+
+      // Habits Subcollection
+      match /habits/{habitId} {
+        allow get: if isVerifiedOwner(userId);
+        allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(habitId)
+          && isValidHabit(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidHabit(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'category', 'xpReward', 'streak', 'completedDates', 'updatedAt'
+          ]);
+        allow delete: if isVerifiedOwner(userId);
+      }
+
+      // Workouts Subcollection
+      match /workouts/{workoutId} {
+        allow get: if isVerifiedOwner(userId);
+        allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(workoutId)
+          && isValidWorkout(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidWorkout(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'code', 'weekday', 'title', 'focusLabel', 'muscles', 'exercises', 'updatedAt'
+          ]);
+        allow delete: if isVerifiedOwner(userId);
+      }
+
+      // CRM Leads Subcollection
+      match /crmLeads/{leadId} {
+        allow get: if isVerifiedOwner(userId);
+        allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(leadId)
+          && isValidCrmLead(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidCrmLead(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'company', 'contact', 'stage', 'valueEstimate',
+            'nextFollowUp', 'notes', 'siteUrl', 'updatedAt'
+          ]);
+        allow delete: if isVerifiedOwner(userId);
+      }
+
+      // Custom Modules Subcollection
+      match /customModules/{moduleId} {
+        allow get: if isVerifiedOwner(userId);
+        allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(moduleId)
+          && isValidCustomModule(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidCustomModule(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'description', 'accent', 'items', 'updatedAt'
+          ]);
+        allow delete: if isVerifiedOwner(userId);
+      }
+
+      // Quotes Subcollection
+      match /quotes/{quoteId} {
+        allow get: if isVerifiedOwner(userId);
+        allow list: if isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(quoteId)
+          && isValidQuote(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidQuote(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'text', 'author', 'updatedAt'
+          ]);
+        allow delete: if isVerifiedOwner(userId);
+      }
+    }
+
+    // Global default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

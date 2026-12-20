@@ -1,612 +1,755 @@
-import { useMemo, useState } from 'react';
-import JSZip from 'jszip';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import {
-  AlertTriangle,
-  Check,
-  Copy,
-  Database,
+  Calendar,
+  CheckSquare,
+  Cloud,
+  Compass,
   Download,
-  FileCode2,
-  FileJson,
-  FolderTree,
+  Dumbbell,
+  Home,
+  Layers,
+  LogIn,
+  LogOut,
+  MoreHorizontal,
+  Plus,
   Search,
-  ShieldCheck,
+  Sliders,
+  Sparkles,
+  Table2,
+  Target,
+  Type,
+  Wallet,
+  WifiOff,
+  X,
 } from 'lucide-react';
-
-type InspectorTab = 'files' | 'architecture' | 'backup';
-
-interface ProjectFile {
-  path: string;
-  content: string;
-  lines: number;
-}
-
-const rootFiles = import.meta.glob(
-  [
-    '/.github/workflows/android-build.yml',
-    '/NEXUS_ARCHITECTURE_AND_PROGRESS.md',
-    '/settings.gradle.kts',
-    '/build.gradle.kts',
-    '/gradle.properties',
-    '/gradle/libs.versions.toml',
-    '/gradle/wrapper/gradle-wrapper.properties',
-  ],
-  { query: '?raw', import: 'default', eager: true }
-) as Record<string, string>;
-
-const appFiles = import.meta.glob('/app/**/*', {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-}) as Record<string, string>;
-
-const ALL_PROJECT_FILES: ProjectFile[] = Object.entries({ ...rootFiles, ...appFiles })
-  .map(([rawPath, content]) => {
-    const cleanPath = rawPath.startsWith('/') ? rawPath.slice(1) : rawPath;
-    const text = typeof content === 'string' ? content : '';
-    return {
-      path: cleanPath,
-      content: text,
-      lines: text.split('\n').length,
-    };
-  })
-  .sort((a, b) => a.path.localeCompare(b.path));
-
-const SAMPLE_BACKUP_TEMPLATE = JSON.stringify(
-  {
-    formatVersion: 4,
-    appVersion: '5.0.0',
-    exportedAt: new Date().toISOString(),
-    databaseVersion: 4,
-    settings: [
-      {
-        id: 'nexus_settings_default',
-        userName: 'Enzo',
-        darkTheme: true,
-        declaredBalanceCents: 0,
-        createdAt: Date.now(),
-        updatedAt: Date.now(),
-      },
-    ],
-    categories: [],
-    projects: [],
-    events: [],
-    tasks: [],
-    subtasks: [],
-    appointments: [],
-    creditCards: [],
-    creditCardStatements: [],
-    installmentPurchases: [],
-    recurringRules: [],
-    transactions: [],
-    loans: [],
-    budgets: [],
-    financialGoals: [],
-    auditHistory: [],
-    errorLogs: [],
-    reminders: [],
-    routineSettings: [
-      {
-        id: 'nexus_routine_default',
-        notificationsEnabled: true,
-        scheduleChannelEnabled: true,
-        financeChannelEnabled: true,
-        eventsChannelEnabled: true,
-        routineChannelEnabled: true,
-        morningBriefingEnabled: true,
-        morningBriefingHour: 8,
-        morningBriefingMinute: 0,
-        nightReviewEnabled: true,
-        nightReviewHour: 21,
-        nightReviewMinute: 0,
-        quietHoursEnabled: false,
-        quietHoursStartHour: 22,
-        quietHoursStartMinute: 0,
-        quietHoursEndHour: 7,
-        quietHoursEndMinute: 0,
-        defaultTaskReminderMinutes: 30,
-        defaultAppointmentReminderMinutes: 30,
-        defaultEventReminderMinutes: 60,
-        defaultFinanceReminderMinutes: 0,
-        createdAt: Date.now(),
-        updatedAt: Date.now(),
-      },
-    ],
-    briefingHistory: [],
-    personalizationSettings: [
-      {
-        id: 'nexus_personalization_default',
-        greetingEnabled: true,
-        greetingTemplate: 'AUTO',
-        dateFormatPattern: 'WEEKDAY_DD_MM_YYYY',
-        showDailyQuoteOnDashboard: true,
-        compactDashboardMode: false,
-        showMetricSummaryOnDashboard: true,
-        dashboardBlocksJson: '',
-        lastQuoteDateIso: null,
-        lastQuoteId: null,
-        previousQuoteId: null,
-        createdAt: Date.now(),
-        updatedAt: Date.now(),
-      },
-    ],
-    quotes: [],
-    personalGoals: [],
-    goalMilestones: [],
-    goalProgressLogs: [],
-  },
-  null,
-  2
-);
-
-interface ParsedBackupSummary {
-  valid: boolean;
-  error?: string;
-  formatVersion?: number;
-  appVersion?: string;
-  exportedAt?: string;
-  counts?: Record<string, number>;
-  unknownKeys?: string[];
-}
-
-function validateBackupJsonLikeAndroid(raw: string): ParsedBackupSummary {
-  if (!raw.trim()) {
-    return { valid: false, error: 'O JSON está vazio.' };
-  }
-  try {
-    const parsed = JSON.parse(raw) as unknown;
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      return { valid: false, error: 'O conteúdo raiz não é um objeto JSON válido.' };
-    }
-    const obj = parsed as Record<string, unknown>;
-    const tableKeys = [
-      'settings',
-      'categories',
-      'projects',
-      'events',
-      'tasks',
-      'subtasks',
-      'appointments',
-      'creditCards',
-      'creditCardStatements',
-      'installmentPurchases',
-      'recurringRules',
-      'transactions',
-      'loans',
-      'budgets',
-      'financialGoals',
-      'auditHistory',
-      'errorLogs',
-      'reminders',
-      'routineSettings',
-      'briefingHistory',
-      'personalizationSettings',
-      'quotes',
-      'personalGoals',
-      'goalMilestones',
-      'goalProgressLogs',
-    ];
-    const recognized = new Set([
-      'formatVersion',
-      'appVersion',
-      'exportedAt',
-      'databaseVersion',
-      ...tableKeys,
-    ]);
-    const keys = Object.keys(obj);
-    if (!keys.some((k) => recognized.has(k))) {
-      return { valid: false, error: 'Este JSON não contém tabelas reconhecidas do NEXUS.' };
-    }
-    const formatVersion = typeof obj.formatVersion === 'number' ? obj.formatVersion : 1;
-    if (formatVersion < 1) {
-      return { valid: false, error: `Versão de formato inválida: ${formatVersion}` };
-    }
-    const countArr = (val: unknown) => (Array.isArray(val) ? val.length : 0);
-    const counts: Record<string, number> = {};
-    for (const k of tableKeys) {
-      counts[k] = countArr(obj[k]);
-    }
-    return {
-      valid: true,
-      formatVersion,
-      appVersion: typeof obj.appVersion === 'string' && obj.appVersion ? obj.appVersion : 'Desconhecida',
-      exportedAt: typeof obj.exportedAt === 'string' && obj.exportedAt ? obj.exportedAt : 'Não informada',
-      counts,
-      unknownKeys: keys.filter((k) => !recognized.has(k)),
-    };
-  } catch (err) {
-    return {
-      valid: false,
-      error: `JSON malformado: ${err instanceof Error ? err.message : 'erro desconhecido'}`,
-    };
-  }
-}
-
-const ROOM_TABLES = [
-  { table: 'settings', pk: 'id (TEXT PK)', notes: 'Nome do usuário ("Enzo"), tema escuro/claro e saldo informado.' },
-  { table: 'categories', pk: 'id (UUID TEXT PK)', notes: 'Categorias editáveis compartilhadas entre tarefas, agenda, eventos e finanças.' },
-  { table: 'projects', pk: 'id (UUID TEXT PK)', notes: 'Projetos com prazo, status, progresso automático, custo agregado e FK goalId SET_NULL.' },
-  { table: 'events', pk: 'id (UUID TEXT PK)', notes: 'Eventos completos com local, links Maps/Rota e ingresso parcelado ligado ao financeiro.' },
-  { table: 'tasks', pk: 'id (UUID TEXT PK)', notes: 'Tarefas com FK SET_NULL para projects, categories, events e personal_goals (goalId).' },
-  { table: 'subtasks', pk: 'id (UUID TEXT PK)', notes: 'Subtarefas com FK CASCADE para tasks(id) e ordenação.' },
-  { table: 'appointments', pk: 'id (UUID TEXT PK)', notes: 'Compromissos com início/término, dia inteiro, local, link e detecção de conflito.' },
-  { table: 'credit_cards', pk: 'id (UUID TEXT PK)', notes: 'Cartões de crédito com limite calculado em tempo real, fechamento e vencimento.' },
-  { table: 'credit_card_statements', pk: 'id (UUID TEXT PK)', notes: 'Faturas mensais (OPEN/CLOSED/OVERDUE/PAID); quitação sem duplicar despesa.' },
-  { table: 'installment_purchases', pk: 'id (UUID TEXT PK)', notes: 'Compras parceladas com geração automática das parcelas e exclusão segura.' },
-  { table: 'recurring_rules', pk: 'id (UUID TEXT PK)', notes: 'Regras recorrentes com geração idempotente (OnConflict IGNORE) e preservação de histórico.' },
-  { table: 'transactions', pk: 'id (UUID TEXT PK)', notes: 'Receitas e despesas (previsto/pendente/realizado/atrasado) + índice único de recorrência.' },
-  { table: 'loans', pk: 'id (UUID TEXT PK)', notes: 'Empréstimos e dívidas com saldo devedor atualizado pelo usuário.' },
-  { table: 'budgets', pk: 'id (UUID TEXT PK)', notes: 'Limites mensais por categoria com índice único (categoryId, yearMonth).' },
-  { table: 'financial_goals', pk: 'id (UUID TEXT PK)', notes: 'Metas financeiras com acompanhamento de valor acumulado.' },
-  { table: 'audit_history', pk: 'id (UUID TEXT PK)', notes: 'Histórico de ações críticas financeiras, faturas, rotina e ingressos.' },
-  { table: 'error_logs', pk: 'id (UUID TEXT PK)', notes: 'Captura exceções de banco e handler global; exibe últimos 50 em Diagnóstico.' },
-  { table: 'reminders', pk: 'id (UUID TEXT PK)', notes: 'Fila persistente de lembretes nativos (AlarmManager/WorkManager), snooze e status.' },
-  { table: 'routine_assistant_settings', pk: 'id (TEXT PK)', notes: 'Configurações de canais, modo silêncio, horários de briefing/revisão e antecedências.' },
-  { table: 'briefing_history', pk: 'id (UUID TEXT PK)', notes: 'Histórico diário de briefings matinais e revisões noturnas marcados pelo usuário.' },
-  { table: 'personalization_settings', pk: 'id (TEXT PK)', notes: 'Saudação, formato de data, modo compacto e blocos modulares ordenáveis do Dashboard.' },
-  { table: 'quotes', pk: 'id (UUID TEXT PK)', notes: 'Biblioteca local de frases (autoria opcional) para rotação diária determinística.' },
-  { table: 'personal_goals', pk: 'id (UUID TEXT PK)', notes: 'Objetivos pessoais e planejamento (AUTO/MANUAL) vinculados a projetos e tarefas.' },
-  { table: 'goal_milestones', pk: 'id (UUID TEXT PK)', notes: 'Marcos ordenáveis com FK CASCADE para personal_goals(id).' },
-  { table: 'goal_progress_logs', pk: 'id (UUID TEXT PK)', notes: 'Histórico cronológico de evolução dos objetivos pessoais com FK CASCADE.' },
-];
+import { AgendaModule } from './components/AgendaModule';
+import { AgentStudioDrawer } from './components/AgentStudioDrawer';
+import { BrandStudioPage } from './components/BrandStudioPage';
+import { CrmSheetsModule } from './components/CrmSheetsModule';
+import { EventsModule } from './components/EventsModule';
+import { FinanceModule } from './components/FinanceModule';
+import { GlobalSearchModal } from './components/GlobalSearchModal';
+import { DynamicAmbientWash } from './components/HalftoneOrbit';
+import { KairoWordmark } from './components/KairoWordmark';
+import { CustomModuleView, ModulesSettingsHub } from './components/ModulesSettingsHub';
+import { QuoteLibraryModal } from './components/QuoteLibraryModal';
+import { TasksKanbanHub, type TasksSubView } from './components/TasksKanbanHub';
+import { TodayDashboard } from './components/TodayDashboard';
+import { WorkoutHabitsModule } from './components/WorkoutHabitsModule';
+import { getTodayIso } from './data/seedData';
+import {
+  consumePendingSharePayload,
+  useBackButtonOverlay,
+  useOnlineStatus,
+  usePWAInstall,
+  type SharedInboxPayload,
+} from './hooks/usePwaAndBackNav';
+import { useKairoStore } from './store/useKairoStore';
+import type { EventItem, NavTab, TaskItem } from './types/kairo';
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<InspectorTab>('files');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedPath, setSelectedPath] = useState<string>(
-    ALL_PROJECT_FILES.find((f) => f.path.endsWith('MainActivity.kt'))?.path ??
-      ALL_PROJECT_FILES[0]?.path ??
-      ''
-  );
-  const [copiedPath, setCopiedPath] = useState<string | null>(null);
-  const [isExportingZip, setIsExportingZip] = useState(false);
-  const [backupInput, setBackupInput] = useState(SAMPLE_BACKUP_TEMPLATE);
+  const store = useKairoStore();
+  const { state } = store;
+  const isOnline = useOnlineStatus();
+  const pwa = usePWAInstall();
 
-  const filteredFiles = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return ALL_PROJECT_FILES;
-    return ALL_PROJECT_FILES.filter(
-      (f) => f.path.toLowerCase().includes(q) || f.content.toLowerCase().includes(q)
-    );
-  }, [searchQuery]);
+  const [activeTab, setActiveTab] = useState<NavTab>('today');
+  const [tasksSubMode, setTasksSubMode] = useState<TasksSubView>('tasks');
+  const [financeSubMode, setFinanceSubMode] = useState<'personal' | 'market'>('personal');
 
-  const selectedFile = useMemo(
-    () => ALL_PROJECT_FILES.find((f) => f.path === selectedPath) ?? filteredFiles[0] ?? null,
-    [selectedPath, filteredFiles]
-  );
+  const [agentOpen, setAgentOpen] = useState(false);
+  const [agentPreset, setAgentPreset] = useState<string | undefined>(undefined);
+  const [agentWebSearch, setAgentWebSearch] = useState(false);
+  const [agentAutoPickImage, setAgentAutoPickImage] = useState(false);
+  const [sharedPayload, setSharedPayload] = useState<SharedInboxPayload | null>(null);
 
-  const backupCheck = useMemo(() => validateBackupJsonLikeAndroid(backupInput), [backupInput]);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [topMenuOpen, setTopMenuOpen] = useState(false);
+  const [hotbarOpen, setHotbarOpen] = useState(false);
+  const [iosInstallOpen, setIosInstallOpen] = useState(false);
 
-  async function handleDownloadZip() {
-    setIsExportingZip(true);
-    try {
-      const zip = new JSZip();
-      for (const file of ALL_PROJECT_FILES) {
-        zip.file(file.path, file.content);
+  const [selectedTask, setSelectedTask] = useState<TaskItem | null>(null);
+  const [selectedEvent, setSelectedEvent] = useState<EventItem | null>(null);
+  const [quotesOpen, setQuotesOpen] = useState(false);
+  const [hoverEventHex, setHoverEventHex] = useState<string | null>(null);
+
+  // Android native Back gesture closes active overlays instead of minimizing the standalone PWA
+  useBackButtonOverlay(agentOpen, () => setAgentOpen(false), 'agent');
+  useBackButtonOverlay(searchOpen, () => setSearchOpen(false), 'search');
+  useBackButtonOverlay(quotesOpen, () => setQuotesOpen(false), 'quotes');
+  useBackButtonOverlay(Boolean(selectedTask), () => setSelectedTask(null), 'task-detail');
+  useBackButtonOverlay(Boolean(selectedEvent), () => setSelectedEvent(null), 'event-detail');
+  useBackButtonOverlay(iosInstallOpen, () => setIosInstallOpen(false), 'ios-install');
+
+  // Consume Android Web Share Target handoff (Compartilhar -> NOTYR)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('shared') !== '1') return;
+    let active = true;
+    void consumePendingSharePayload().then((payload) => {
+      if (!active) return;
+      try {
+        window.history.replaceState({}, '', window.location.pathname);
+      } catch {
+        // ignore history error
       }
-      const blob = await zip.generateAsync({ type: 'blob' });
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement('a');
-      anchor.href = url;
-      anchor.download = 'nexus-android-phase1-a-6.zip';
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      URL.revokeObjectURL(url);
-    } finally {
-      setIsExportingZip(false);
+      if (payload) {
+        setSharedPayload(payload);
+        setAgentPreset(undefined);
+        setAgentWebSearch(false);
+        setAgentAutoPickImage(false);
+        setAgentOpen(true);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleConsumeSharedPayload = useCallback(() => {
+    setSharedPayload(null);
+  }, []);
+
+  // Sync page title
+  useEffect(() => {
+    document.title = `${state.appName} — Centro de Comando Pessoal`;
+  }, [state.appName]);
+
+  // Global shortcuts: Cmd/Ctrl + K for Search, Cmd/Ctrl + J for AI Agent, Esc closes popovers
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearchOpen((v) => !v);
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'j') {
+        e.preventDefault();
+        setAgentOpen((v) => !v);
+      } else if (e.key === 'Escape') {
+        setHotbarOpen(false);
+        setTopMenuOpen(false);
+      }
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  // Next upcoming event backlight bleeds subtly into the Hoje screen too (exact NEXUS ambient DNA!)
+  const nextEventHex = useMemo(() => {
+    const today = getTodayIso(0);
+    const next = [...state.events]
+      .filter((e) => e.date >= today)
+      .sort((a, b) => a.date.localeCompare(b.date))[0];
+    return next?.ambientHex ?? null;
+  }, [state.events]);
+
+  const activeAmbientHex =
+    hoverEventHex ?? (activeTab === 'today' || activeTab === 'events' ? nextEventHex : null);
+
+  // Primary 5 floating dock tabs in Enzo's EXACT NEXUS order: Tarefas · Agenda · [Início] · Finanças · Eventos
+  const dockTabs: Array<{ id: NavTab; label: string; icon: typeof Home }> = [
+    { id: 'tasks', label: 'Tarefas', icon: CheckSquare },
+    { id: 'agenda', label: 'Agenda', icon: Calendar },
+    { id: 'today', label: 'Início', icon: Home },
+    { id: 'finance', label: 'Finanças', icon: Wallet },
+    { id: 'events', label: 'Eventos', icon: Compass },
+  ];
+
+  // Swiss-Army Hotbar items rising smoothly from the Orbital "+" button
+  const hotbarItems = useMemo(() => {
+    const list: Array<{
+      id: string;
+      label: string;
+      icon: typeof Dumbbell;
+      onClick: () => void;
+      accent?: string;
+    }> = [
+      {
+        id: 'ai-quick',
+        label: 'Cadastro rápido IA',
+        icon: Sparkles,
+        accent: 'text-sky-400',
+        onClick: () => {
+          setHotbarOpen(false);
+          handleOpenAgent();
+        },
+      },
+    ];
+    if (state.enabledModules.workout || state.enabledModules.habits) {
+      list.push({
+        id: 'workout',
+        label: 'Treino & Mapa',
+        icon: Dumbbell,
+        accent: 'text-emerald-400',
+        onClick: () => {
+          setHotbarOpen(false);
+          handleNavigate('workout');
+        },
+      });
+    }
+    if (state.enabledModules.crm) {
+      list.push({
+        id: 'crm',
+        label: 'CRM & Planilha',
+        icon: Table2,
+        accent: 'text-amber-400',
+        onClick: () => {
+          setHotbarOpen(false);
+          handleNavigate('crm');
+        },
+      });
+    }
+    list.push({
+      id: 'goals',
+      label: 'Objetivos & Metas',
+      icon: Target,
+      onClick: () => {
+        setHotbarOpen(false);
+        handleNavigate('tasks', 'goals');
+      },
+    });
+    for (const cm of state.customModules) {
+      list.push({
+        id: `custom:${cm.id}`,
+        label: cm.name,
+        icon: Layers,
+        onClick: () => {
+          setHotbarOpen(false);
+          handleNavigate(`custom:${cm.id}`);
+        },
+      });
+    }
+    list.push({
+      id: 'brand',
+      label: 'Wordmarks & Marca',
+      icon: Type,
+      onClick: () => {
+        setHotbarOpen(false);
+        handleNavigate('brand');
+      },
+    });
+    list.push({
+      id: 'modules',
+      label: 'Módulos & Config',
+      icon: Sliders,
+      onClick: () => {
+        setHotbarOpen(false);
+        handleNavigate('modules');
+      },
+    });
+    return list;
+  }, [state.enabledModules, state.customModules]);
+
+  function handleNavigate(tab: NavTab, subMode?: string) {
+    if (tab === 'tasks' && subMode) {
+      setTasksSubMode(subMode as TasksSubView);
+    }
+    if (tab === 'finance' && subMode) {
+      setFinanceSubMode(subMode as 'personal' | 'market');
+    }
+    setHoverEventHex(null);
+    setTopMenuOpen(false);
+    setHotbarOpen(false);
+    setActiveTab(tab);
+  }
+
+  function handleOpenAgent(
+    presetPrompt?: string,
+    enableWebSearch = false,
+    autoPickImage = false
+  ) {
+    setAgentPreset(presetPrompt);
+    setAgentWebSearch(enableWebSearch);
+    setAgentAutoPickImage(autoPickImage);
+    setAgentOpen(true);
+  }
+
+  function handleSelectTaskFromAnywhere(task: TaskItem) {
+    setSelectedTask(task);
+    if (activeTab !== 'tasks') {
+      setActiveTab('tasks');
     }
   }
 
-  async function handleCopyFile(file: ProjectFile) {
-    await navigator.clipboard.writeText(file.content);
-    setCopiedPath(file.path);
-    setTimeout(() => setCopiedPath(null), 1800);
+  function handleSelectEventFromAnywhere(evt: EventItem) {
+    setSelectedEvent(evt);
+    if (activeTab !== 'events') {
+      setActiveTab('events');
+    }
   }
 
+  const activeCustomModule = activeTab.startsWith('custom:')
+    ? state.customModules.find((m) => `custom:${m.id}` === activeTab) ?? null
+    : null;
+
   return (
-    <div className="min-h-screen bg-[#050505] text-[#F2F2F2] flex flex-col">
-      <header className="border-b border-[#242424] bg-[#0C0C0C]">
-        <div className="max-w-[1440px] mx-auto px-6 py-4 flex items-center justify-between gap-8">
-          <span className="text-lg font-semibold tracking-tight text-[#FFFFFF] whitespace-nowrap shrink-0">
-            NEXUS
-          </span>
+    <MotionConfig reducedMotion="user">
+      <div className="min-h-screen bg-[#050506] text-[#F4F4F6] flex flex-col relative overflow-x-clip">
+        <DynamicAmbientWash
+          mood={state.dashboardBlueprint.moodAccent}
+          customHex={activeAmbientHex}
+        />
 
-          <nav className="flex items-center gap-6 text-sm font-medium">
+        {/* Pure NEXUS-DNA Top Bar: Geometric KAIRO Wordmark left + [✦ IA] [🔍 Busca] [••• Config] right */}
+        <header className="sticky top-0 z-30 bg-[#050506]/75 backdrop-blur-xl">
+          <div className="max-w-[1180px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
             <button
               type="button"
-              onClick={() => setActiveTab('files')}
-              className={`whitespace-nowrap shrink-0 pb-1 border-b-2 transition-colors ${
-                activeTab === 'files'
-                  ? 'border-[#FFFFFF] text-[#FFFFFF]'
-                  : 'border-transparent text-[#9A9A9A] hover:text-[#F2F2F2]'
-              }`}
+              onClick={() => handleNavigate('today')}
+              className="text-white hover:opacity-90 transition-opacity focus-visible:outline-none"
+              aria-label={`Ir para Início do ${state.appName}`}
             >
-              Arquivos Android
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('architecture')}
-              className={`whitespace-nowrap shrink-0 pb-1 border-b-2 transition-colors ${
-                activeTab === 'architecture'
-                  ? 'border-[#FFFFFF] text-[#FFFFFF]'
-                  : 'border-transparent text-[#9A9A9A] hover:text-[#F2F2F2]'
-              }`}
-            >
-              Banco e Fases
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('backup')}
-              className={`whitespace-nowrap shrink-0 pb-1 border-b-2 transition-colors ${
-                activeTab === 'backup'
-                  ? 'border-[#FFFFFF] text-[#FFFFFF]'
-                  : 'border-transparent text-[#9A9A9A] hover:text-[#F2F2F2]'
-              }`}
-            >
-              Validador de Backup
-            </button>
-          </nav>
-
-          <button
-            type="button"
-            onClick={handleDownloadZip}
-            disabled={isExportingZip || ALL_PROJECT_FILES.length === 0}
-            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg bg-[#FFFFFF] text-[#050505] hover:bg-[#E5E5E5] disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>{isExportingZip ? 'Gerando ZIP...' : 'Baixar Projeto (.zip)'}</span>
-          </button>
-        </div>
-      </header>
-
-      <div className="border-b border-[#242424] bg-[#0C0C0C]">
-        <div className="max-w-[1440px] mx-auto px-6 py-3 flex items-start gap-3 text-sm">
-          <AlertTriangle className="w-4 h-4 text-[#E5A000] shrink-0 mt-0.5" />
-          <p className="text-[#9A9A9A] leading-relaxed">
-            <span className="text-[#F2F2F2] font-medium">Limitação deste ambiente:</span> este
-            sandbox executa apenas Node.js/Web (sem JDK, Gradle, Android SDK ou emulador Android).
-            Todo o código-fonte nativo das Fases 1 a 6 em Kotlin, Jetpack Compose, Room (v4),
-            WorkManager, AlarmManager e Jetpack Glance (widgets nativos) está disponível para
-            inspeção e download em ZIP para compilação no Android Studio.
-          </p>
-        </div>
-      </div>
-
-      <main className="flex-1 max-w-[1440px] w-full mx-auto px-6 py-6">
-        {activeTab === 'files' && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            <aside className="lg:col-span-4 border border-[#242424] bg-[#0C0C0C] rounded-xl overflow-hidden">
-              <div className="p-4 border-b border-[#242424] flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <FolderTree className="w-4 h-4 text-[#9A9A9A]" />
-                  <h2 className="text-sm font-semibold text-[#F2F2F2]">
-                    Estrutura Gradle / Kotlin
-                  </h2>
-                </div>
-                <span className="text-xs font-mono tabular-nums text-[#9A9A9A]">
-                  {ALL_PROJECT_FILES.length} arquivos
-                </span>
-              </div>
-
-              <div className="p-3 border-b border-[#242424]">
-                <div className="relative">
-                  <Search className="w-4 h-4 text-[#9A9A9A] absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Filtrar arquivo ou símbolo..."
-                    className="w-full bg-[#121212] border border-[#242424] rounded-lg pl-9 pr-3 py-2 text-xs text-[#F2F2F2] placeholder:text-[#777777] focus:outline-none focus:border-[#4C8BF5]"
-                  />
-                </div>
-              </div>
-
-              <div className="max-h-[600px] overflow-y-auto divide-y divide-[#181818]">
-                {filteredFiles.map((file) => {
-                  const active = selectedFile?.path === file.path;
-                  return (
-                    <button
-                      key={file.path}
-                      type="button"
-                      onClick={() => setSelectedPath(file.path)}
-                      className={`w-full text-left px-4 py-2.5 flex items-center justify-between gap-2 transition-colors ${
-                        active
-                          ? 'bg-[#121212] text-[#FFFFFF]'
-                          : 'text-[#9A9A9A] hover:bg-[#101010] hover:text-[#F2F2F2]'
-                      }`}
-                    >
-                      <span className="text-xs font-mono truncate">{file.path}</span>
-                      <span className="text-[11px] font-mono tabular-nums text-[#777777] shrink-0">
-                        {file.lines}L
-                      </span>
-                    </button>
-                  );
-                })}
-                {filteredFiles.length === 0 && (
-                  <p className="p-4 text-xs text-[#9A9A9A]">
-                    Nenhum arquivo corresponde ao filtro.
-                  </p>
-                )}
-              </div>
-            </aside>
-
-            <section className="lg:col-span-8 border border-[#242424] bg-[#0C0C0C] rounded-xl overflow-hidden">
-              {selectedFile ? (
-                <>
-                  <div className="px-4 py-3 border-b border-[#242424] flex items-center justify-between gap-4 bg-[#121212]">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <FileCode2 className="w-4 h-4 text-[#9A9A9A] shrink-0" />
-                      <span className="text-xs font-mono text-[#F2F2F2] truncate">
-                        {selectedFile.path}
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleCopyFile(selectedFile)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs border border-[#242424] rounded-lg bg-[#0C0C0C] text-[#F2F2F2] hover:border-[#4C8BF5] transition-colors whitespace-nowrap shrink-0"
-                    >
-                      {copiedPath === selectedFile.path ? (
-                        <>
-                          <Check className="w-3.5 h-3.5 text-[#34C759]" />
-                          <span>Copiado</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="w-3.5 h-3.5" />
-                          <span>Copiar código</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-                  <pre className="p-4 text-xs font-mono leading-relaxed text-[#E2E2E2] overflow-x-auto max-h-[660px] overflow-y-auto">
-                    <code>{selectedFile.content}</code>
-                  </pre>
-                </>
-              ) : (
-                <div className="p-8 text-sm text-[#9A9A9A]">
-                  Selecione um arquivo na lista para visualizar.
-                </div>
-              )}
-            </section>
-          </div>
-        )}
-
-        {activeTab === 'architecture' && (
-          <div className="space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="border border-[#242424] bg-[#0C0C0C] rounded-xl p-5">
-                <p className="text-xs text-[#9A9A9A]">Arquitetura</p>
-                <p className="text-lg font-semibold text-[#F2F2F2] mt-1">
-                  MVVM · Módulo Único · 1 Activity
-                </p>
-                <p className="text-sm text-[#9A9A9A] mt-2">
-                  ViewModel com StateFlow, Repository centralizando integrações das Fases 1 a 6,
-                  AlarmManager/WorkManager offline, Jetpack Glance e Jetpack Compose Material 3.
-                </p>
-              </div>
-              <div className="border border-[#242424] bg-[#0C0C0C] rounded-xl p-5">
-                <p className="text-xs text-[#9A9A9A]">Persistência e Evolução</p>
-                <p className="text-lg font-semibold text-[#F2F2F2] mt-1">
-                  Room v4 · MIGRATION_1_2 + 2_3 + 3_4 · 25 Tabelas
-                </p>
-                <p className="text-sm text-[#9A9A9A] mt-2">
-                  Chaves primárias UUID, zero fallback destrutivo, backup JSON v4 compatível com
-                  v1/v2/v3 e exportação/importação SAF.
-                </p>
-              </div>
-              <div className="border border-[#242424] bg-[#0C0C0C] rounded-xl p-5">
-                <p className="text-xs text-[#9A9A9A]">Privacidade e Rede</p>
-                <p className="text-lg font-semibold text-[#F2F2F2] mt-1">
-                  100% Offline · Sem Permissão INTERNET
-                </p>
-                <p className="text-sm text-[#9A9A9A] mt-2">
-                  Sem IA, sem backend e sem Firebase. Notificações locais, 4 widgets Glance na tela
-                  inicial com app fechado e links externos via Intent.ACTION_VIEW.
-                </p>
-              </div>
-            </div>
-
-            <div className="border border-[#242424] bg-[#0C0C0C] rounded-xl overflow-hidden">
-              <div className="px-5 py-4 border-b border-[#242424] flex items-center gap-2">
-                <Database className="w-4 h-4 text-[#9A9A9A]" />
-                <h2 className="text-base font-semibold text-[#F2F2F2]">
-                  Tabelas Room Preservadas (Fases 1 a 6 · 25 tabelas · v4)
-                </h2>
-              </div>
-              <div className="divide-y divide-[#1E1E1E]">
-                {ROOM_TABLES.map((row) => (
-                  <div
-                    key={row.table}
-                    className="px-5 py-3.5 grid grid-cols-1 md:grid-cols-12 gap-2 items-center"
-                  >
-                    <span className="md:col-span-3 text-sm font-mono text-[#FFFFFF]">
-                      {row.table}
-                    </span>
-                    <span className="md:col-span-3 text-xs font-mono text-[#9A9A9A]">{row.pk}</span>
-                    <span className="md:col-span-6 text-sm text-[#9A9A9A]">{row.notes}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {activeTab === 'backup' && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            <div className="lg:col-span-7 border border-[#242424] bg-[#0C0C0C] rounded-xl overflow-hidden">
-              <div className="px-4 py-3 border-b border-[#242424] flex items-center justify-between bg-[#121212]">
-                <div className="flex items-center gap-2">
-                  <FileJson className="w-4 h-4 text-[#9A9A9A]" />
-                  <h2 className="text-sm font-semibold text-[#F2F2F2]">
-                    Simulador de Validação do Backup JSON (v1, v2, v3 e v4)
-                  </h2>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setBackupInput(SAMPLE_BACKUP_TEMPLATE)}
-                  className="text-xs text-[#9A9A9A] hover:text-[#FFFFFF] transition-colors"
-                >
-                  Restaurar modelo v4
-                </button>
-              </div>
-              <textarea
-                value={backupInput}
-                onChange={(e) => setBackupInput(e.target.value)}
-                spellCheck={false}
-                rows={20}
-                className="w-full p-4 bg-[#0C0C0C] text-xs font-mono text-[#E2E2E2] focus:outline-none resize-y"
+              <KairoWordmark
+                name={state.appName}
+                styleVariant={state.wordmarkStyle}
+                height={19}
               />
-            </div>
+            </button>
 
-            <div className="lg:col-span-5 border border-[#242424] bg-[#0C0C0C] rounded-xl p-5 space-y-4">
-              <div className="flex items-center gap-2">
-                <ShieldCheck
-                  className={`w-5 h-5 ${backupCheck.valid ? 'text-[#34C759]' : 'text-[#E5484D]'}`}
-                />
-                <h3 className="text-base font-semibold text-[#F2F2F2]">
-                  {backupCheck.valid ? 'Backup JSON válido' : 'Backup inválido'}
-                </h3>
-              </div>
+            <div className="relative flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => handleOpenAgent()}
+                aria-label="Abrir IA"
+                title="Abrir IA"
+                className="w-10 h-10 rounded-full border border-white/[0.12] bg-white/[0.05] hover:bg-white/[0.12] text-white flex items-center justify-center transition-colors backdrop-blur-md"
+              >
+                <Sparkles className="w-4 h-4" />
+              </button>
 
-              {!backupCheck.valid ? (
-                <p className="text-sm text-[#E5484D] leading-relaxed">{backupCheck.error}</p>
-              ) : (
-                <div className="space-y-3 text-sm">
-                  <div className="text-xs text-[#9A9A9A] space-y-1">
-                    <p>
-                      Formato: <span className="font-mono text-[#F2F2F2]">v{backupCheck.formatVersion}</span>
-                    </p>
-                    <p>
-                      App de origem: <span className="font-mono text-[#F2F2F2]">{backupCheck.appVersion}</span>
-                    </p>
-                    <p>
-                      Exportado em: <span className="font-mono text-[#F2F2F2]">{backupCheck.exportedAt}</span>
-                    </p>
-                  </div>
+              <button
+                type="button"
+                onClick={() => setSearchOpen(true)}
+                aria-label="Buscar no aplicativo"
+                title="Busca global (⌘K)"
+                className="w-10 h-10 rounded-full border border-white/[0.12] bg-white/[0.05] hover:bg-white/[0.12] text-zinc-200 hover:text-white flex items-center justify-center transition-colors backdrop-blur-md"
+              >
+                <Search className="w-4 h-4" />
+              </button>
 
-                  {backupCheck.unknownKeys && backupCheck.unknownKeys.length > 0 && (
-                    <div className="p-3 rounded-lg border border-[#242424] bg-[#121212] text-xs text-[#E5A000]">
-                      Campos extras detectados ({backupCheck.unknownKeys.join(', ')}): serão
-                      ignorados com segurança por kotlinx.serialization (ignoreUnknownKeys = true).
-                    </div>
-                  )}
+              <button
+                type="button"
+                onClick={() => setTopMenuOpen((v) => !v)}
+                aria-label="Menu e configurações"
+                title="Configurações e módulos"
+                className="w-10 h-10 rounded-full border border-white/[0.12] bg-white/[0.05] hover:bg-white/[0.12] text-zinc-200 hover:text-white flex items-center justify-center transition-colors backdrop-blur-md"
+              >
+                <MoreHorizontal className="w-4 h-4" />
+              </button>
 
-                  <div className="border-t border-[#242424] pt-3 space-y-1.5 font-mono text-xs">
-                    {backupCheck.counts &&
-                      Object.entries(backupCheck.counts).map(([table, count]) => (
-                        <div key={table} className="flex items-center justify-between">
-                          <span className="text-[#9A9A9A]">{table}</span>
-                          <span className="tabular-nums text-[#F2F2F2]">{count}</span>
+              {/* Compact Top-Right Glass Menu */}
+              <AnimatePresence>
+                {topMenuOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, scale: 0.95, y: -4 }}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.95, y: -4 }}
+                    transition={{ duration: 0.16 }}
+                    className="absolute right-0 top-12 z-40 w-64 rounded-2xl border border-white/12 bg-[#101116]/95 backdrop-blur-2xl p-2 shadow-2xl space-y-1"
+                  >
+                    {/* Google Account & Cloud Sync */}
+                    {store.authUser ? (
+                      <div className="px-2.5 py-2 mb-1 rounded-xl bg-white/[0.04] border border-white/[0.06] space-y-2">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          {store.authUser.photoURL ? (
+                            <img
+                              src={store.authUser.photoURL}
+                              alt=""
+                              referrerPolicy="no-referrer"
+                              className="w-7 h-7 rounded-full object-cover shrink-0 border border-white/15"
+                            />
+                          ) : (
+                            <span className="w-7 h-7 rounded-full bg-white/10 text-white text-xs font-semibold flex items-center justify-center shrink-0">
+                              {(store.authUser.displayName || store.authUser.email || 'K')[0].toUpperCase()}
+                            </span>
+                          )}
+                          <div className="min-w-0">
+                            <p className="text-xs font-medium text-white truncate">
+                              {store.authUser.displayName || 'Conta Google'}
+                            </p>
+                            <p className="text-[11px] text-zinc-400 truncate">
+                              {store.authUser.email}
+                            </p>
+                          </div>
                         </div>
-                      ))}
-                  </div>
-                </div>
-              )}
+
+                        {!store.cloudSeeded && (
+                          <button
+                            type="button"
+                            disabled={store.cloudMigrating}
+                            onClick={() => {
+                              void store.syncLocalToCloud();
+                            }}
+                            className="w-full flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white text-black text-[11px] font-semibold hover:bg-zinc-200 transition-colors disabled:opacity-60"
+                          >
+                            <Cloud className="w-3.5 h-3.5" />
+                            <span>
+                              {store.cloudMigrating ? 'Enviando...' : 'Enviar dados para nuvem'}
+                            </span>
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={store.authLoading}
+                        onClick={() => {
+                          setTopMenuOpen(false);
+                          void store.signInWithGoogleAccount();
+                        }}
+                        className="w-full flex items-center gap-2.5 px-3 py-2 mb-1 rounded-xl text-xs font-semibold bg-white text-black hover:bg-zinc-200 transition-colors text-left disabled:opacity-60"
+                      >
+                        <LogIn className="w-3.5 h-3.5" />
+                        <span>{store.authLoading ? 'Conectando...' : 'Entrar com Google (Nuvem)'}</span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => handleNavigate('modules')}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-zinc-100 hover:bg-white/[0.08] text-left"
+                    >
+                      <Sliders className="w-3.5 h-3.5 text-zinc-400" />
+                      <span>Módulos & Configurações</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleNavigate('workout')}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-zinc-100 hover:bg-white/[0.08] text-left"
+                    >
+                      <Dumbbell className="w-3.5 h-3.5 text-zinc-400" />
+                      <span>Treino & Mapa Muscular</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleNavigate('crm')}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-zinc-100 hover:bg-white/[0.08] text-left"
+                    >
+                      <Table2 className="w-3.5 h-3.5 text-zinc-400" />
+                      <span>CRM & Planilha (SGS)</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleNavigate('brand')}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-zinc-100 hover:bg-white/[0.08] text-left"
+                    >
+                      <Type className="w-3.5 h-3.5 text-zinc-400" />
+                      <span>Wordmarks & Protótipos</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTopMenuOpen(false);
+                        setQuotesOpen(true);
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-zinc-100 hover:bg-white/[0.08] text-left"
+                    >
+                      <Sparkles className="w-3.5 h-3.5 text-zinc-400" />
+                      <span>Biblioteca de Frases</span>
+                    </button>
+
+                    {!pwa.isInstalled && (pwa.canPromptInstall || pwa.isIOS) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTopMenuOpen(false);
+                          if (pwa.canPromptInstall) {
+                            void pwa.triggerInstall();
+                          } else {
+                            setIosInstallOpen(true);
+                          }
+                        }}
+                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-sky-300 hover:bg-white/[0.08] text-left"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Instalar {state.appName} no dispositivo</span>
+                      </button>
+                    )}
+
+                    {store.authUser && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTopMenuOpen(false);
+                          void store.signOutAccount();
+                        }}
+                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-zinc-400 hover:text-rose-300 hover:bg-white/[0.06] text-left border-t border-white/[0.06] mt-1 pt-2"
+                      >
+                        <LogOut className="w-3.5 h-3.5" />
+                        <span>Sair da conta</span>
+                      </button>
+                    )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
           </div>
-        )}
-      </main>
-    </div>
+
+          {!isOnline && (
+            <div className="border-t border-white/[0.06] bg-amber-500/10 px-4 py-1.5">
+              <div className="max-w-[1180px] mx-auto flex items-center justify-center gap-2 text-[11px] text-amber-200">
+                <WifiOff className="w-3.5 h-3.5 shrink-0" />
+                <span>Sem conexão — seus dados em cache continuam disponíveis e sincronizam ao reconectar.</span>
+              </div>
+            </div>
+          )}
+        </header>
+
+        {/* Main Centered OLED Viewport */}
+        <main
+          className="flex-1 max-w-[1180px] w-full mx-auto px-4 sm:px-6 pt-3 relative z-10"
+          onClick={() => {
+            if (topMenuOpen) setTopMenuOpen(false);
+            if (hotbarOpen) setHotbarOpen(false);
+          }}
+        >
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={activeTab}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+            >
+              {activeTab === 'today' && (
+                <TodayDashboard
+                  store={store}
+                  onNavigate={handleNavigate}
+                  onOpenAgent={handleOpenAgent}
+                  onSelectTask={handleSelectTaskFromAnywhere}
+                  onSelectEvent={handleSelectEventFromAnywhere}
+                  onOpenQuotes={() => setQuotesOpen(true)}
+                  onAmbientChange={setHoverEventHex}
+                />
+              )}
+
+              {activeTab === 'tasks' && (
+                <TasksKanbanHub
+                  store={store}
+                  initialSubView={tasksSubMode}
+                  selectedTask={selectedTask}
+                  onSelectTask={setSelectedTask}
+                  onOpenAgent={handleOpenAgent}
+                />
+              )}
+
+              {activeTab === 'agenda' && (
+                <AgendaModule
+                  store={store}
+                  onSelectTask={handleSelectTaskFromAnywhere}
+                  onSelectEvent={handleSelectEventFromAnywhere}
+                />
+              )}
+
+              {activeTab === 'events' && (
+                <EventsModule
+                  store={store}
+                  selectedEvent={selectedEvent}
+                  onSelectEvent={setSelectedEvent}
+                  onAmbientChange={setHoverEventHex}
+                  onOpenAgent={handleOpenAgent}
+                />
+              )}
+
+              {activeTab === 'finance' && (
+                <FinanceModule store={store} initialSubTab={financeSubMode} />
+              )}
+
+              {activeTab === 'workout' && (
+                <WorkoutHabitsModule store={store} onOpenAgent={handleOpenAgent} />
+              )}
+
+              {activeTab === 'crm' && (
+                <CrmSheetsModule store={store} onOpenAgent={handleOpenAgent} />
+              )}
+
+              {activeTab === 'modules' && (
+                <ModulesSettingsHub store={store} onNavigate={handleNavigate} />
+              )}
+
+              {activeTab === 'brand' && (
+                <BrandStudioPage store={store} onNavigate={handleNavigate} />
+              )}
+
+              {activeCustomModule && (
+                <CustomModuleView module={activeCustomModule} store={store} />
+              )}
+            </motion.div>
+          </AnimatePresence>
+        </main>
+
+        {/* Bottom Floating Glass Dock (EXACT NEXUS ORDER) + Animated Swiss-Army "+" Hotbar */}
+        <div className="fixed bottom-4 inset-x-0 z-30 flex justify-center px-3 pointer-events-none">
+          <div className="relative flex items-center gap-2.5 pointer-events-auto">
+            {/* 5-Tab Translucent Glass Capsule */}
+            <nav
+              aria-label="Navegação principal"
+              className="flex items-center gap-1 p-1.5 rounded-full border border-white/[0.14] bg-[#121318]/85 backdrop-blur-2xl shadow-[0_12px_40px_rgba(0,0,0,0.65)]"
+            >
+              {dockTabs.map((tab) => {
+                const Icon = tab.icon;
+                const active = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => handleNavigate(tab.id)}
+                    aria-label={tab.label}
+                    className={`relative flex items-center gap-1.5 px-3 sm:px-4 py-2.5 rounded-full text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                      active ? 'text-black' : 'text-zinc-400 hover:text-white'
+                    }`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="kairo-dock-pill"
+                        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                        className="absolute inset-0 rounded-full bg-white"
+                      />
+                    )}
+                    <Icon className="w-4 h-4 relative z-10 shrink-0" />
+                    <span className="hidden sm:inline relative z-10">{tab.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+
+            {/* Orbital "+" Swiss-Army Button + Rising Spring Hotbar */}
+            <div className="relative">
+              <AnimatePresence>
+                {hotbarOpen && (
+                  <motion.div
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    className="absolute bottom-16 right-0 flex flex-col items-end gap-2 pb-1"
+                  >
+                    {hotbarItems.map((item, idx) => {
+                      const Icon = item.icon;
+                      return (
+                        <motion.button
+                          key={item.id}
+                          type="button"
+                          initial={{ opacity: 0, y: 18, scale: 0.85 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          exit={{ opacity: 0, y: 12, scale: 0.88 }}
+                          transition={{
+                            type: 'spring',
+                            stiffness: 420,
+                            damping: 26,
+                            delay: (hotbarItems.length - 1 - idx) * 0.035,
+                          }}
+                          onClick={item.onClick}
+                          className="group flex items-center gap-2.5 pl-3.5 pr-2 py-2 rounded-full border border-white/[0.14] bg-[#121318]/95 backdrop-blur-2xl shadow-[0_8px_28px_rgba(0,0,0,0.65)] hover:border-white/30 hover:bg-[#191B22] transition-colors whitespace-nowrap"
+                        >
+                          <span className="text-xs font-medium text-zinc-100 group-hover:text-white">
+                            {item.label}
+                          </span>
+                          <span
+                            className={`w-8 h-8 rounded-full bg-white/[0.08] flex items-center justify-center ${
+                              item.accent ?? 'text-white'
+                            }`}
+                          >
+                            <Icon className="w-4 h-4" />
+                          </span>
+                        </motion.button>
+                      );
+                    })}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              <motion.button
+                type="button"
+                onClick={() => setHotbarOpen((v) => !v)}
+                aria-label="Abrir menu rápido canivete suíço"
+                aria-expanded={hotbarOpen}
+                whileTap={{ scale: 0.92 }}
+                className="w-12 h-12 rounded-full bg-white text-black shadow-[0_8px_28px_rgba(255,255,255,0.2)] flex items-center justify-center hover:bg-zinc-200 transition-colors"
+              >
+                <motion.span
+                  animate={{ rotate: hotbarOpen ? 45 : 0 }}
+                  transition={{ type: 'spring', stiffness: 420, damping: 26 }}
+                  className="flex items-center justify-center"
+                >
+                  <Plus className="w-5 h-5 stroke-[2.25]" />
+                </motion.span>
+              </motion.button>
+            </div>
+          </div>
+        </div>
+
+        {/* Global Overlays */}
+        <AgentStudioDrawer
+          open={agentOpen}
+          onClose={() => {
+            setAgentOpen(false);
+            setAgentAutoPickImage(false);
+          }}
+          store={store}
+          presetPrompt={agentPreset}
+          presetWebSearch={agentWebSearch}
+          autoPickImage={agentAutoPickImage}
+          sharedPayload={sharedPayload}
+          onConsumeSharedPayload={handleConsumeSharedPayload}
+          onSelectTask={handleSelectTaskFromAnywhere}
+          onSelectEvent={handleSelectEventFromAnywhere}
+        />
+
+        <GlobalSearchModal
+          open={searchOpen}
+          onClose={() => setSearchOpen(false)}
+          store={store}
+          onSelectTask={handleSelectTaskFromAnywhere}
+          onSelectEvent={handleSelectEventFromAnywhere}
+          onNavigate={handleNavigate}
+          onAskAgent={(q) => handleOpenAgent(q)}
+        />
+
+        <QuoteLibraryModal
+          open={quotesOpen}
+          onClose={() => setQuotesOpen(false)}
+          store={store}
+        />
+
+        {/* iOS Safari Install Guide Modal */}
+        <AnimatePresence>
+          {iosInstallOpen && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+              onClick={() => setIosInstallOpen(false)}
+            >
+              <motion.div
+                initial={{ opacity: 0, scale: 0.96 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.96 }}
+                onClick={(e) => e.stopPropagation()}
+                className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#0D0E12] p-6 space-y-4"
+              >
+                <div className="flex items-center justify-between">
+                  <h2 className="font-display text-base font-semibold text-white">
+                    Instalar {state.appName} no iPhone/iPad
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => setIosInstallOpen(false)}
+                    className="p-1 text-zinc-400 hover:text-white"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <ol className="space-y-2 text-xs text-zinc-300 leading-relaxed list-decimal pl-4">
+                  <li>Toque no ícone de Compartilhar na barra inferior do Safari.</li>
+                  <li>Role a lista e toque em &ldquo;Adicionar à Tela de Início&rdquo;.</li>
+                  <li>Confirme em &ldquo;Adicionar&rdquo; para abrir o {state.appName} em tela cheia.</li>
+                </ol>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </MotionConfig>
   );
 }

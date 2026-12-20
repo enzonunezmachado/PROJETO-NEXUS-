@@ -501,9 +501,9 @@ fun NexusAmbientBackgroundLayer(
                 rawPal
             }
 
-            val influence = (globalScale * src.intensityBoost * pal.ambientPresence).coerceIn(0.15f, 2.80f)
-            val spread = (0.52f + 0.10f * influence).coerceIn(0.48f, 0.78f) * maxDim
-            val baseAlpha = (0.10f * influence * breathAlpha / max(1f, count * 0.58f)).coerceIn(0.02f, 0.22f)
+            val influence = (globalScale * src.intensityBoost * pal.ambientPresence).coerceIn(0.15f, 2.20f)
+            val spread = (0.50f + 0.08f * influence).coerceIn(0.46f, 0.72f) * maxDim
+            val baseAlpha = (0.055f * influence * breathAlpha / max(1f, count * 0.62f)).coerceIn(0.02f, 0.085f)
 
             val anchor = when (count) {
                 1 -> Offset(w * 0.50f, h * 0.36f)

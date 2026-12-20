@@ -123,6 +123,7 @@ fun rememberNexusLayoutMetrics(
  * Aplica apenas os insets horizontais seguros (recorte de câmera/notch em paisagem
  * e barras laterais de gestos), sem duplicar statusBar/navigationBar verticais.
  */
+@Composable
 fun Modifier.nexusSafeHorizontalInsets(): Modifier =
     this.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
 

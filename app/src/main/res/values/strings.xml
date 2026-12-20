@@ -1,41 +1,41 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">NEXUS</string>
-    <string name="widget_config_title">Configurar widget NEXUS</string>
+    <string name="app_name">NOTYR</string>
+    <string name="widget_config_title">Configurar widget NOTYR</string>
 
-    <string name="widget_my_day_name">NEXUS • Meu Dia</string>
+    <string name="widget_my_day_name">NOTYR • Meu Dia</string>
     <string name="widget_my_day_desc">Compromissos de hoje, horários, tarefas do dia e resumo concluídas/pendentes.</string>
 
-    <string name="widget_my_tasks_name">NEXUS • Minhas Tarefas</string>
+    <string name="widget_my_tasks_name">NOTYR • Minhas Tarefas</string>
     <string name="widget_my_tasks_desc">Tarefas prioritárias com prazo, projeto e conclusão rápida com confirmação.</string>
 
-    <string name="widget_finance_name">NEXUS • Financeiro</string>
+    <string name="widget_finance_name">NOTYR • Financeiro</string>
     <string name="widget_finance_desc">Saldo informado, receitas/despesas previstas, contas atrasadas e faturas em aberto.</string>
 
-    <string name="widget_summary_name">NEXUS • Resumo</string>
+    <string name="widget_summary_name">NOTYR • Resumo</string>
     <string name="widget_summary_desc">Visão compacta integrada de tarefas, compromissos, eventos, finanças e metas.</string>
 
-    <string name="widget_events_name">NEXUS • Eventos &amp; Capas</string>
+    <string name="widget_events_name">NOTYR • Eventos &amp; Capas</string>
     <string name="widget_events_desc">Próximos eventos com capa editorial, contagem regressiva e local.</string>
 
-    <string name="widget_pulse_bar_name">NEXUS • Barra Rápida 4x1</string>
+    <string name="widget_pulse_bar_name">NOTYR • Barra Rápida 4x1</string>
     <string name="widget_pulse_bar_desc">Dock compacto em 1 linha com tarefas, agenda, eventos, caixa e IA.</string>
 
-    <string name="widget_market_bar_name">NEXUS • Mercado 4x1</string>
+    <string name="widget_market_bar_name">NOTYR • Mercado 4x1</string>
     <string name="widget_market_bar_desc">Seus ativos favoritos com preço, variação e mini-gráfico sparkline.</string>
 
-    <string name="widget_ai_bar_name">NEXUS • Barra NEXUS IA</string>
+    <string name="widget_ai_bar_name">NOTYR • Barra NOTYR IA</string>
     <string name="widget_ai_bar_desc">Acesso instantâneo para criar, consultar ou ditar por voz para a IA.</string>
 
-    <string name="widget_ai_dynamic_name">NEXUS • IA Dinâmico</string>
+    <string name="widget_ai_dynamic_name">NOTYR • IA Dinâmico</string>
     <string name="widget_ai_dynamic_desc">Briefing inteligente configurável com atualização periódica e ações reais.</string>
 
     <string name="shortcut_ai_voice_short">Falar com IA</string>
-    <string name="shortcut_ai_voice_long">Lançar por voz no NEXUS IA</string>
+    <string name="shortcut_ai_voice_long">Lançar por voz no NOTYR IA</string>
     <string name="shortcut_ai_create_short">Lançar com IA</string>
-    <string name="shortcut_ai_create_long">Abrir entrada inteligente NEXUS IA</string>
+    <string name="shortcut_ai_create_long">Abrir entrada inteligente NOTYR IA</string>
     <string name="shortcut_ai_query_short">Perguntar à IA</string>
-    <string name="shortcut_ai_query_long">Consulta privada por voz no NEXUS IA</string>
+    <string name="shortcut_ai_query_long">Consulta privada por voz no NOTYR IA</string>
 
     <string-array name="shortcut_ai_voice_synonyms">
         <item>IA</item>
@@ -54,7 +54,7 @@
 
     <string-array name="shortcut_ai_query_synonyms">
         <item>consultar IA</item>
-        <item>perguntar ao NEXUS</item>
+        <item>perguntar ao NOTYR</item>
         <item>consulta privada</item>
         <item>resumo com IA</item>
     </string-array>

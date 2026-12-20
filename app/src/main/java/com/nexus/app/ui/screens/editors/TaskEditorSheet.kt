@@ -453,7 +453,7 @@ fun TaskEditorSheet(
 
         val classificationSummary = buildList {
             add(priority.label)
-            if (status != TaskStatus.PENDING) add(status.label)
+            if (status != TaskStatus.NOT_STARTED) add(status.label)
             projects.firstOrNull { it.project.id == projectId }?.project?.name?.let { add(it) }
             categories.firstOrNull { it.id == categoryId }?.name?.let { add(it) }
             events.firstOrNull { it.event.id == eventId }?.event?.name?.let { add(it) }
