@@ -56,6 +56,7 @@ import com.nexus.app.domain.model.TaskWithDetails
 import com.nexus.app.domain.rules.AgendaEngine
 import com.nexus.app.domain.rules.DeadlineCondition
 import com.nexus.app.domain.rules.TaskRules
+import com.nexus.app.domain.rules.TaskScheduleGroup
 import com.nexus.app.ui.TasksFilterState
 import com.nexus.app.ui.TasksTabMode
 import com.nexus.app.ui.components.AlertBannerCard
@@ -140,99 +141,63 @@ fun TasksAndProjectsScreen(
             title = if (metrics.isUltraCompactPhone) "Tarefas" else "Tarefas e Projetos",
             modifier = Modifier.widthIn(max = metrics.listMaxWidth)
         ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (onOpenPlanning != null) {
-                    NexusGlassPill(
-                        contentPadding = PaddingValues(
-                            horizontal = if (metrics.isUltraCompactPhone) 10.dp else 12.dp,
-                            vertical = 10.dp
+            if (filter.tabMode != TasksTabMode.PROJECTS) {
+                NexusGlassPill(
+                    selected = activeFilterCount > 0,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                    onClick = { showFilterSheet = true }
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Tune,
+                        contentDescription = "Filtros",
+                        modifier = Modifier.size(16.dp),
+                        tint = if (activeFilterCount > 0) palette.background else palette.textPrimary
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (activeFilterCount > 0) "Filtros ($activeFilterCount)" else "Filtros",
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontWeight = if (activeFilterCount > 0) FontWeight.SemiBold else FontWeight.Medium
                         ),
-                        onClick = onOpenPlanning
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Flag,
-                            contentDescription = "Planejamento e Objetivos",
-                            modifier = Modifier.size(16.dp),
-                            tint = palette.textPrimary
-                        )
-                        if (!metrics.isUltraCompactPhone) {
-                            Spacer(modifier = Modifier.width(5.dp))
-                            Text(
-                                text = "Objetivos",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = palette.textPrimary,
-                                maxLines = 1
-                            )
-                        }
-                    }
-                }
-                if (filter.tabMode == TasksTabMode.PROJECTS) {
-                    NexusGlassPill(
-                        selected = true,
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                        onClick = onCreateProject
-                    ) {
-                        Text(
-                            text = "+ Projeto",
-                            color = palette.background,
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                            maxLines = 1
-                        )
-                    }
-                } else {
-                    NexusGlassPill(
-                        selected = activeFilterCount > 0,
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                        onClick = { showFilterSheet = true }
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Tune,
-                            contentDescription = "Filtros",
-                            modifier = Modifier.size(16.dp),
-                            tint = if (activeFilterCount > 0) palette.background else palette.textPrimary
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = if (activeFilterCount > 0) "Filtros ($activeFilterCount)" else "Filtros",
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontWeight = if (activeFilterCount > 0) FontWeight.SemiBold else FontWeight.Medium
-                            ),
-                            color = if (activeFilterCount > 0) palette.background else palette.textPrimary,
-                            maxLines = 1
-                        )
-                    }
+                        color = if (activeFilterCount > 0) palette.background else palette.textPrimary,
+                        maxLines = 1
+                    )
                 }
             }
         }
 
         val isProjectsSection = filter.tabMode == TasksTabMode.PROJECTS
-        var lastTasksSubMode by remember { mutableStateOf(TasksTabMode.TODAY) }
-        if (!isProjectsSection) {
-            lastTasksSubMode = filter.tabMode
+        val isKanbanSection = filter.tabMode == TasksTabMode.KANBAN
+        var lastListSubMode by remember { mutableStateOf(TasksTabMode.TODAY) }
+        if (!isProjectsSection && !isKanbanSection) {
+            lastListSubMode = filter.tabMode
         }
 
-        NexusGlassSegmentedControl(
-            options = listOf("Tarefas", "Projetos"),
-            selected = if (isProjectsSection) "Projetos" else "Tarefas",
-            labelOf = { it },
-            onSelect = { section ->
-                if (section == "Projetos") {
-                    onTabChange(TasksTabMode.PROJECTS)
-                } else {
-                    onTabChange(lastTasksSubMode)
-                }
-            },
+        TasksMorphingCommandBar(
+            currentTabMode = filter.tabMode,
+            lastListSubMode = lastListSubMode,
+            projects = projects,
+            selectedProjectId = filter.projectFilterId,
+            onTabChange = onTabChange,
+            onProjectFilterChange = onProjectFilterChange,
+            onCreateTask = onCreateTask,
+            onCreateProject = onCreateProject,
+            onOpenPlanning = onOpenPlanning,
             modifier = Modifier
                 .widthIn(max = metrics.listMaxWidth)
-                .fillMaxWidth()
                 .padding(horizontal = metrics.horizontalPadding, vertical = 4.dp)
         )
 
-        if (!isProjectsSection) {
-            val taskSubTabs = TasksTabMode.entries.filter { it != TasksTabMode.PROJECTS }
+        if (!isProjectsSection && !isKanbanSection) {
+            val listSubTabs = remember {
+                listOf(
+                    TasksTabMode.TODAY,
+                    TasksTabMode.UPCOMING,
+                    TasksTabMode.OVERDUE,
+                    TasksTabMode.ALL,
+                    TasksTabMode.COMPLETED
+                )
+            }
             LazyRow(
                 modifier = Modifier
                     .widthIn(max = metrics.listMaxWidth)
@@ -241,7 +206,7 @@ fun TasksAndProjectsScreen(
                 contentPadding = PaddingValues(horizontal = metrics.horizontalPadding, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(taskSubTabs, key = { it.name }) { tab ->
+                items(listSubTabs, key = { it.name }) { tab ->
                     val isSelected = filter.tabMode == tab
                     val isOverdueBadge = tab == TasksTabMode.OVERDUE && overdueCount > 0
                     val tabLabel = if (isOverdueBadge) {
@@ -251,7 +216,7 @@ fun TasksAndProjectsScreen(
                     }
                     NexusGlassPill(
                         selected = isSelected,
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 9.dp),
                         onClick = { onTabChange(tab) }
                     ) {
                         if (isOverdueBadge && !isSelected) {
@@ -375,22 +340,23 @@ fun TasksAndProjectsScreen(
                     }
                 } else if (filter.tabMode == TasksTabMode.UPCOMING || filter.tabMode == TasksTabMode.ALL) {
                     groupedSections.forEach { section ->
-                        item(key = "section_header_${section.group.name}") {
-                            SectionHeader(
-                                title = "${section.group.label} (${section.items.size})",
-                                modifier = Modifier.padding(top = 4.dp)
-                            )
-                        }
-                        adaptiveTwoColumnTaskItems(
-                            itemsList = section.items,
-                            isWide = isWide,
-                            keyPrefix = "sec_${section.group.name}",
-                            keyOf = { it.task.id }
-                        ) { item ->
-                            TaskRowCard(
-                                item = item,
-                                onClick = { onOpenTask(item.task.id) },
-                                onToggleComplete = { onToggleTaskComplete(item.task.id) }
+                        item(key = "grouped_sec_${section.group.name}") {
+                            val accent = when (section.group) {
+                                TaskScheduleGroup.OVERDUE -> palette.danger
+                                TaskScheduleGroup.TODAY -> palette.accentNeon
+                                TaskScheduleGroup.THIS_WEEK -> palette.info
+                                TaskScheduleGroup.UPCOMING -> palette.warning
+                                TaskScheduleGroup.NO_DEADLINE -> palette.textSecondary
+                                TaskScheduleGroup.TERMINAL -> palette.positive
+                            }
+                            TasksGroupedSectionCard(
+                                title = section.group.label,
+                                accentColor = accent,
+                                items = section.items,
+                                nowMillis = now,
+                                today = today,
+                                onOpenTask = onOpenTask,
+                                onToggleTaskComplete = onToggleTaskComplete
                             )
                         }
                     }
@@ -406,16 +372,27 @@ fun TasksAndProjectsScreen(
                     } else {
                         tasks
                     }
-                    adaptiveTwoColumnTaskItems(
-                        itemsList = orderedTasks,
-                        isWide = isWide,
-                        keyPrefix = "ord",
-                        keyOf = { it.task.id }
-                    ) { item ->
-                        TaskRowCard(
-                            item = item,
-                            onClick = { onOpenTask(item.task.id) },
-                            onToggleComplete = { onToggleTaskComplete(item.task.id) }
+                    val cardTitle = when (filter.tabMode) {
+                        TasksTabMode.TODAY -> "Para hoje"
+                        TasksTabMode.OVERDUE -> "Atrasadas"
+                        TasksTabMode.COMPLETED -> "Concluídas"
+                        else -> filter.tabMode.label
+                    }
+                    val cardAccent = when (filter.tabMode) {
+                        TasksTabMode.TODAY -> palette.accentNeon
+                        TasksTabMode.OVERDUE -> palette.danger
+                        TasksTabMode.COMPLETED -> palette.positive
+                        else -> palette.info
+                    }
+                    item(key = "grouped_tab_${filter.tabMode.name}") {
+                        TasksGroupedSectionCard(
+                            title = cardTitle,
+                            accentColor = cardAccent,
+                            items = orderedTasks,
+                            nowMillis = now,
+                            today = today,
+                            onOpenTask = onOpenTask,
+                            onToggleTaskComplete = onToggleTaskComplete
                         )
                     }
 

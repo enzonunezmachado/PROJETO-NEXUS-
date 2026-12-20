@@ -20,7 +20,7 @@ enum class AgendaViewMode(val label: String) {
     DAY("Dia"),
     WEEK("Semana"),
     MONTH("Mês"),
-    LIST("Lista")
+    LIST("Próximos")
 }
 
 enum class TasksTabMode(val label: String) {

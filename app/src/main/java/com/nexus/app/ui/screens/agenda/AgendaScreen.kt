@@ -156,12 +156,20 @@ fun AgendaScreen(
     val weekDays = (0L..6L).map { weekStart.plusDays(it) }
     val weekEnd = weekDays.last()
 
+    val today = DateTimeUtils.todayLocalDate()
+    val tomorrow = today.plusDays(1)
+    val horizonEnd = today.plusDays(7)
+    val upcomingHorizon = remember(occurrences, today) {
+        buildAgendaUpcomingHorizonBuckets(occurrences, today)
+    }
+
     val displayedOccurrences = when (filter.viewMode) {
         AgendaViewMode.DAY, AgendaViewMode.MONTH ->
             occurrences.filter { it.occurrenceDate == filter.selectedDate }
         AgendaViewMode.WEEK ->
             occurrences.filter { it.occurrenceDate in weekStart..weekEnd }
-        AgendaViewMode.LIST -> occurrences
+        AgendaViewMode.LIST ->
+            occurrences.filter { it.occurrenceDate in today..horizonEnd }
     }
 
     val activeFilterCount = listOfNotNull(
@@ -217,64 +225,69 @@ fun AgendaScreen(
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 116.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         if (conflictsInView.isNotEmpty()) {
                             item(key = "agenda_conflicts_list_wide") {
                                 AgendaConflictNoticeCard(conflictCount = conflictsInView.size)
                             }
                         }
-                        if (displayedOccurrences.isEmpty()) {
+                        if (upcomingHorizon.isEmpty) {
                             item(key = "agenda_list_empty_wide") {
                                 NexusEmptyState(
                                     icon = Icons.Outlined.CalendarMonth,
-                                    title = "Nenhum item encontrado",
-                                    subtitle = "Ajuste os filtros ou registre um compromisso, tarefa com data, evento ou lançamento.",
+                                    title = "Agenda limpa nos próximos 7 dias",
+                                    subtitle = "Compromissos, tarefas com prazo, eventos e contas de hoje até ${DateTimeUtils.formatDayMonth(horizonEnd)} aparecem aqui.",
                                     actionLabel = "Novo compromisso",
                                     onAction = onCreateAppointment
                                 )
                             }
                         } else {
-                            val pairs = displayedOccurrences.chunked(2)
-                            items(pairs, key = { "list_wide_${it.first().stableKey}" }) { pair ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    Box(modifier = Modifier.weight(1f)) {
-                                        AgendaOccurrenceRow(
-                                            occurrence = pair[0],
-                                            showDateInMeta = true,
-                                            checklistItems = checklistForOccurrence(pair[0]),
-                                            onToggleChecklistItem = onToggleScheduleChecklistItem,
-                                            onMaterializeForChecklist = { onMaterializeRecurringForChecklist(pair[0]) },
-                                            onToggleTaskComplete = if (pair[0].sourceType == AgendaSourceType.TASK && !pair[0].isVirtualRecurrence) {
-                                                { onToggleTaskComplete(pair[0].sourceId) }
-                                            } else {
-                                                null
-                                            },
-                                            onClick = { openOccurrence(pair[0]) }
-                                        )
-                                    }
-                                    if (pair.size > 1) {
-                                        Box(modifier = Modifier.weight(1f)) {
-                                            AgendaOccurrenceRow(
-                                                occurrence = pair[1],
-                                                showDateInMeta = true,
-                                                checklistItems = checklistForOccurrence(pair[1]),
-                                                onToggleChecklistItem = onToggleScheduleChecklistItem,
-                                                onMaterializeForChecklist = { onMaterializeRecurringForChecklist(pair[1]) },
-                                                onToggleTaskComplete = if (pair[1].sourceType == AgendaSourceType.TASK && !pair[1].isVirtualRecurrence) {
-                                                    { onToggleTaskComplete(pair[1].sourceId) }
-                                                } else {
-                                                    null
-                                                },
-                                                onClick = { openOccurrence(pair[1]) }
+                            if (upcomingHorizon.todayItems.isNotEmpty() || upcomingHorizon.tomorrowItems.isNotEmpty()) {
+                                item(key = "agenda_horizon_today_tomorrow_wide") {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        verticalAlignment = Alignment.Top
+                                    ) {
+                                        if (upcomingHorizon.todayItems.isNotEmpty()) {
+                                            AgendaHorizonBucketCard(
+                                                title = "Hoje",
+                                                subtitle = formatHorizonShortDay(today),
+                                                accentColor = palette.accentNeon,
+                                                items = upcomingHorizon.todayItems,
+                                                showDateInMeta = false,
+                                                onToggleTaskComplete = onToggleTaskComplete,
+                                                onOpenOccurrence = openOccurrence,
+                                                modifier = Modifier.weight(1f)
                                             )
                                         }
-                                    } else {
-                                        Spacer(modifier = Modifier.weight(1f))
+                                        if (upcomingHorizon.tomorrowItems.isNotEmpty()) {
+                                            AgendaHorizonBucketCard(
+                                                title = "Amanhã",
+                                                subtitle = formatHorizonShortDay(tomorrow),
+                                                accentColor = palette.info,
+                                                items = upcomingHorizon.tomorrowItems,
+                                                showDateInMeta = false,
+                                                onToggleTaskComplete = onToggleTaskComplete,
+                                                onOpenOccurrence = openOccurrence,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
                                     }
+                                }
+                            }
+                            if (upcomingHorizon.next7DaysItems.isNotEmpty()) {
+                                item(key = "agenda_horizon_next7_wide") {
+                                    AgendaHorizonBucketCard(
+                                        title = "Próximos 7 dias",
+                                        subtitle = "${DateTimeUtils.formatDayMonth(today.plusDays(2))} – ${DateTimeUtils.formatDayMonth(horizonEnd)}",
+                                        accentColor = palette.warning,
+                                        items = upcomingHorizon.next7DaysItems,
+                                        showDateInMeta = true,
+                                        onToggleTaskComplete = onToggleTaskComplete,
+                                        onOpenOccurrence = openOccurrence
+                                    )
                                 }
                             }
                         }
@@ -565,31 +578,55 @@ fun AgendaScreen(
                         }
 
                         AgendaViewMode.LIST -> {
-                            if (displayedOccurrences.isEmpty()) {
+                            if (upcomingHorizon.isEmpty) {
                                 item(key = "agenda_list_empty") {
                                     NexusEmptyState(
                                         icon = Icons.Outlined.CalendarMonth,
-                                        title = "Nenhum item encontrado",
-                                        subtitle = "Ajuste os filtros ou registre um compromisso, tarefa com data, evento ou lançamento.",
+                                        title = "Agenda limpa nos próximos 7 dias",
+                                        subtitle = "Compromissos, tarefas com prazo, eventos e contas de hoje até ${DateTimeUtils.formatDayMonth(horizonEnd)} aparecem aqui.",
                                         actionLabel = "Novo compromisso",
                                         onAction = onCreateAppointment
                                     )
                                 }
                             } else {
-                                items(displayedOccurrences, key = { "list_${it.stableKey}" }) { occ ->
-                                    AgendaOccurrenceRow(
-                                        occurrence = occ,
-                                        showDateInMeta = true,
-                                        checklistItems = checklistForOccurrence(occ),
-                                        onToggleChecklistItem = onToggleScheduleChecklistItem,
-                                        onMaterializeForChecklist = { onMaterializeRecurringForChecklist(occ) },
-                                        onToggleTaskComplete = if (occ.sourceType == AgendaSourceType.TASK && !occ.isVirtualRecurrence) {
-                                            { onToggleTaskComplete(occ.sourceId) }
-                                        } else {
-                                            null
-                                        },
-                                        onClick = { openOccurrence(occ) }
-                                    )
+                                if (upcomingHorizon.todayItems.isNotEmpty()) {
+                                    item(key = "agenda_horizon_today") {
+                                        AgendaHorizonBucketCard(
+                                            title = "Hoje",
+                                            subtitle = formatHorizonShortDay(today),
+                                            accentColor = palette.accentNeon,
+                                            items = upcomingHorizon.todayItems,
+                                            showDateInMeta = false,
+                                            onToggleTaskComplete = onToggleTaskComplete,
+                                            onOpenOccurrence = openOccurrence
+                                        )
+                                    }
+                                }
+                                if (upcomingHorizon.tomorrowItems.isNotEmpty()) {
+                                    item(key = "agenda_horizon_tomorrow") {
+                                        AgendaHorizonBucketCard(
+                                            title = "Amanhã",
+                                            subtitle = formatHorizonShortDay(tomorrow),
+                                            accentColor = palette.info,
+                                            items = upcomingHorizon.tomorrowItems,
+                                            showDateInMeta = false,
+                                            onToggleTaskComplete = onToggleTaskComplete,
+                                            onOpenOccurrence = openOccurrence
+                                        )
+                                    }
+                                }
+                                if (upcomingHorizon.next7DaysItems.isNotEmpty()) {
+                                    item(key = "agenda_horizon_next7") {
+                                        AgendaHorizonBucketCard(
+                                            title = "Próximos 7 dias",
+                                            subtitle = "${DateTimeUtils.formatDayMonth(today.plusDays(2))} – ${DateTimeUtils.formatDayMonth(horizonEnd)}",
+                                            accentColor = palette.warning,
+                                            items = upcomingHorizon.next7DaysItems,
+                                            showDateInMeta = true,
+                                            onToggleTaskComplete = onToggleTaskComplete,
+                                            onOpenOccurrence = openOccurrence
+                                        )
+                                    }
                                 }
                             }
                         }
