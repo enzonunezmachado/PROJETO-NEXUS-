@@ -9,13 +9,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DashboardCustomize
 import androidx.compose.material.icons.outlined.Inbox
@@ -40,14 +37,9 @@ import com.nexus.app.domain.model.NexusDateFormat
 import com.nexus.app.ui.components.AlertBannerCard
 import com.nexus.app.ui.components.AlertSeverity
 import com.nexus.app.ui.components.MarketPulseStrip
-import com.nexus.app.ui.components.NexusCard
 import com.nexus.app.ui.components.NexusEmptyState
 import com.nexus.app.ui.components.NexusGlassPill
-import com.nexus.app.ui.components.SectionHeader
-import com.nexus.app.ui.components.TaskRowCard
 import com.nexus.app.ui.components.resolveMarketPulseItems
-import com.nexus.app.ui.screens.events.EventSummaryCard
-import com.nexus.app.ui.screens.planning.PersonalGoalCard
 import com.nexus.app.ui.theme.DashboardToneMode
 import com.nexus.app.ui.theme.LocalNexusPalette
 import com.nexus.app.ui.theme.NexusVisualPreferencesStore
@@ -86,6 +78,8 @@ fun HomeScreen(
     onOpenMarketTickerConfig: () -> Unit = {},
     onOpenCrmLeads: () -> Unit = {},
     onOpenNightReview: () -> Unit = onOpenRoutineAssistant,
+    onPostponeTaskToTomorrow: (String) -> Unit = {},
+    onOpenEvents: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val palette = LocalNexusPalette.current
@@ -108,8 +102,6 @@ fun HomeScreen(
     }
     val quoteBlockConfig = snapshot.blocks.firstOrNull { it.type == DashboardBlockType.DAILY_QUOTE }
     val greetingBlockConfig = snapshot.blocks.firstOrNull { it.type == DashboardBlockType.GREETING }
-    val taskSummaryBlockConfig = enabledBlocks.firstOrNull { it.type == DashboardBlockType.TASK_SUMMARY }
-    val todayAgendaBlockConfig = enabledBlocks.firstOrNull { it.type == DashboardBlockType.TODAY_AGENDA }
     val showMergedQuote = (quoteBlockConfig?.enabled ?: true) && (personalization?.showDailyQuoteOnDashboard ?: true)
 
     BoxWithConstraints(
@@ -120,10 +112,6 @@ fun HomeScreen(
     ) {
         val metrics = rememberNexusLayoutMetrics(maxWidth, maxHeight)
         val isWide = metrics.useTwoColumnContent
-        val combineTaskRingAndNextAppt = isWide &&
-            (personalization?.showMetricSummaryOnDashboard ?: true) &&
-            (taskSummaryBlockConfig?.showPrimaryDetail == true) &&
-            (todayAgendaBlockConfig?.showPrimaryDetail == true)
 
         LazyColumn(
             modifier = Modifier
@@ -197,7 +185,10 @@ fun HomeScreen(
                                         dailyBriefing = dailyBriefing,
                                         activeCrmCount = activeCrmCount,
                                         onOpenMorningBriefing = onOpenRoutineAssistant,
-                                        onOpenNightReview = onOpenNightReview
+                                        onOpenNightReview = onOpenNightReview,
+                                        onToggleTaskComplete = onToggleTaskComplete,
+                                        onPostponeTaskToTomorrow = onPostponeTaskToTomorrow,
+                                        onOpenTask = onOpenTask
                                     )
                                 }
                             }
@@ -217,42 +208,6 @@ fun HomeScreen(
                         }
 
                         DashboardBlockType.TASK_SUMMARY -> {
-                            if ((personalization?.showMetricSummaryOnDashboard ?: true) && block.showPrimaryDetail) {
-                                item(key = "blk_task_ring") {
-                                    if (combineTaskRingAndNextAppt) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                            verticalAlignment = Alignment.Top
-                                        ) {
-                                            HomeTaskRingCard(
-                                                distribution = snapshot.taskDistribution,
-                                                today = today,
-                                                onOpenTasks = onOpenTasks,
-                                                onOpenTasksOverdue = onOpenTasksOverdue,
-                                                modifier = Modifier.weight(1.1f)
-                                            )
-                                            HomeNextAppointmentSection(
-                                                nextAppointment = snapshot.nextAppointment,
-                                                useSubtleColor = useSubtleColor,
-                                                showConflictAlert = todayAgendaBlockConfig?.showOverdueOrAlerts ?: true,
-                                                onOpenAgenda = onOpenAgenda,
-                                                onOpenAppointment = onOpenAppointment,
-                                                modifier = Modifier.weight(0.9f)
-                                            )
-                                        }
-                                    } else {
-                                        HomeTaskRingCard(
-                                            distribution = snapshot.taskDistribution,
-                                            today = today,
-                                            onOpenTasks = onOpenTasks,
-                                            onOpenTasksOverdue = onOpenTasksOverdue,
-                                            modifier = Modifier.fillMaxWidth()
-                                        )
-                                    }
-                                }
-                            }
-
                             if (snapshot.totalItemsInDb == 0) {
                                 item(key = "blk_empty_cmd") {
                                     NexusEmptyState(
@@ -284,66 +239,69 @@ fun HomeScreen(
                                     emptyList()
                                 }
                                 val shownOverdueIds = limitedOverdue.map { it.task.id }.toSet()
+                                val dedupedPriorityToday = if (block.showSecondaryDetail) {
+                                    dedupeByIdExcluding(snapshot.priorityTasksToday, shownOverdueIds) { it.task.id }
+                                } else {
+                                    emptyList()
+                                }
+                                val limitedPrio = dedupedPriorityToday.take(minOf(block.maxItems, 4))
+                                val showTaskRing = (personalization?.showMetricSummaryOnDashboard ?: true) && block.showPrimaryDetail
 
-                                if (limitedOverdue.isNotEmpty()) {
-                                    item(key = "blk_tasks_overdue_hdr") {
-                                        SectionHeader(
-                                            title = "Tarefas atrasadas",
-                                            trailing = "${snapshot.overdueTasks.size}",
-                                            actionLabel = if (snapshot.overdueTasks.size > limitedOverdue.size) "Ver todas" else null,
-                                            onAction = onOpenTasksOverdue
-                                        )
-                                    }
-                                    adaptiveTwoColumnItems(
-                                        itemsList = limitedOverdue,
-                                        isWide = isWide,
-                                        keyPrefix = "overdue",
-                                        keyOf = { it.task.id }
-                                    ) { taskItem ->
-                                        TaskRowCard(
-                                            item = taskItem,
-                                            onClick = { onOpenTask(taskItem.task.id) },
-                                            onToggleComplete = { onToggleTaskComplete(taskItem.task.id) }
+                                item(key = "blk_tasks_grouped_section") {
+                                    if (isWide && showTaskRing) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                            verticalAlignment = Alignment.Top
+                                        ) {
+                                            HomeTasksTodayGroupedCard(
+                                                overdueTasks = limitedOverdue,
+                                                totalOverdueCount = snapshot.overdueTasks.size,
+                                                priorityTasksToday = limitedPrio,
+                                                totalPriorityTodayCount = dedupedPriorityToday.size,
+                                                showOverdueSection = block.showOverdueOrAlerts,
+                                                useSubtleColor = useSubtleColor,
+                                                today = today,
+                                                onOpenTask = onOpenTask,
+                                                onToggleTaskComplete = onToggleTaskComplete,
+                                                onOpenTasks = onOpenTasks,
+                                                onOpenTasksOverdue = onOpenTasksOverdue,
+                                                modifier = Modifier.weight(1.15f)
+                                            )
+                                            HomeTaskRingCard(
+                                                distribution = snapshot.taskDistribution,
+                                                today = today,
+                                                onOpenTasks = onOpenTasks,
+                                                onOpenTasksOverdue = onOpenTasksOverdue,
+                                                modifier = Modifier.weight(0.85f)
+                                            )
+                                        }
+                                    } else {
+                                        HomeTasksTodayGroupedCard(
+                                            overdueTasks = limitedOverdue,
+                                            totalOverdueCount = snapshot.overdueTasks.size,
+                                            priorityTasksToday = limitedPrio,
+                                            totalPriorityTodayCount = dedupedPriorityToday.size,
+                                            showOverdueSection = block.showOverdueOrAlerts,
+                                            useSubtleColor = useSubtleColor,
+                                            today = today,
+                                            onOpenTask = onOpenTask,
+                                            onToggleTaskComplete = onToggleTaskComplete,
+                                            onOpenTasks = onOpenTasks,
+                                            onOpenTasksOverdue = onOpenTasksOverdue
                                         )
                                     }
                                 }
 
-                                if (block.showSecondaryDetail) {
-                                    val dedupedPriorityToday = dedupeByIdExcluding(snapshot.priorityTasksToday, shownOverdueIds) { it.task.id }
-                                    val limitedPrio = dedupedPriorityToday.take(minOf(block.maxItems, 4))
-                                    if (limitedPrio.isNotEmpty() || limitedOverdue.isEmpty()) {
-                                        item(key = "blk_tasks_prio_hdr") {
-                                            SectionHeader(
-                                                title = "Prioridades de hoje",
-                                                trailing = if (dedupedPriorityToday.isEmpty()) null else "${dedupedPriorityToday.size}",
-                                                actionLabel = "Ver todas",
-                                                onAction = onOpenTasks
-                                            )
-                                        }
-                                        if (limitedPrio.isEmpty()) {
-                                            item(key = "blk_tasks_prio_empty") {
-                                                NexusCard(modifier = Modifier.fillMaxWidth()) {
-                                                    Text(
-                                                        text = "Nenhuma tarefa prioritária ou com prazo para hoje.",
-                                                        style = MaterialTheme.typography.bodyMedium,
-                                                        color = palette.textSecondary
-                                                    )
-                                                }
-                                            }
-                                        } else {
-                                            adaptiveTwoColumnItems(
-                                                itemsList = limitedPrio,
-                                                isWide = isWide,
-                                                keyPrefix = "prio",
-                                                keyOf = { it.task.id }
-                                            ) { taskItem ->
-                                                TaskRowCard(
-                                                    item = taskItem,
-                                                    onClick = { onOpenTask(taskItem.task.id) },
-                                                    onToggleComplete = { onToggleTaskComplete(taskItem.task.id) }
-                                                )
-                                            }
-                                        }
+                                if (!isWide && showTaskRing && snapshot.taskDistribution.totalInDistribution > 0) {
+                                    item(key = "blk_task_ring") {
+                                        HomeTaskRingCard(
+                                            distribution = snapshot.taskDistribution,
+                                            today = today,
+                                            onOpenTasks = onOpenTasks,
+                                            onOpenTasksOverdue = onOpenTasksOverdue,
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
                                     }
                                 }
                             }
@@ -352,14 +310,15 @@ fun HomeScreen(
                         DashboardBlockType.FINANCE_SUMMARY -> {
                             val totalUpcomingEventCost = snapshot.upcomingEvents.sumOf { it.estimatedTotalCostCents }
                             val paidUpcomingEventCost = snapshot.upcomingEvents.sumOf { it.paidTotalCostCents }
-                            if (totalUpcomingEventCost > 0L) {
-                                item(key = "blk_finance_summary") {
-                                    HomeUpcomingEventCostsCard(
-                                        totalUpcomingEventCostCents = totalUpcomingEventCost,
-                                        paidUpcomingEventCostCents = paidUpcomingEventCost,
-                                        onOpenFinance = onOpenFinance
-                                    )
-                                }
+                            item(key = "blk_finance_pulse") {
+                                HomeFinancePulseGroupedCard(
+                                    financeSummary = snapshot.financeSummary,
+                                    totalUpcomingEventCostCents = totalUpcomingEventCost,
+                                    paidUpcomingEventCostCents = paidUpcomingEventCost,
+                                    useSubtleColor = useSubtleColor,
+                                    onOpenFinance = onOpenFinance,
+                                    onOpenTransaction = onOpenTransaction
+                                )
                             }
                         }
 
@@ -367,74 +326,47 @@ fun HomeScreen(
 
                         DashboardBlockType.TODAY_AGENDA -> {
                             val nextAppointment = snapshot.nextAppointment
-                            val nextShownInPrimary = block.showPrimaryDetail && nextAppointment != null
-                            if (block.showPrimaryDetail && !combineTaskRingAndNextAppt) {
-                                item(key = "blk_next_appt") {
-                                    HomeNextAppointmentSection(
-                                        nextAppointment = nextAppointment,
-                                        useSubtleColor = useSubtleColor,
-                                        showConflictAlert = block.showOverdueOrAlerts,
-                                        onOpenAgenda = onOpenAgenda,
-                                        onOpenAppointment = onOpenAppointment
-                                    )
-                                }
+                            val showPrimaryNext = block.showPrimaryDetail && nextAppointment != null
+                            val excludedNextIds = if (showPrimaryNext && nextAppointment != null) {
+                                setOf(nextAppointment.id)
+                            } else {
+                                emptySet()
                             }
-
-                            if (block.showSecondaryDetail && snapshot.todayAppointments.isNotEmpty()) {
-                                val excludedNextIds = if (nextShownInPrimary) {
-                                    setOf(nextAppointment.id)
-                                } else {
-                                    emptySet()
-                                }
-                                val remainingTodayAppts = dedupeByIdExcluding(
+                            val remainingTodayAppts = if (block.showSecondaryDetail) {
+                                dedupeByIdExcluding(
                                     items = snapshot.todayAppointments,
                                     excludedIds = excludedNextIds
                                 ) { it.id }
-                                val limitedAppts = remainingTodayAppts.take(block.maxItems)
-                                if (limitedAppts.isNotEmpty()) {
-                                    val excludedAny = remainingTodayAppts.size < snapshot.todayAppointments.size
-                                    item(key = "blk_today_appts_hdr") {
-                                        SectionHeader(
-                                            title = if (excludedAny) "Outros compromissos de hoje" else "Compromissos de hoje",
-                                            trailing = "${remainingTodayAppts.size}",
-                                            actionLabel = if (remainingTodayAppts.size > limitedAppts.size) "Ver agenda" else null,
-                                            onAction = onOpenAgenda
-                                        )
-                                    }
-                                    adaptiveTwoColumnItems(
-                                        itemsList = limitedAppts,
-                                        isWide = isWide,
-                                        keyPrefix = "today_appt",
-                                        keyOf = { it.id }
-                                    ) { appt ->
-                                        AppointmentCompactCard(
-                                            item = appt,
-                                            showConflictAlert = block.showOverdueOrAlerts,
-                                            onClick = { onOpenAppointment(appt.appointment.id) }
-                                        )
-                                    }
-                                }
+                            } else {
+                                emptyList()
+                            }
+                            val limitedAppts = remainingTodayAppts.take(block.maxItems)
+
+                            item(key = "blk_agenda_grouped") {
+                                HomeAgendaTodayGroupedCard(
+                                    nextAppointment = nextAppointment,
+                                    remainingTodayAppointments = limitedAppts,
+                                    totalRemainingCount = remainingTodayAppts.size,
+                                    showPrimaryNext = showPrimaryNext,
+                                    showConflictAlert = block.showOverdueOrAlerts,
+                                    useSubtleColor = useSubtleColor,
+                                    onOpenAgenda = onOpenAgenda,
+                                    onOpenAppointment = onOpenAppointment
+                                )
                             }
                         }
 
                         DashboardBlockType.UPCOMING_EVENTS -> {
                             if (snapshot.upcomingEvents.isNotEmpty()) {
                                 val limitedEvents = snapshot.upcomingEvents.take(block.maxItems)
-                                item(key = "blk_events_hdr") {
-                                    SectionHeader(
-                                        title = "Próximos eventos",
-                                        trailing = "${snapshot.upcomingEvents.size}"
-                                    )
-                                }
-                                adaptiveTwoColumnItems(
-                                    itemsList = limitedEvents,
-                                    isWide = isWide,
-                                    keyPrefix = "home_ev",
-                                    keyOf = { it.event.id }
-                                ) { ew ->
-                                    EventSummaryCard(
-                                        item = ew,
-                                        onClick = { onOpenEvent(ew.event.id) }
+                                item(key = "blk_events_grouped") {
+                                    HomeUpcomingEventsGroupedCard(
+                                        events = limitedEvents,
+                                        totalEventsCount = snapshot.upcomingEvents.size,
+                                        today = today,
+                                        useSubtleColor = useSubtleColor,
+                                        onOpenEvent = onOpenEvent,
+                                        onOpenEvents = onOpenEvents
                                     )
                                 }
                             }
@@ -443,70 +375,33 @@ fun HomeScreen(
                         DashboardBlockType.UPCOMING_PAYMENTS -> Unit
 
                         DashboardBlockType.GOALS -> {
-                            val hasPersonal = block.showPrimaryDetail && snapshot.personalGoals.isNotEmpty()
-                            val hasFinancial = block.showSecondaryDetail && snapshot.financialGoals.isNotEmpty()
-                            item(key = "blk_goals_hdr") {
-                                SectionHeader(
-                                    title = "Objetivos e metas",
-                                    trailing = "${snapshot.personalGoals.size + snapshot.financialGoals.size}",
-                                    actionLabel = "Planejar",
-                                    onAction = { onOpenPlanning(null) }
-                                )
-                            }
-                            if (!hasPersonal && !hasFinancial) {
-                                item(key = "blk_goals_empty") {
-                                    NexusCard(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        onClick = { onOpenPlanning(null) }
-                                    ) {
-                                        Text(
-                                            text = "Nenhum objetivo ativo ainda. Toque para abrir Planejamento e Objetivos.",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = palette.textSecondary
-                                        )
-                                    }
-                                }
+                            val personalList = if (block.showPrimaryDetail) {
+                                snapshot.personalGoals.take(block.maxItems)
                             } else {
-                                if (hasPersonal) {
-                                    adaptiveTwoColumnItems(
-                                        itemsList = snapshot.personalGoals.take(block.maxItems),
-                                        isWide = isWide,
-                                        keyPrefix = "home_pg",
-                                        keyOf = { it.goal.id }
-                                    ) { pg ->
-                                        PersonalGoalCard(
-                                            item = pg,
-                                            onClick = { onOpenPlanning(pg.goal.id) }
-                                        )
-                                    }
-                                }
-                                if (hasFinancial) {
-                                    adaptiveTwoColumnItems(
-                                        itemsList = snapshot.financialGoals.take(block.maxItems),
-                                        isWide = isWide,
-                                        keyPrefix = "home_fg",
-                                        keyOf = { it.id }
-                                    ) { fg ->
-                                        HomeFinancialGoalCard(
-                                            goal = fg,
-                                            useSubtleColor = useSubtleColor,
-                                            onClick = onOpenFinance
-                                        )
-                                    }
-                                }
+                                emptyList()
+                            }
+                            val financialList = if (block.showSecondaryDetail) {
+                                snapshot.financialGoals.take(block.maxItems)
+                            } else {
+                                emptyList()
+                            }
+                            val totalGoals = (if (block.showPrimaryDetail) snapshot.personalGoals.size else 0) +
+                                (if (block.showSecondaryDetail) snapshot.financialGoals.size else 0)
+
+                            item(key = "blk_goals_grouped") {
+                                HomeGoalsGroupedCard(
+                                    personalGoals = personalList,
+                                    financialGoals = financialList,
+                                    totalGoalsCount = totalGoals,
+                                    useSubtleColor = useSubtleColor,
+                                    onOpenPlanning = onOpenPlanning,
+                                    onOpenFinance = onOpenFinance
+                                )
                             }
                         }
                     }
                 }
 
-                item(key = "blk_crm_radar_hdr") {
-                    SectionHeader(
-                        title = "Radar CRM",
-                        trailing = if (activeCrmCount > 0) "$activeCrmCount" else null,
-                        actionLabel = "Abrir CRM",
-                        onAction = onOpenCrmLeads
-                    )
-                }
                 item(key = "blk_crm_radar_card") {
                     HomeCrmRadarCard(
                         radarLeads = radarCrmLeads,
@@ -539,41 +434,6 @@ fun HomeScreen(
                             color = palette.textPrimary
                         )
                     }
-                }
-            }
-        }
-    }
-}
-
-private fun <T> LazyListScope.adaptiveTwoColumnItems(
-    itemsList: List<T>,
-    isWide: Boolean,
-    keyPrefix: String,
-    keyOf: (T) -> Any,
-    itemContent: @Composable (T) -> Unit
-) {
-    if (!isWide) {
-        items(itemsList, key = { "${keyPrefix}_${keyOf(it)}" }) { item ->
-            itemContent(item)
-        }
-    } else {
-        items(
-            items = itemsList.chunked(2),
-            key = { row -> "${keyPrefix}_row_${keyOf(row.first())}" }
-        ) { pair ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Box(modifier = Modifier.weight(1f)) {
-                    itemContent(pair[0])
-                }
-                if (pair.size > 1) {
-                    Box(modifier = Modifier.weight(1f)) {
-                        itemContent(pair[1])
-                    }
-                } else {
-                    Spacer(modifier = Modifier.weight(1f))
                 }
             }
         }

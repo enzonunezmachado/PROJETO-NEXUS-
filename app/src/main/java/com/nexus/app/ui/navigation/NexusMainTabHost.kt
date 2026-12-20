@@ -132,6 +132,8 @@ internal fun NexusMainTabHost(
                 onOpenNightReview = {
                     navigateToSubRoute(SubRoute.RoutineAssistant(1))
                 },
+                onPostponeTaskToTomorrow = viewModel::postponeTaskToTomorrow,
+                onOpenEvents = { onSelectTab(MainTab.EVENTS) },
                 modifier = modifier
             )
             MainTab.AGENDA -> AgendaScreen(

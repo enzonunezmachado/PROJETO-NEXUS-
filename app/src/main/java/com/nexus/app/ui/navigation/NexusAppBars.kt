@@ -65,7 +65,8 @@ internal fun NexusMainTopBar(
     onOpenSmartInput: () -> Unit,
     onOpenRoutineAssistant: () -> Unit,
     onOpenGlobalSearch: () -> Unit,
-    onOpenMoreMenu: () -> Unit
+    onOpenMoreMenu: () -> Unit,
+    isMoreMenuOpen: Boolean = false
 ) {
     val palette = LocalNexusPalette.current
     val context = LocalContext.current
@@ -195,13 +196,14 @@ internal fun NexusMainTopBar(
                     )
                 }
                 NexusGlassPill(
+                    selected = isMoreMenuOpen,
                     contentPadding = PaddingValues(iconPadding),
                     onClick = onOpenMoreMenu
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.MoreHoriz,
                         contentDescription = "Mais opções",
-                        tint = palette.textPrimary,
+                        tint = if (isMoreMenuOpen) palette.background else palette.textPrimary,
                         modifier = Modifier.size(19.dp)
                     )
                 }

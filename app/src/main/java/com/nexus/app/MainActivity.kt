@@ -57,6 +57,7 @@ import com.nexus.app.ui.navigation.NexusMainFloatingDock
 import com.nexus.app.ui.navigation.NexusMainTabHost
 import com.nexus.app.ui.navigation.NexusMainTopBar
 import com.nexus.app.ui.navigation.NexusSubRouteHost
+import com.nexus.app.ui.navigation.NexusTopMorePopover
 import com.nexus.app.ui.navigation.SubRoute
 import com.nexus.app.ui.navigation.handleIncomingNexusIntent
 import com.nexus.app.ui.navigation.launchAppointmentEditor
@@ -191,6 +192,7 @@ private fun NexusAppRoot(
         var currentTab by rememberSaveable { mutableStateOf(MainTab.HOME) }
         var financeHubSegment by rememberSaveable { mutableStateOf(FinanceHubSegment.PERSONAL) }
         var showGeminiSmartSheet by remember { mutableStateOf(false) }
+        var showMorePopover by remember { mutableStateOf(false) }
         var aiLaunchRequest by remember { mutableStateOf<NexusAiLaunchRequest?>(null) }
         var subRoute by remember { mutableStateOf<SubRoute>(SubRoute.None) }
         val subRouteStack = remember { mutableStateListOf<SubRoute>() }
@@ -228,11 +230,16 @@ private fun NexusAppRoot(
         }
 
         BackHandler(
-            enabled = activeDetail != ActiveDetail.None ||
+            enabled = showMorePopover ||
+                activeDetail != ActiveDetail.None ||
                 activeEditor != ActiveEditor.None ||
                 subRoute != SubRoute.None ||
                 currentTab != MainTab.HOME
         ) {
+            if (showMorePopover) {
+                showMorePopover = false
+                return@BackHandler
+            }
             if (activeDetail != ActiveDetail.None && activeEditor == ActiveEditor.None) {
                 activeDetail = ActiveDetail.None
                 return@BackHandler
@@ -396,12 +403,20 @@ private fun NexusAppRoot(
                             NexusMainTopBar(
                                 hasRoutineAttention = hasRoutineAttention,
                                 onOpenSmartInput = {
+                                    showMorePopover = false
                                     aiLaunchRequest = null
                                     showGeminiSmartSheet = true
                                 },
-                                onOpenRoutineAssistant = { navigateToSubRoute(SubRoute.RoutineAssistant(0)) },
-                                onOpenGlobalSearch = { navigateToSubRoute(SubRoute.GlobalSearch) },
-                                onOpenMoreMenu = { navigateToSubRoute(SubRoute.MoreMenu) }
+                                onOpenRoutineAssistant = {
+                                    showMorePopover = false
+                                    navigateToSubRoute(SubRoute.RoutineAssistant(0))
+                                },
+                                onOpenGlobalSearch = {
+                                    showMorePopover = false
+                                    navigateToSubRoute(SubRoute.GlobalSearch)
+                                },
+                                onOpenMoreMenu = { showMorePopover = !showMorePopover },
+                                isMoreMenuOpen = showMorePopover
                             )
                         }
                     }
@@ -503,9 +518,31 @@ private fun NexusAppRoot(
             if (subRoute == SubRoute.None) {
                 NexusMainFloatingDock(
                     currentTab = currentTab,
-                    onSelectTab = { currentTab = it },
-                    onQuickAction = { activeEditor = ActiveEditor.QuickAddChooser },
+                    onSelectTab = {
+                        showMorePopover = false
+                        currentTab = it
+                    },
+                    onQuickAction = {
+                        showMorePopover = false
+                        activeEditor = ActiveEditor.QuickAddChooser
+                    },
                     modifier = Modifier.align(Alignment.BottomCenter)
+                )
+
+                NexusTopMorePopover(
+                    visible = showMorePopover,
+                    userName = settings.userName,
+                    hasRoutineAttention = hasRoutineAttention,
+                    onDismiss = { showMorePopover = false },
+                    onOpenCrmLeads = { navigateToSubRoute(SubRoute.CrmLeads) },
+                    onOpenPlanning = { navigateToSubRoute(SubRoute.Planning(null)) },
+                    onOpenRoutineAssistant = { navigateToSubRoute(SubRoute.RoutineAssistant(0)) },
+                    onOpenQuoteLibrary = { navigateToSubRoute(SubRoute.QuoteLibrary) },
+                    onOpenCustomizeDashboard = { navigateToSubRoute(SubRoute.DashboardCustomization) },
+                    onOpenWidgets = { navigateToSubRoute(SubRoute.WidgetsHub) },
+                    onOpenSettings = { navigateToSubRoute(SubRoute.Settings) },
+                    onOpenBackup = { navigateToSubRoute(SubRoute.Backup) },
+                    onOpenDiagnostics = { navigateToSubRoute(SubRoute.Diagnostics) }
                 )
             }
         }

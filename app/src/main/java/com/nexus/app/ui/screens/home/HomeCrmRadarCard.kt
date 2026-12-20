@@ -45,48 +45,38 @@ internal fun HomeCrmRadarCard(
     val palette = LocalNexusPalette.current
     val context = LocalContext.current
 
-    if (radarLeads.isEmpty()) {
-        NexusCard(
-            modifier = modifier.fillMaxWidth(),
-            elevated = false,
-            onClick = onOpenCrmLeads
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.ContactPhone,
-                    contentDescription = null,
-                    tint = palette.accentNeon,
-                    modifier = Modifier.size(22.dp)
-                )
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Nenhum lead ativo no radar",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = palette.textPrimary
-                    )
-                    Text(
-                        text = "Toque para cadastrar clientes ou sincronizar sua planilha do Google Sheets.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.textSecondary
-                    )
-                }
-            }
-        }
-        return
-    }
-
     NexusCard(
         modifier = modifier.fillMaxWidth(),
         elevated = true
     ) {
+        HomeCardHeader(
+            icon = Icons.Outlined.ContactPhone,
+            iconTint = palette.accentNeon,
+            title = "Follow-up de Hoje",
+            badgeText = if (totalActiveCount > 0) "$totalActiveCount" else null,
+            badgeColor = palette.accentNeon,
+            actionLabel = "CRM",
+            onAction = onOpenCrmLeads
+        )
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        if (radarLeads.isEmpty()) {
+            Text(
+                text = "Nenhum lead ativo no radar. Toque em CRM para cadastrar clientes ou sincronizar com Google Sheets.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.textSecondary,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onOpenCrmLeads)
+            )
+            return@NexusCard
+        }
+
         radarLeads.forEachIndexed { index, lead ->
             if (index > 0) {
                 HorizontalDivider(
-                    color = palette.border,
+                    color = palette.border.copy(alpha = 0.65f),
                     modifier = Modifier.padding(vertical = 8.dp)
                 )
             }
@@ -114,7 +104,7 @@ internal fun HomeCrmRadarCard(
                     ) {
                         Text(
                             text = lead.name,
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                             color = palette.textPrimary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -135,7 +125,7 @@ internal fun HomeCrmRadarCard(
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = subtitle,
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.labelSmall,
                             color = palette.textSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
