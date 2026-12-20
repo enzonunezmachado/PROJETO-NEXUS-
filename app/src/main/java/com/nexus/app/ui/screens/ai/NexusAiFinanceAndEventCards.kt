@@ -41,10 +41,14 @@ import coil.request.ImageRequest
 import com.nexus.app.core.DateTimeUtils
 import com.nexus.app.data.ai.SmartEventDraft
 import com.nexus.app.data.ai.SmartTransactionDraft
+import com.nexus.app.data.db.entity.TransactionEntity
 import com.nexus.app.domain.model.PaymentMethod
+import com.nexus.app.domain.model.TransactionType
+import com.nexus.app.domain.rules.FinanceRules
 import com.nexus.app.ui.components.NexusGlassPill
 import com.nexus.app.ui.components.NexusGlassSurface
 import com.nexus.app.ui.theme.LocalNexusPalette
+import java.time.LocalDate
 
 @Composable
 internal fun AiEventPreviewCard(
@@ -199,6 +203,7 @@ internal fun AiEventPreviewCard(
 @Composable
 internal fun AiTransactionPreviewCard(
     draft: SmartTransactionDraft,
+    existingTransactions: List<TransactionEntity> = emptyList(),
     onUpdate: (SmartTransactionDraft) -> Unit
 ) {
     val palette = LocalNexusPalette.current
@@ -206,6 +211,27 @@ internal fun AiTransactionPreviewCard(
     var amountText by remember(draft.id) { mutableStateOf(DateTimeUtils.centsToInputString(draft.amountCents)) }
     val isIncome = draft.type.equals("INCOME", ignoreCase = true)
     val methodLabel = PaymentMethod.fromStringOrDefault(draft.paymentMethod).label
+    val potentialDuplicate = remember(
+        draft.type,
+        draft.amountCents,
+        draft.description,
+        draft.dateIso,
+        existingTransactions
+    ) {
+        if (existingTransactions.isEmpty()) {
+            null
+        } else {
+            val targetDate = runCatching { LocalDate.parse(draft.dateIso) }
+                .getOrElse { DateTimeUtils.todayLocalDate() }
+            FinanceRules.findPotentialDuplicateTransaction(
+                type = if (isIncome) TransactionType.INCOME else TransactionType.EXPENSE,
+                amountCents = draft.amountCents,
+                description = draft.description,
+                targetDate = targetDate,
+                existingTransactions = existingTransactions
+            )
+        }
+    }
 
     NexusGlassSurface(
         modifier = Modifier.fillMaxWidth(),
@@ -263,6 +289,15 @@ internal fun AiTransactionPreviewCard(
                     modifier = Modifier.size(16.dp)
                 )
             }
+        }
+
+        if (potentialDuplicate != null) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = "Possível duplicidade: '${potentialDuplicate.description}' em ${DateTimeUtils.formatDate(potentialDuplicate.dueAt ?: potentialDuplicate.occurredAt)}. Desmarque acima se já foi lançado.",
+                style = MaterialTheme.typography.labelSmall,
+                color = palette.warning
+            )
         }
 
         if (editing) {
@@ -325,6 +360,7 @@ internal fun AiTransactionPreviewCard(
 internal fun AiPlanPreviewContainer(
     plan: com.nexus.app.data.ai.SmartInputPlan,
     monochromeFilter: ColorFilter,
+    existingTransactions: List<TransactionEntity> = emptyList(),
     onUpdatePlan: (com.nexus.app.data.ai.SmartInputPlan) -> Unit,
     onConfirm: () -> Unit
 ) {
@@ -414,6 +450,7 @@ internal fun AiPlanPreviewContainer(
             plan.transactions.forEachIndexed { idx, tx ->
                 AiTransactionPreviewCard(
                     draft = tx,
+                    existingTransactions = existingTransactions,
                     onUpdate = { updated ->
                         onUpdatePlan(plan.copy(transactions = plan.transactions.toMutableList().apply { set(idx, updated) }))
                     }

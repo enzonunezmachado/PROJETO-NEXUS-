@@ -30,6 +30,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nexus.app.core.DateTimeUtils
+import com.nexus.app.data.crm.NotyrCrmStore
+import com.nexus.app.data.crm.resolveRadarCrmLeads
 import com.nexus.app.domain.model.DailyBriefingSnapshot
 import com.nexus.app.domain.model.DashboardBlockType
 import com.nexus.app.domain.model.DashboardSnapshot
@@ -82,10 +84,20 @@ fun HomeScreen(
     marketFavoriteCodes: List<String> = emptyList(),
     onOpenMarket: () -> Unit = onOpenFinance,
     onOpenMarketTickerConfig: () -> Unit = {},
+    onOpenCrmLeads: () -> Unit = {},
+    onOpenNightReview: () -> Unit = onOpenRoutineAssistant,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalNexusPalette.current
     val visualPrefs by NexusVisualPreferencesStore.state.collectAsStateWithLifecycle()
+    val crmState by NotyrCrmStore.state.collectAsStateWithLifecycle()
+    val radarCrmLeads = remember(crmState.leads) { resolveRadarCrmLeads(crmState.leads, maxItems = 3) }
+    val activeCrmCount = remember(crmState.leads) {
+        crmState.leads.count {
+            !it.status.equals("Fechado", ignoreCase = true) &&
+                !it.status.equals("Perdido", ignoreCase = true)
+        }
+    }
     val useSubtleColor = visualPrefs.dashboardToneMode == DashboardToneMode.SUBTLE_ACCENTS
     val today = DateTimeUtils.todayLocalDate()
     val personalization = snapshot.personalization
@@ -178,6 +190,14 @@ fun HomeScreen(
                                             velocityDpPerSec = visualPrefs.marketTickerSpeed.velocityDpPerSec
                                         )
                                     }
+                                }
+                                item(key = "blk_daily_briefing_banner") {
+                                    HomeDailyBriefingBannerCard(
+                                        dailyBriefing = dailyBriefing,
+                                        activeCrmCount = activeCrmCount,
+                                        onOpenMorningBriefing = onOpenRoutineAssistant,
+                                        onOpenNightReview = onOpenNightReview
+                                    )
                                 }
                             }
                         }
@@ -476,6 +496,22 @@ fun HomeScreen(
                             }
                         }
                     }
+                }
+
+                item(key = "blk_crm_radar_hdr") {
+                    SectionHeader(
+                        title = "Radar CRM",
+                        trailing = if (activeCrmCount > 0) "$activeCrmCount" else null,
+                        actionLabel = "Abrir CRM",
+                        onAction = onOpenCrmLeads
+                    )
+                }
+                item(key = "blk_crm_radar_card") {
+                    HomeCrmRadarCard(
+                        radarLeads = radarCrmLeads,
+                        totalActiveCount = activeCrmCount,
+                        onOpenCrmLeads = onOpenCrmLeads
+                    )
                 }
             }
 

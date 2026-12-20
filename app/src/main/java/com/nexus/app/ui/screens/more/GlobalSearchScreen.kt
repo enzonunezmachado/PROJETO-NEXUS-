@@ -1,5 +1,8 @@
 package com.nexus.app.ui.screens.more
 
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -12,19 +15,32 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.Chat
+import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CreditCard
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nexus.app.data.crm.NotyrCrmStore
+import com.nexus.app.data.crm.NotyrPhoneLinks
+import com.nexus.app.data.crm.searchCrmLeads
 import com.nexus.app.domain.model.GlobalSearchResults
 import com.nexus.app.ui.components.NexusCard
 import com.nexus.app.ui.components.NexusEmptyState
@@ -52,9 +68,13 @@ fun GlobalSearchScreen(
     onOpenTransaction: (String) -> Unit,
     onToggleSettleTransaction: (String) -> Unit = {},
     onOpenFinanceCards: () -> Unit,
+    onOpenCrmLeads: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val palette = LocalNexusPalette.current
+    val context = LocalContext.current
+    val crmState by NotyrCrmStore.state.collectAsStateWithLifecycle()
+    val matchedLeads = remember(crmState.leads, query) { searchCrmLeads(crmState.leads, query) }
 
     Column(modifier = modifier.fillMaxSize()) {
         Row(
@@ -77,7 +97,7 @@ fun GlobalSearchScreen(
                 value = query,
                 onValueChange = onQueryChange,
                 label = "Pesquisar no NOTYR",
-                placeholder = "Tarefas, objetivos, projetos, eventos ou financeiro",
+                placeholder = "Tarefas, leads CRM, objetivos, eventos ou financeiro",
                 trailingIcon = {
                     if (query.isNotEmpty()) {
                         IconButton(
@@ -109,10 +129,10 @@ fun GlobalSearchScreen(
                     NexusEmptyState(
                         icon = Icons.Outlined.Search,
                         title = "Pesquisa global",
-                        subtitle = "Pesquise em tarefas, objetivos pessoais, projetos, compromissos, eventos, lançamentos financeiros e cartões."
+                        subtitle = "Pesquise em leads do CRM, tarefas, objetivos pessoais, projetos, compromissos, eventos, finanças e cartões."
                     )
                 }
-            } else if (results.isEmpty) {
+            } else if (results.isEmpty && matchedLeads.isEmpty()) {
                 item {
                     NexusEmptyState(
                         icon = Icons.Outlined.Search,
@@ -121,6 +141,106 @@ fun GlobalSearchScreen(
                     )
                 }
             } else {
+                if (matchedLeads.isNotEmpty()) {
+                    item {
+                        SectionHeader(
+                            title = "CRM & Leads",
+                            trailing = "${matchedLeads.size}",
+                            actionLabel = "Abrir CRM",
+                            onAction = onOpenCrmLeads
+                        )
+                    }
+                    items(matchedLeads, key = { "gs_crm_${it.id}" }) { lead ->
+                        val whatsAppUrl = remember(lead.phone) { NotyrPhoneLinks.buildWhatsAppUrl(lead.phone) }
+                        val dialUri = remember(lead.phone) { NotyrPhoneLinks.buildDialUri(lead.phone) }
+                        val subtitle = buildList {
+                            if (lead.company.isNotBlank()) add(lead.company)
+                            if (lead.phone.isNotBlank()) add(NotyrPhoneLinks.formatDisplayPhone(lead.phone))
+                            if (lead.status.isNotBlank()) add(lead.status)
+                        }.joinToString(" · ")
+                        NexusCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            elevated = true,
+                            onClick = onOpenCrmLeads
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = lead.name,
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                                        color = palette.textPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    if (subtitle.isNotBlank()) {
+                                        Text(
+                                            text = subtitle,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = palette.textSecondary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    if (lead.nextStep.isNotBlank()) {
+                                        Text(
+                                            text = "Próximo passo: ${lead.nextStep}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = palette.info,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                                if (whatsAppUrl != null) {
+                                    Surface(
+                                        onClick = {
+                                            runCatching {
+                                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(whatsAppUrl)))
+                                            }
+                                        },
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = palette.positive.copy(alpha = 0.14f),
+                                        border = BorderStroke(1.dp, palette.positive.copy(alpha = 0.45f))
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Outlined.Chat,
+                                            contentDescription = "WhatsApp de ${lead.name}",
+                                            tint = palette.positive,
+                                            modifier = Modifier
+                                                .padding(8.dp)
+                                                .size(17.dp)
+                                        )
+                                    }
+                                }
+                                if (dialUri != null) {
+                                    Surface(
+                                        onClick = {
+                                            runCatching {
+                                                context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse(dialUri)))
+                                            }
+                                        },
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = palette.info.copy(alpha = 0.14f),
+                                        border = BorderStroke(1.dp, palette.info.copy(alpha = 0.45f))
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Call,
+                                            contentDescription = "Ligar para ${lead.name}",
+                                            tint = palette.info,
+                                            modifier = Modifier
+                                                .padding(8.dp)
+                                                .size(17.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 if (results.tasks.isNotEmpty()) {
                     item { SectionHeader(title = "Tarefas", trailing = "${results.tasks.size}") }
                     items(results.tasks, key = { "gs_t_${it.task.id}" }) { task ->

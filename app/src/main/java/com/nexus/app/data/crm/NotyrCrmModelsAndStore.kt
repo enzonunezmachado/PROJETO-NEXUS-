@@ -49,6 +49,48 @@ data class NotyrCrmState(
 )
 
 /**
+ * Seleciona os leads ativos prioritários para o Radar CRM da tela inicial:
+ * exclui Fechado/Perdido, prioriza quem tem próximo passo definido e ordena por atualização recente.
+ */
+fun resolveRadarCrmLeads(
+    leads: List<NotyrCrmLead>,
+    maxItems: Int = 3
+): List<NotyrCrmLead> = leads
+    .filter { lead ->
+        !lead.status.equals("Fechado", ignoreCase = true) &&
+            !lead.status.equals("Perdido", ignoreCase = true)
+    }
+    .sortedWith(
+        compareBy<NotyrCrmLead> { if (it.nextStep.isNotBlank()) 0 else 1 }
+            .thenByDescending { it.updatedAt }
+    )
+    .take(maxItems.coerceAtLeast(0))
+
+/**
+ * Busca leads do CRM sem sensibilidade a acentos por nome, empresa, telefone, status ou observações.
+ */
+fun searchCrmLeads(
+    leads: List<NotyrCrmLead>,
+    query: String
+): List<NotyrCrmLead> {
+    val cleanQuery = query.trim()
+    if (cleanQuery.isEmpty()) return emptyList()
+    val normQuery = Normalizer.normalize(cleanQuery.lowercase(), Normalizer.Form.NFD)
+        .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
+    val digitQuery = cleanQuery.filter { it.isDigit() }
+
+    return leads.filter { lead ->
+        val haystack = Normalizer.normalize(
+            "${lead.name} ${lead.company} ${lead.phone} ${lead.email} ${lead.status} ${lead.nextStep} ${lead.notes}".lowercase(),
+            Normalizer.Form.NFD
+        ).replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
+        val textMatch = haystack.contains(normQuery)
+        val phoneMatch = digitQuery.length >= 3 && lead.phone.filter { it.isDigit() }.contains(digitQuery)
+        textMatch || phoneMatch
+    }
+}
+
+/**
  * Normalização de telefones brasileiros (com DDI +55 automático) para redirecionamento
  * direto ao WhatsApp (https://wa.me/...) e ao discador nativo do telefone (tel:+...).
  */

@@ -101,6 +101,7 @@ import com.nexus.app.data.ai.appfunctions.NexusAiLaunchRequest
 import com.nexus.app.data.ai.appfunctions.NexusShareTargetParser
 import com.nexus.app.data.db.entity.CategoryEntity
 import com.nexus.app.data.db.entity.CreditCardEntity
+import com.nexus.app.data.db.entity.TransactionEntity
 import com.nexus.app.ui.components.NexusGeminiSparkleIcon
 import com.nexus.app.ui.components.NexusAmbientHalftoneBackground
 import com.nexus.app.ui.components.NexusGlassPill
@@ -116,6 +117,7 @@ fun NexusAiSheet(
     aiService: NexusAiService,
     categories: List<CategoryEntity> = emptyList(),
     creditCards: List<CreditCardEntity> = emptyList(),
+    existingTransactions: List<TransactionEntity> = emptyList(),
     launchRequest: NexusAiLaunchRequest? = null,
     onDismiss: () -> Unit,
     onCreateTaskManual: () -> Unit,
@@ -496,6 +498,7 @@ fun NexusAiSheet(
                                     AiPlanPreviewContainer(
                                         plan = plan,
                                         monochromeFilter = monochromeFilter,
+                                        existingTransactions = existingTransactions,
                                         onUpdatePlan = { previewPlan = it },
                                         onConfirm = {
                                             onConfirmPlan(plan)

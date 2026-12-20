@@ -259,6 +259,7 @@ internal fun NexusSubRouteHost(
             onOpenTransaction = onOpenTransactionDetail,
             onToggleSettleTransaction = viewModel::settleTransaction,
             onOpenFinanceCards = onOpenFinanceCards,
+            onOpenCrmLeads = { navigateToSubRoute(SubRoute.CrmLeads) },
             modifier = modifier
         )
         SubRoute.Settings -> SettingsScreen(

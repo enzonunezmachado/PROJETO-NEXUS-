@@ -419,6 +419,8 @@ fun EventFullDetailScreen(
                         }
                     }
 
+                    EventBudgetSummaryCard(item = item)
+
                     if (locationLine.isNotBlank()) {
                         EventLocationMiniMapCard(
                             eventName = ev.name,

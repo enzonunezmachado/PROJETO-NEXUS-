@@ -126,6 +126,12 @@ internal fun NexusMainTabHost(
                 onOpenMarketTickerConfig = {
                     navigateToSubRoute(SubRoute.MarketTickerConfig)
                 },
+                onOpenCrmLeads = {
+                    navigateToSubRoute(SubRoute.CrmLeads)
+                },
+                onOpenNightReview = {
+                    navigateToSubRoute(SubRoute.RoutineAssistant(1))
+                },
                 modifier = modifier
             )
             MainTab.AGENDA -> AgendaScreen(

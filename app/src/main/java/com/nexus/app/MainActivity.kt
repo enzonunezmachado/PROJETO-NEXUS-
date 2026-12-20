@@ -33,6 +33,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nexus.app.data.ai.NexusAiService
 import com.nexus.app.data.ai.appfunctions.NexusAiLaunchRequest
 import com.nexus.app.data.crm.NotyrCrmStore
+import com.nexus.app.data.events.NotyrEventBudgetStore
 import com.nexus.app.data.db.entity.AppointmentEntity
 import com.nexus.app.data.db.entity.EventEntity
 import com.nexus.app.data.db.entity.TaskRecurrenceEntity
@@ -88,6 +89,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         NexusVisualPreferencesStore.init(applicationContext)
         NotyrCrmStore.init(applicationContext)
+        NotyrEventBudgetStore.init(applicationContext)
         incomingIntentFlow.value = intent
 
         val appContainer = (application as NexusApplication).container
@@ -577,6 +579,7 @@ private fun NexusAppRoot(
                 aiService = aiService,
                 categories = categories,
                 creditCards = cardsWithStatements.map { it.card },
+                existingTransactions = allTransactions.map { it.transaction },
                 launchRequest = aiLaunchRequest,
                 onDismiss = {
                     showGeminiSmartSheet = false
