@@ -40,10 +40,11 @@ class NotyrSearchAndBriefingUnitTests {
     }
 
     @Test
-    fun `switches briefing window to night review from 18h onwards`() {
+    fun `switches briefing window to night review from 19h onwards`() {
         assertFalse(isNightReviewWindow(8))
         assertFalse(isNightReviewWindow(17))
-        assertTrue(isNightReviewWindow(18))
+        assertFalse(isNightReviewWindow(18))
+        assertTrue(isNightReviewWindow(19))
         assertTrue(isNightReviewWindow(22))
     }
 

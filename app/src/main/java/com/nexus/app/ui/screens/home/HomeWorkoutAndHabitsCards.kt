@@ -60,6 +60,8 @@ import com.nexus.app.data.wellness.NotyrWellnessDomain
 import com.nexus.app.data.wellness.NotyrWellnessState
 import com.nexus.app.data.wellness.NotyrWellnessStore
 import com.nexus.app.data.wellness.dayOfWeekShortPtBr
+import com.nexus.app.domain.attention.AttentionSeverity
+import com.nexus.app.ui.components.AttentionIconMotion
 import com.nexus.app.ui.components.NexusCard
 import com.nexus.app.ui.components.NexusGlassPill
 import com.nexus.app.ui.theme.LocalNexusPalette
@@ -76,6 +78,7 @@ internal fun HomeWorkoutTodayCard(
     wellnessState: NotyrWellnessState,
     today: LocalDate,
     onOpenWorkout: () -> Unit,
+    attentionSeverity: AttentionSeverity = AttentionSeverity.NONE,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalNexusPalette.current
@@ -98,7 +101,9 @@ internal fun HomeWorkoutTodayCard(
             badgeText = if (workoutStreak > 0) "${workoutStreak}d" else null,
             badgeColor = palette.warning,
             actionLabel = "Abrir",
-            onAction = onOpenWorkout
+            onAction = onOpenWorkout,
+            attentionSeverity = attentionSeverity,
+            attentionMotion = AttentionIconMotion.LIFT_VERTICAL
         )
 
         Spacer(modifier = Modifier.height(10.dp))

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,8 +23,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -181,6 +186,98 @@ fun MarketPulseStrip(
                         Text(
                             text = "·",
                             color = palette.textSecondary.copy(alpha = 0.45f),
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                    MarketPulseItemCell(item = item)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Variante flutuante do Ticker de Mercado para o header minimalista da tela Início:
+ * - Sem fundo de card, cápsula ou borda.
+ * - Máscara real de transparência (BlendMode.DstIn) nas extremidades, fixa fora do marquee,
+ *   para surgir perto do `•••` e sumir suavemente antes da logo `NOTYR` sem manchar o halftone.
+ */
+@Composable
+fun HeaderMarketTicker(
+    items: List<MarketPulseItem>,
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
+    marqueeEnabled: Boolean = true,
+    velocityDpPerSec: Float = 36f,
+    modifier: Modifier = Modifier
+) {
+    if (items.isEmpty()) return
+    val palette = LocalNexusPalette.current
+    val context = LocalContext.current
+    val reducedMotion = remember(context) { isReducedMotionEnabled(context) }
+    val shouldMarquee = marqueeEnabled && !reducedMotion
+
+    Box(
+        modifier = modifier
+            .height(30.dp)
+            .clipToBounds()
+            .nexusTactileCombinedClickable(
+                onLongClick = onLongClick,
+                onClick = onClick
+            )
+            .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+            .drawWithContent {
+                drawContent()
+                if (size.width > 0f) {
+                    val fadePx = 18.dp.toPx().coerceAtMost(size.width * 0.22f)
+                    val endStop = (fadePx / size.width).coerceIn(0.02f, 0.40f)
+                    drawRect(
+                        brush = Brush.horizontalGradient(
+                            0f to Color.Transparent,
+                            endStop to Color.Black,
+                            (1f - endStop) to Color.Black,
+                            1f to Color.Transparent
+                        ),
+                        blendMode = BlendMode.DstIn
+                    )
+                }
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        val trackModifier = if (shouldMarquee) {
+            Modifier
+                .fillMaxWidth()
+                .clipToBounds()
+                .basicMarquee(
+                    iterations = Int.MAX_VALUE,
+                    animationMode = MarqueeAnimationMode.Immediately,
+                    repeatDelayMillis = 0,
+                    initialDelayMillis = 900,
+                    spacing = MarqueeSpacing(26.dp),
+                    velocity = velocityDpPerSec.coerceIn(16f, 80f).dp
+                )
+        } else {
+            Modifier
+                .fillMaxWidth()
+                .clipToBounds()
+                .horizontalScroll(rememberScrollState())
+        }
+
+        Box(
+            modifier = trackModifier.padding(horizontal = 14.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(9.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                items.forEachIndexed { index, item ->
+                    if (index > 0) {
+                        Text(
+                            text = "·",
+                            color = palette.textSecondary.copy(alpha = 0.50f),
                             style = MaterialTheme.typography.labelSmall,
                             maxLines = 1,
                             softWrap = false

@@ -52,8 +52,11 @@ import com.nexus.app.domain.model.EventWithDetails
 import com.nexus.app.domain.model.FinanceSummary
 import com.nexus.app.domain.model.MonthlyCashflowPoint
 import com.nexus.app.domain.model.PersonalGoalWithDetails
+import com.nexus.app.domain.attention.AttentionSeverity
 import com.nexus.app.domain.model.TaskPriority
 import com.nexus.app.domain.model.TaskWithDetails
+import com.nexus.app.ui.components.AnimatedAttentionIcon
+import com.nexus.app.ui.components.AttentionIconMotion
 import com.nexus.app.ui.components.NexusCard
 import com.nexus.app.ui.theme.LocalNexusPalette
 import java.time.LocalDate
@@ -68,6 +71,8 @@ internal fun HomeCardHeader(
     badgeColor: Color? = null,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
+    attentionSeverity: AttentionSeverity = AttentionSeverity.NONE,
+    attentionMotion: AttentionIconMotion = AttentionIconMotion.BREATH_ALPHA,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalNexusPalette.current
@@ -87,11 +92,13 @@ internal fun HomeCardHeader(
                 ),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
+            AnimatedAttentionIcon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = iconTint,
-                modifier = Modifier.size(16.dp)
+                severity = attentionSeverity,
+                motion = attentionMotion,
+                size = 16.dp
             )
         }
         Row(
@@ -162,6 +169,7 @@ internal fun HomeTasksTodayGroupedCard(
     onToggleTaskComplete: (String) -> Unit,
     onOpenTasks: () -> Unit,
     onOpenTasksOverdue: () -> Unit,
+    attentionSeverity: AttentionSeverity = AttentionSeverity.NONE,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalNexusPalette.current
@@ -191,7 +199,8 @@ internal fun HomeTasksTodayGroupedCard(
             badgeText = if (totalPending > 0) "$totalPending" else null,
             badgeColor = if (showOverdueSection && totalOverdueCount > 0) palette.danger else palette.textSecondary,
             actionLabel = "Ver todas",
-            onAction = onOpenTasks
+            onAction = onOpenTasks,
+            attentionSeverity = attentionSeverity
         )
 
         if (showOverdueSection && totalOverdueCount > 0) {
@@ -369,6 +378,7 @@ internal fun HomeAgendaTodayGroupedCard(
     useSubtleColor: Boolean,
     onOpenAgenda: () -> Unit,
     onOpenAppointment: (String) -> Unit,
+    attentionSeverity: AttentionSeverity = AttentionSeverity.NONE,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalNexusPalette.current
@@ -394,7 +404,9 @@ internal fun HomeAgendaTodayGroupedCard(
             badgeText = if (totalCount > 0) "$totalCount" else null,
             badgeColor = if (hasAnyConflict) palette.warning else palette.textSecondary,
             actionLabel = "Agenda",
-            onAction = onOpenAgenda
+            onAction = onOpenAgenda,
+            attentionSeverity = attentionSeverity,
+            attentionMotion = AttentionIconMotion.PULSE
         )
 
         Spacer(modifier = Modifier.height(10.dp))
@@ -615,6 +627,7 @@ internal fun HomeFinancePulseGroupedCard(
     useSubtleColor: Boolean,
     onOpenFinance: () -> Unit,
     onOpenTransaction: (String) -> Unit,
+    attentionSeverity: AttentionSeverity = AttentionSeverity.NONE,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalNexusPalette.current
@@ -637,7 +650,8 @@ internal fun HomeFinancePulseGroupedCard(
             badgeText = if (financeSummary.overdueExpenseCents > 0L) "Vencidas" else null,
             badgeColor = palette.danger,
             actionLabel = "Finanças",
-            onAction = onOpenFinance
+            onAction = onOpenFinance,
+            attentionSeverity = attentionSeverity
         )
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -914,6 +928,7 @@ internal fun HomeGoalsGroupedCard(
     onOpenFinance: () -> Unit,
     wellnessState: NotyrWellnessState? = null,
     today: LocalDate = DateTimeUtils.todayLocalDate(),
+    attentionSeverity: AttentionSeverity = AttentionSeverity.NONE,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalNexusPalette.current
@@ -930,7 +945,9 @@ internal fun HomeGoalsGroupedCard(
             badgeText = if (totalGoalsCount > 0) "$totalGoalsCount" else null,
             badgeColor = palette.warning,
             actionLabel = "Planejar",
-            onAction = { onOpenPlanning(null) }
+            onAction = { onOpenPlanning(null) },
+            attentionSeverity = attentionSeverity,
+            attentionMotion = AttentionIconMotion.PULSE
         )
 
         Spacer(modifier = Modifier.height(10.dp))
@@ -1105,6 +1122,7 @@ internal fun HomeUpcomingEventsGroupedCard(
     useSubtleColor: Boolean,
     onOpenEvent: (String) -> Unit,
     onOpenEvents: () -> Unit,
+    attentionSeverity: AttentionSeverity = AttentionSeverity.NONE,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalNexusPalette.current
@@ -1121,7 +1139,8 @@ internal fun HomeUpcomingEventsGroupedCard(
             badgeText = "$totalEventsCount",
             badgeColor = palette.textSecondary,
             actionLabel = "Eventos",
-            onAction = onOpenEvents
+            onAction = onOpenEvents,
+            attentionSeverity = attentionSeverity
         )
 
         Spacer(modifier = Modifier.height(10.dp))

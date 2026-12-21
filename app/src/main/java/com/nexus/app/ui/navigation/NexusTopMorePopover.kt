@@ -43,6 +43,7 @@ import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.FormatQuote
 import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material3.HorizontalDivider
@@ -62,6 +63,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nexus.app.domain.attention.AttentionSeverity
+import com.nexus.app.domain.attention.AttentionSignal
+import com.nexus.app.domain.attention.DrawerAttentionKey
+import com.nexus.app.ui.components.AnimatedAttentionIcon
+import com.nexus.app.ui.components.AttentionIconMotion
+import com.nexus.app.ui.components.AttentionPulseDot
+import com.nexus.app.ui.components.NexusGeminiSparkleIcon
+import com.nexus.app.ui.components.toSemanticColor
 import com.nexus.app.ui.theme.LocalNexusPalette
 import com.nexus.app.ui.theme.nexusSafeHorizontalInsets
 import com.nexus.app.ui.theme.rememberNexusLayoutMetrics
@@ -70,7 +79,8 @@ private data class PopoverMenuEntry(
     val icon: ImageVector,
     val label: String,
     val iconTint: Color? = null,
-    val showAttentionDot: Boolean = false,
+    val signal: AttentionSignal? = null,
+    val iconMotion: AttentionIconMotion = AttentionIconMotion.NONE,
     val onClick: () -> Unit
 )
 
@@ -78,8 +88,10 @@ private data class PopoverMenuEntry(
 internal fun NexusTopMorePopover(
     visible: Boolean,
     userName: String,
-    hasRoutineAttention: Boolean,
+    drawerSignals: Map<DrawerAttentionKey, AttentionSignal> = emptyMap(),
     onDismiss: () -> Unit,
+    onOpenSmartInput: () -> Unit = {},
+    onOpenGlobalSearch: () -> Unit = {},
     onOpenCrmLeads: () -> Unit,
     onOpenPlanning: () -> Unit,
     onOpenRoutineAssistant: () -> Unit,
@@ -103,30 +115,43 @@ internal fun NexusTopMorePopover(
         }
     }
 
+    val workoutSignal = drawerSignals[DrawerAttentionKey.WORKOUT]
+    val crmSignal = drawerSignals[DrawerAttentionKey.CRM]
+    val goalsSignal = drawerSignals[DrawerAttentionKey.GOALS]
+    val routineSignal = drawerSignals[DrawerAttentionKey.ROUTINE]
+    val backupSignal = drawerSignals[DrawerAttentionKey.BACKUP]
+
     val modulesEntries = listOf(
         PopoverMenuEntry(
             icon = Icons.Outlined.FitnessCenter,
             label = "Treino",
             iconTint = palette.positive,
+            signal = workoutSignal,
+            iconMotion = AttentionIconMotion.LIFT_VERTICAL,
             onClick = runAndDismiss(onOpenWorkout)
         ),
         PopoverMenuEntry(
             icon = Icons.Outlined.ContactPhone,
             label = "CRM & Leads",
             iconTint = palette.accentNeon,
+            signal = crmSignal,
+            iconMotion = AttentionIconMotion.PULSE,
             onClick = runAndDismiss(onOpenCrmLeads)
         ),
         PopoverMenuEntry(
             icon = Icons.Outlined.Flag,
             label = "Planejamento e Objetivos",
             iconTint = palette.warning,
+            signal = goalsSignal,
+            iconMotion = AttentionIconMotion.PULSE,
             onClick = runAndDismiss(onOpenPlanning)
         ),
         PopoverMenuEntry(
             icon = Icons.Outlined.NotificationsActive,
             label = "Assistente de Rotina",
-            iconTint = if (hasRoutineAttention) palette.warning else null,
-            showAttentionDot = hasRoutineAttention,
+            iconTint = if (routineSignal?.isActive == true) routineSignal.severity.toSemanticColor(palette) else null,
+            signal = routineSignal,
+            iconMotion = AttentionIconMotion.BELL_SWING,
             onClick = runAndDismiss(onOpenRoutineAssistant)
         ),
         PopoverMenuEntry(
@@ -159,6 +184,8 @@ internal fun NexusTopMorePopover(
         PopoverMenuEntry(
             icon = Icons.Outlined.Backup,
             label = "Backup e Restauração",
+            signal = backupSignal,
+            iconMotion = AttentionIconMotion.BREATH_ALPHA,
             onClick = runAndDismiss(onOpenBackup)
         ),
         PopoverMenuEntry(
@@ -245,7 +272,7 @@ internal fun NexusTopMorePopover(
 
                     Surface(
                         modifier = Modifier
-                            .width(276.dp)
+                            .width(284.dp)
                             .heightIn(max = maxMenuHeight),
                         shape = RoundedCornerShape(20.dp),
                         color = containerColor,
@@ -315,6 +342,36 @@ internal fun NexusTopMorePopover(
                             }
 
                             Spacer(modifier = Modifier.height(6.dp))
+
+                            // Ações rápidas que saíram do header minimalista
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                PopoverQuickActionTile(
+                                    label = "NOTYR IA",
+                                    onClick = runAndDismiss(onOpenSmartInput),
+                                    modifier = Modifier.weight(1f),
+                                    leadingIcon = {
+                                        NexusGeminiSparkleIcon(size = 15.dp, tint = palette.highlight)
+                                    }
+                                )
+                                PopoverQuickActionTile(
+                                    label = "Buscar",
+                                    onClick = runAndDismiss(onOpenGlobalSearch),
+                                    modifier = Modifier.weight(1f),
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Search,
+                                            contentDescription = null,
+                                            tint = palette.highlight,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(6.dp))
                             PopoverSectionLabel(text = "MÓDULOS")
                             modulesEntries.forEach { entry ->
                                 PopoverMenuRow(entry = entry)
@@ -346,6 +403,39 @@ internal fun NexusTopMorePopover(
 }
 
 @Composable
+private fun PopoverQuickActionTile(
+    label: String,
+    onClick: () -> Unit,
+    leadingIcon: @Composable () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalNexusPalette.current
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(12.dp),
+        color = palette.highlight.copy(alpha = if (palette.isDark) 0.08f else 0.06f),
+        border = BorderStroke(1.dp, palette.highlight.copy(alpha = if (palette.isDark) 0.18f else 0.14f)),
+        modifier = modifier.heightIn(min = 42.dp)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            leadingIcon()
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = palette.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
 private fun PopoverSectionLabel(text: String) {
     val palette = LocalNexusPalette.current
     Text(
@@ -363,38 +453,69 @@ private fun PopoverSectionLabel(text: String) {
 @Composable
 private fun PopoverMenuRow(entry: PopoverMenuEntry) {
     val palette = LocalNexusPalette.current
+    val activeSignal = entry.signal?.takeIf { it.isActive }
+    val severity = activeSignal?.severity ?: AttentionSeverity.NONE
+    val signalColor = severity.toSemanticColor(palette)
+    val rowShape = RoundedCornerShape(12.dp)
+
+    val rowModifier = Modifier
+        .fillMaxWidth()
+        .clip(rowShape)
+        .then(
+            if (activeSignal != null) {
+                Modifier
+                    .background(signalColor.copy(alpha = 0.08f), rowShape)
+                    .border(BorderStroke(1.dp, signalColor.copy(alpha = 0.24f)), rowShape)
+            } else {
+                Modifier
+            }
+        )
+        .clickable(onClick = entry.onClick)
+        .padding(horizontal = 10.dp, vertical = 9.dp)
+
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = entry.onClick)
-            .padding(horizontal = 10.dp, vertical = 9.dp),
+        modifier = rowModifier,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Icon(
+        AnimatedAttentionIcon(
             imageVector = entry.icon,
             contentDescription = null,
-            tint = entry.iconTint ?: palette.textSecondary,
-            modifier = Modifier.size(17.dp)
+            tint = if (activeSignal != null) {
+                entry.iconTint ?: signalColor
+            } else {
+                entry.iconTint ?: palette.textSecondary
+            },
+            severity = severity,
+            motion = entry.iconMotion,
+            size = 17.dp
         )
-        Text(
-            text = entry.label,
-            style = MaterialTheme.typography.bodySmall.copy(
-                fontWeight = FontWeight.Medium,
-                fontSize = 13.sp
-            ),
-            color = palette.textPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
-        )
-        if (entry.showAttentionDot) {
-            Box(
-                modifier = Modifier
-                    .size(7.dp)
-                    .clip(CircleShape)
-                    .background(palette.warning)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = entry.label,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontWeight = if (activeSignal != null) FontWeight.SemiBold else FontWeight.Medium,
+                    fontSize = 13.sp
+                ),
+                color = palette.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (activeSignal != null && activeSignal.reason.isNotBlank()) {
+                Text(
+                    text = activeSignal.reason,
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
+                    color = signalColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        if (activeSignal != null) {
+            AttentionPulseDot(
+                severity = severity,
+                palette = palette,
+                size = 7.dp
             )
         }
     }

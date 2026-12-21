@@ -30,6 +30,7 @@ import com.nexus.app.core.DateTimeUtils
 import com.nexus.app.data.crm.NotyrCrmStore
 import com.nexus.app.data.crm.resolveRadarCrmLeads
 import com.nexus.app.data.wellness.NotyrWellnessStore
+import com.nexus.app.domain.attention.HomeAttentionSignals
 import com.nexus.app.domain.model.DailyBriefingSnapshot
 import com.nexus.app.domain.model.DashboardBlockType
 import com.nexus.app.domain.model.DashboardSnapshot
@@ -37,10 +38,8 @@ import com.nexus.app.domain.model.MarketQuoteUiState
 import com.nexus.app.domain.model.NexusDateFormat
 import com.nexus.app.ui.components.AlertBannerCard
 import com.nexus.app.ui.components.AlertSeverity
-import com.nexus.app.ui.components.MarketPulseStrip
 import com.nexus.app.ui.components.NexusEmptyState
 import com.nexus.app.ui.components.NexusGlassPill
-import com.nexus.app.ui.components.resolveMarketPulseItems
 import com.nexus.app.ui.theme.DashboardToneMode
 import com.nexus.app.ui.theme.LocalNexusPalette
 import com.nexus.app.ui.theme.NexusVisualPreferencesStore
@@ -82,6 +81,7 @@ fun HomeScreen(
     onOpenNightReview: () -> Unit = onOpenRoutineAssistant,
     onPostponeTaskToTomorrow: (String) -> Unit = {},
     onOpenEvents: () -> Unit = {},
+    homeSignals: HomeAttentionSignals = HomeAttentionSignals(),
     modifier: Modifier = Modifier
 ) {
     val palette = LocalNexusPalette.current
@@ -159,30 +159,6 @@ fun HomeScreen(
                                         onCustomize = onOpenCustomizeDashboard
                                     )
                                 }
-                                if (visualPrefs.marketTickerEnabled) {
-                                    item(key = "blk_market_pulse_strip") {
-                                        val pulseItems = remember(
-                                            usdBrlQuoteState,
-                                            marketQuoteStates,
-                                            marketFavoriteCodes,
-                                            visualPrefs.marketTickerUseFavorites
-                                        ) {
-                                            resolveMarketPulseItems(
-                                                usdBrlQuoteState = usdBrlQuoteState,
-                                                marketQuoteStates = marketQuoteStates,
-                                                favoriteCodes = marketFavoriteCodes,
-                                                useFavorites = visualPrefs.marketTickerUseFavorites
-                                            )
-                                        }
-                                        MarketPulseStrip(
-                                            items = pulseItems,
-                                            onClick = onOpenMarket,
-                                            onLongClick = onOpenMarketTickerConfig,
-                                            marqueeEnabled = visualPrefs.marketTickerMarqueeEnabled,
-                                            velocityDpPerSec = visualPrefs.marketTickerSpeed.velocityDpPerSec
-                                        )
-                                    }
-                                }
                                 item(key = "blk_daily_briefing_banner") {
                                     HomeDailyBriefingBannerCard(
                                         dailyBriefing = dailyBriefing,
@@ -191,7 +167,8 @@ fun HomeScreen(
                                         onOpenNightReview = onOpenNightReview,
                                         onToggleTaskComplete = onToggleTaskComplete,
                                         onPostponeTaskToTomorrow = onPostponeTaskToTomorrow,
-                                        onOpenTask = onOpenTask
+                                        onOpenTask = onOpenTask,
+                                        attentionSeverity = homeSignals.briefing
                                     )
                                 }
                             }
@@ -269,6 +246,7 @@ fun HomeScreen(
                                                 onToggleTaskComplete = onToggleTaskComplete,
                                                 onOpenTasks = onOpenTasks,
                                                 onOpenTasksOverdue = onOpenTasksOverdue,
+                                                attentionSeverity = homeSignals.tasks,
                                                 modifier = Modifier.weight(1.15f)
                                             )
                                             HomeTaskRingCard(
@@ -291,7 +269,8 @@ fun HomeScreen(
                                             onOpenTask = onOpenTask,
                                             onToggleTaskComplete = onToggleTaskComplete,
                                             onOpenTasks = onOpenTasks,
-                                            onOpenTasksOverdue = onOpenTasksOverdue
+                                            onOpenTasksOverdue = onOpenTasksOverdue,
+                                            attentionSeverity = homeSignals.tasks
                                         )
                                     }
                                 }
@@ -320,7 +299,8 @@ fun HomeScreen(
                                     paidUpcomingEventCostCents = paidUpcomingEventCost,
                                     useSubtleColor = useSubtleColor,
                                     onOpenFinance = onOpenFinance,
-                                    onOpenTransaction = onOpenTransaction
+                                    onOpenTransaction = onOpenTransaction,
+                                    attentionSeverity = homeSignals.finance
                                 )
                             }
                         }
@@ -354,7 +334,8 @@ fun HomeScreen(
                                     showConflictAlert = block.showOverdueOrAlerts,
                                     useSubtleColor = useSubtleColor,
                                     onOpenAgenda = onOpenAgenda,
-                                    onOpenAppointment = onOpenAppointment
+                                    onOpenAppointment = onOpenAppointment,
+                                    attentionSeverity = homeSignals.agenda
                                 )
                             }
                         }
@@ -369,7 +350,8 @@ fun HomeScreen(
                                         today = today,
                                         useSubtleColor = useSubtleColor,
                                         onOpenEvent = onOpenEvent,
-                                        onOpenEvents = onOpenEvents
+                                        onOpenEvents = onOpenEvents,
+                                        attentionSeverity = homeSignals.events
                                     )
                                 }
                             }
@@ -400,7 +382,8 @@ fun HomeScreen(
                                     onOpenPlanning = onOpenPlanning,
                                     onOpenFinance = onOpenFinance,
                                     wellnessState = wellnessState,
-                                    today = today
+                                    today = today,
+                                    attentionSeverity = homeSignals.goals
                                 )
                             }
                         }
@@ -411,7 +394,8 @@ fun HomeScreen(
                     HomeWorkoutTodayCard(
                         wellnessState = wellnessState,
                         today = today,
-                        onOpenWorkout = onOpenWorkout
+                        onOpenWorkout = onOpenWorkout,
+                        attentionSeverity = homeSignals.workout
                     )
                 }
 
@@ -419,7 +403,8 @@ fun HomeScreen(
                     HomeCrmRadarCard(
                         radarLeads = radarCrmLeads,
                         totalActiveCount = activeCrmCount,
-                        onOpenCrmLeads = onOpenCrmLeads
+                        onOpenCrmLeads = onOpenCrmLeads,
+                        attentionSeverity = homeSignals.crm
                     )
                 }
             }

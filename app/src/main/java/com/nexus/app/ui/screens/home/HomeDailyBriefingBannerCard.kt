@@ -45,13 +45,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nexus.app.core.DateTimeUtils
+import com.nexus.app.domain.attention.AttentionSeverity
 import com.nexus.app.domain.model.DailyBriefingSnapshot
+import com.nexus.app.ui.components.AnimatedAttentionIcon
+import com.nexus.app.ui.components.AttentionIconMotion
 import com.nexus.app.ui.components.NexusCard
 import com.nexus.app.ui.components.NexusGlassPill
 import com.nexus.app.ui.theme.LocalNexusPalette
 import java.time.LocalTime
 
-fun isNightReviewWindow(hourOfDay: Int): Boolean = hourOfDay >= 18
+fun isNightReviewWindow(hourOfDay: Int): Boolean = hourOfDay >= 19
 
 fun buildBriefingHeadlineSummary(
     todayTasksCount: Int,
@@ -83,6 +86,7 @@ internal fun HomeDailyBriefingBannerCard(
     onToggleTaskComplete: (String) -> Unit = {},
     onPostponeTaskToTomorrow: (String) -> Unit = {},
     onOpenTask: (String) -> Unit = {},
+    attentionSeverity: AttentionSeverity = AttentionSeverity.NONE,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalNexusPalette.current
@@ -136,11 +140,14 @@ internal fun HomeDailyBriefingBannerCard(
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
+                AnimatedAttentionIcon(
                     imageVector = if (isNight) Icons.Outlined.Bedtime else Icons.Outlined.WbSunny,
                     contentDescription = null,
                     tint = iconTint,
-                    modifier = Modifier.size(17.dp)
+                    severity = attentionSeverity,
+                    motion = AttentionIconMotion.PULSE,
+                    size = 17.dp,
+                    peakScale = 1.12f
                 )
             }
             Column(modifier = Modifier.weight(1f)) {

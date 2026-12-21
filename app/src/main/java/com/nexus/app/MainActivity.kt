@@ -19,6 +19,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,8 +29,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.nexus.app.core.DateTimeUtils
 import com.nexus.app.data.ai.NexusAiService
 import com.nexus.app.data.ai.appfunctions.NexusAiLaunchRequest
 import com.nexus.app.data.crm.NotyrCrmStore
@@ -39,6 +44,9 @@ import com.nexus.app.data.db.entity.AppointmentEntity
 import com.nexus.app.data.db.entity.EventEntity
 import com.nexus.app.data.db.entity.TaskRecurrenceEntity
 import com.nexus.app.data.repository.NexusRepository
+import com.nexus.app.domain.attention.AttentionSeverity
+import com.nexus.app.domain.attention.NotyrAttentionEngine
+import com.nexus.app.domain.attention.NotyrAttentionInput
 import com.nexus.app.domain.rules.BackAction
 import com.nexus.app.domain.rules.BackNavigationState
 import com.nexus.app.domain.rules.BackSubRouteKind
@@ -49,6 +57,7 @@ import com.nexus.app.ui.NexusViewModel
 import com.nexus.app.ui.components.ConfirmDiscardChangesDialog
 import com.nexus.app.ui.components.NexusAmbientHalftoneBackground
 import com.nexus.app.ui.components.NexusSnackbar
+import com.nexus.app.ui.components.resolveMarketPulseItems
 import com.nexus.app.ui.navigation.ActiveDetail
 import com.nexus.app.ui.navigation.ActiveEditor
 import com.nexus.app.ui.navigation.MainTab
@@ -81,6 +90,8 @@ import com.nexus.app.ui.theme.NexusThemeMode
 import com.nexus.app.ui.theme.nexusSafeHorizontalInsets
 import com.nexus.app.ui.theme.rememberNexusLayoutMetrics
 import com.nexus.app.ui.theme.NexusVisualPreferencesStore
+import java.time.YearMonth
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 
 class MainActivity : ComponentActivity() {
@@ -179,6 +190,8 @@ private fun NexusAppRoot(
     val goalsFilter by viewModel.goalsFilter.collectAsStateWithLifecycle()
 
     val visualPrefs by NexusVisualPreferencesStore.state.collectAsStateWithLifecycle()
+    val crmState by NotyrCrmStore.state.collectAsStateWithLifecycle()
+    val wellnessState by NotyrWellnessStore.state.collectAsStateWithLifecycle()
     val systemDark = isSystemInDarkTheme()
     val effectiveDarkTheme = when (visualPrefs.themeMode) {
         NexusThemeMode.SYSTEM -> systemDark
@@ -338,13 +351,80 @@ private fun NexusAppRoot(
             )
         }
 
-        val hasRoutineAttention = remember(dailyBriefing, dashboard) {
-            dailyBriefing.overdueBills.isNotEmpty() ||
-                dailyBriefing.billsDueToday.isNotEmpty() ||
-                dashboard.overdueTasks.isNotEmpty() ||
-                (!dailyBriefing.isReviewedToday &&
-                    (dailyBriefing.todayAppointments.isNotEmpty() ||
-                        dailyBriefing.todayTasks.isNotEmpty()))
+        val lifecycleOwner = LocalLifecycleOwner.current
+        var nowEpochMillis by remember { mutableLongStateOf(DateTimeUtils.nowEpochMillis()) }
+        LaunchedEffect(lifecycleOwner) {
+            lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    val now = DateTimeUtils.nowEpochMillis()
+                    nowEpochMillis = now
+                    val msUntilNextMinute = (60_000L - (now % 60_000L)).coerceIn(1_000L, 60_000L)
+                    delay(msUntilNextMinute)
+                }
+            }
+        }
+        val nowMinuteBucket = nowEpochMillis / NotyrAttentionEngine.MINUTE_MILLIS
+
+        val attentionSnapshot = remember(
+            nowMinuteBucket,
+            allTasks,
+            dashboard.overdueTasks,
+            dashboard.todayAppointments,
+            allProjects,
+            allEvents,
+            allTransactions,
+            financeDashboardData.budgetProgress,
+            financeFilter.selectedMonth,
+            allPersonalGoals,
+            dailyBriefing,
+            nightReview,
+            crmState.leads,
+            wellnessState
+        ) {
+            val today = DateTimeUtils.epochToLocalDate(nowEpochMillis)
+            val localTime = DateTimeUtils.epochToLocalTime(nowEpochMillis)
+            val currentMonthBudgets = if (financeFilter.selectedMonth == YearMonth.from(today)) {
+                financeDashboardData.budgetProgress
+            } else {
+                emptyList()
+            }
+            NotyrAttentionEngine.compute(
+                NotyrAttentionInput(
+                    nowEpochMillis = nowEpochMillis,
+                    today = today,
+                    localTime = localTime,
+                    allTasks = allTasks,
+                    overdueTasks = dashboard.overdueTasks,
+                    allProjects = allProjects,
+                    todayAppointments = dashboard.todayAppointments,
+                    allEvents = allEvents,
+                    allTransactions = allTransactions,
+                    currentMonthBudgets = currentMonthBudgets,
+                    personalGoals = allPersonalGoals,
+                    dailyBriefing = dailyBriefing,
+                    nightReview = nightReview,
+                    crmLeads = crmState.leads,
+                    wellnessState = wellnessState,
+                    // Lembrete silencioso de 14 dias entra na Etapa B junto do timestamp persistido e snooze.
+                    hasLocalDataForBackup = false,
+                    lastSuccessfulBackupEpochMs = null,
+                    backupSnoozedUntilEpochMs = null
+                )
+            )
+        }
+
+        val headerTickerItems = remember(
+            usdBrlQuoteState,
+            marketQuoteStates,
+            marketFavoriteCodes,
+            visualPrefs.marketTickerUseFavorites
+        ) {
+            resolveMarketPulseItems(
+                usdBrlQuoteState = usdBrlQuoteState,
+                marketQuoteStates = marketQuoteStates,
+                favoriteCodes = marketFavoriteCodes,
+                useFavorites = visualPrefs.marketTickerUseFavorites
+            )
         }
 
         val isGlassEnabled = LocalGlassEnabled.current
@@ -403,19 +483,19 @@ private fun NexusAppRoot(
                     topBar = {
                         if (subRoute == SubRoute.None) {
                             NexusMainTopBar(
-                                hasRoutineAttention = hasRoutineAttention,
-                                onOpenSmartInput = {
+                                showTicker = currentTab == MainTab.HOME && visualPrefs.marketTickerEnabled,
+                                tickerItems = headerTickerItems,
+                                tickerMarqueeEnabled = visualPrefs.marketTickerMarqueeEnabled,
+                                tickerVelocityDpPerSec = visualPrefs.marketTickerSpeed.velocityDpPerSec,
+                                moreButtonSeverity = attentionSnapshot.moreButtonSignal?.severity ?: AttentionSeverity.NONE,
+                                onOpenMarket = {
                                     showMorePopover = false
-                                    aiLaunchRequest = null
-                                    showGeminiSmartSheet = true
+                                    financeHubSegment = FinanceHubSegment.MARKET
+                                    currentTab = MainTab.FINANCE
                                 },
-                                onOpenRoutineAssistant = {
+                                onOpenMarketTickerConfig = {
                                     showMorePopover = false
-                                    navigateToSubRoute(SubRoute.RoutineAssistant(0))
-                                },
-                                onOpenGlobalSearch = {
-                                    showMorePopover = false
-                                    navigateToSubRoute(SubRoute.GlobalSearch)
+                                    navigateToSubRoute(SubRoute.MarketTickerConfig)
                                 },
                                 onOpenMoreMenu = { showMorePopover = !showMorePopover },
                                 isMoreMenuOpen = showMorePopover
@@ -511,6 +591,7 @@ private fun NexusAppRoot(
                         onOpenEventEditor = openEventEditor,
                         onOpenFinanceCards = openFinanceCards,
                         onOpenEditor = { activeEditor = it },
+                        homeSignals = attentionSnapshot.homeSignals,
                         modifier = contentModifier
                     )
                 }
@@ -520,6 +601,7 @@ private fun NexusAppRoot(
             if (subRoute == SubRoute.None) {
                 NexusMainFloatingDock(
                     currentTab = currentTab,
+                    tabSignals = attentionSnapshot.tabSignals,
                     onSelectTab = {
                         showMorePopover = false
                         currentTab = it
@@ -534,8 +616,13 @@ private fun NexusAppRoot(
                 NexusTopMorePopover(
                     visible = showMorePopover,
                     userName = settings.userName,
-                    hasRoutineAttention = hasRoutineAttention,
+                    drawerSignals = attentionSnapshot.drawerSignals,
                     onDismiss = { showMorePopover = false },
+                    onOpenSmartInput = {
+                        aiLaunchRequest = null
+                        showGeminiSmartSheet = true
+                    },
+                    onOpenGlobalSearch = { navigateToSubRoute(SubRoute.GlobalSearch) },
                     onOpenCrmLeads = { navigateToSubRoute(SubRoute.CrmLeads) },
                     onOpenPlanning = { navigateToSubRoute(SubRoute.Planning(null)) },
                     onOpenRoutineAssistant = { navigateToSubRoute(SubRoute.RoutineAssistant(0)) },

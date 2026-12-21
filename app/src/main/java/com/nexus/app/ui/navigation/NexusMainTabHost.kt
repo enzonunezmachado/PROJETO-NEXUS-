@@ -12,6 +12,7 @@ import com.nexus.app.data.db.entity.FinancialGoalEntity
 import com.nexus.app.data.db.entity.LoanEntity
 import com.nexus.app.data.db.entity.RecurringRuleEntity
 import com.nexus.app.data.db.entity.ScheduleChecklistItemEntity
+import com.nexus.app.domain.attention.HomeAttentionSignals
 import com.nexus.app.domain.model.CardWithStatements
 import com.nexus.app.domain.model.DailyBriefingSnapshot
 import com.nexus.app.domain.model.DashboardSnapshot
@@ -79,6 +80,7 @@ internal fun NexusMainTabHost(
     onOpenEventEditor: (String?) -> Unit,
     onOpenFinanceCards: () -> Unit,
     onOpenEditor: (ActiveEditor) -> Unit,
+    homeSignals: HomeAttentionSignals = HomeAttentionSignals(),
     modifier: Modifier = Modifier
 ) {
     AnimatedContent(
@@ -137,6 +139,7 @@ internal fun NexusMainTabHost(
                 },
                 onPostponeTaskToTomorrow = viewModel::postponeTaskToTomorrow,
                 onOpenEvents = { onSelectTab(MainTab.EVENTS) },
+                homeSignals = homeSignals,
                 modifier = modifier
             )
             MainTab.AGENDA -> AgendaScreen(

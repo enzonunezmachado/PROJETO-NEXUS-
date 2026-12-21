@@ -32,6 +32,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nexus.app.data.crm.NotyrCrmLead
 import com.nexus.app.data.crm.NotyrPhoneLinks
+import com.nexus.app.domain.attention.AttentionSeverity
+import com.nexus.app.ui.components.AttentionIconMotion
 import com.nexus.app.ui.components.NexusCard
 import com.nexus.app.ui.theme.LocalNexusPalette
 
@@ -40,6 +42,7 @@ internal fun HomeCrmRadarCard(
     radarLeads: List<NotyrCrmLead>,
     totalActiveCount: Int,
     onOpenCrmLeads: () -> Unit,
+    attentionSeverity: AttentionSeverity = AttentionSeverity.NONE,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalNexusPalette.current
@@ -56,7 +59,9 @@ internal fun HomeCrmRadarCard(
             badgeText = if (totalActiveCount > 0) "$totalActiveCount" else null,
             badgeColor = palette.accentNeon,
             actionLabel = "CRM",
-            onAction = onOpenCrmLeads
+            onAction = onOpenCrmLeads,
+            attentionSeverity = attentionSeverity,
+            attentionMotion = AttentionIconMotion.PULSE
         )
 
         Spacer(modifier = Modifier.height(10.dp))

@@ -88,6 +88,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.nexus.app.domain.attention.AttentionSeverity
 import androidx.compose.ui.unit.sp
 import com.nexus.app.ui.theme.LocalNexusPalette
 import com.nexus.app.ui.theme.isReducedMotionEnabled
@@ -682,7 +683,8 @@ data class FloatingDockTabItem<T>(
     val id: T,
     val label: String,
     val icon: ImageVector,
-    val selectedIcon: ImageVector = icon
+    val selectedIcon: ImageVector = icon,
+    val attentionSeverity: AttentionSeverity = AttentionSeverity.NONE
 )
 
 /**
@@ -912,12 +914,34 @@ fun <T> NexusFloatingGlassDock(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center
                             ) {
-                                Icon(
-                                    imageVector = if (isSelected) tab.selectedIcon else tab.icon,
-                                    contentDescription = tab.label,
-                                    tint = if (isSelected) palette.highlight else palette.textSecondary,
-                                    modifier = Modifier.size(if (metrics.isShortLandscape) 20.dp else 21.dp)
-                                )
+                                val hasAlert = tab.attentionSeverity != AttentionSeverity.NONE
+                                val alertColor = tab.attentionSeverity.toSemanticColor(palette)
+                                val resolvedTint = when {
+                                    isSelected -> palette.highlight
+                                    hasAlert -> alertColor
+                                    else -> palette.textSecondary
+                                }
+                                Box(contentAlignment = Alignment.Center) {
+                                    AnimatedAttentionIcon(
+                                        imageVector = if (isSelected) tab.selectedIcon else tab.icon,
+                                        contentDescription = tab.label,
+                                        tint = resolvedTint,
+                                        severity = tab.attentionSeverity,
+                                        motion = AttentionIconMotion.PULSE,
+                                        size = if (metrics.isShortLandscape) 20.dp else 21.dp,
+                                        peakScale = 1.09f
+                                    )
+                                    if (hasAlert) {
+                                        AttentionPulseDot(
+                                            severity = tab.attentionSeverity,
+                                            palette = palette,
+                                            size = 4.5.dp,
+                                            modifier = Modifier
+                                                .align(Alignment.TopEnd)
+                                                .offset(x = 3.dp, y = (-2).dp)
+                                        )
+                                    }
+                                }
                                 if (!metrics.isShortLandscape && isSelected) {
                                     Text(
                                         text = tab.label,
