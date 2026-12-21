@@ -115,8 +115,8 @@ class NotyrAttentionEngineTests {
             updatedAt = baseNow
         ),
         category = null,
-        date = baseDate,
-        hasConflict = hasConflict
+        conflictTitles = if (hasConflict) listOf("Conflito simulado") else emptyList(),
+        date = baseDate
     )
 
     private fun eventWithDetails(
