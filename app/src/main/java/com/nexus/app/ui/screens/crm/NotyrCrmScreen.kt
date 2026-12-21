@@ -23,12 +23,17 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CloudSync
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.PersonSearch
@@ -47,11 +52,16 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nexus.app.core.DateTimeUtils
 import com.nexus.app.data.crm.NOTYR_CRM_STATUSES
@@ -59,6 +69,8 @@ import com.nexus.app.data.crm.NotyrCrmLead
 import com.nexus.app.data.crm.NotyrCrmStore
 import com.nexus.app.data.crm.NotyrPhoneLinks
 import com.nexus.app.data.crm.NotyrSheetsCsvParser
+import com.nexus.app.data.crm.NotyrSheetsDiagnosticReport
+import com.nexus.app.data.crm.NotyrSheetsResponseKind
 import com.nexus.app.ui.components.NexusCard
 import com.nexus.app.ui.components.NexusDialog
 import com.nexus.app.ui.components.NexusGlassPill
@@ -78,6 +90,7 @@ fun NotyrCrmScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
     val palette = LocalNexusPalette.current
     val scope = rememberCoroutineScope()
 
@@ -93,6 +106,8 @@ fun NotyrCrmScreen(
     var sheetUrlInput by remember(crmState.spreadsheetUrl) { mutableStateOf(crmState.spreadsheetUrl) }
     var sheetGidInput by remember(crmState.spreadsheetGid) { mutableStateOf(crmState.spreadsheetGid) }
     var isSyncing by remember { mutableStateOf(false) }
+    var isDiagnosing by remember { mutableStateOf(false) }
+    var diagnosticReport by remember { mutableStateOf<NotyrSheetsDiagnosticReport?>(null) }
 
     var editingLead by remember { mutableStateOf<NotyrCrmLead?>(null) }
     var showLeadEditor by remember { mutableStateOf(false) }
@@ -259,19 +274,21 @@ fun NotyrCrmScreen(
                                             contentPadding = PaddingValues(horizontal = 11.dp, vertical = 6.dp),
                                             onClick = {
                                                 sheetGidInput = tab.gid
-                                                if (sheetUrlInput.isNotBlank() && !isSyncing) {
+                                                if (sheetUrlInput.isNotBlank() && !isSyncing && !isDiagnosing) {
                                                     isSyncing = true
                                                     scope.launch {
-                                                        val result = NotyrCrmStore.syncFromGoogleSheetsCsv(
+                                                        val outcome = NotyrCrmStore.syncWithDiagnostics(
                                                             spreadsheetUrl = sheetUrlInput,
                                                             gidOverride = tab.gid,
                                                             tabLabelOverride = tab.label
                                                         )
                                                         isSyncing = false
-                                                        result.onSuccess { count ->
-                                                            onNotify("${tab.label}: $count lead(s) sincronizado(s).")
-                                                        }.onFailure { err ->
-                                                            onNotify(err.message ?: "Não foi possível sincronizar a aba.")
+                                                        if (outcome.importedCount != null) {
+                                                            diagnosticReport = null
+                                                            onNotify("${tab.label}: ${outcome.importedCount} lead(s) sincronizado(s).")
+                                                        } else {
+                                                            diagnosticReport = outcome.report
+                                                            onNotify(outcome.errorMessage ?: "Não foi possível sincronizar a aba.")
                                                         }
                                                     }
                                                 }
@@ -293,58 +310,83 @@ fun NotyrCrmScreen(
                                 color = palette.textSecondary
                             )
                             Spacer(modifier = Modifier.height(10.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                NexusPrimaryButton(
-                                    text = if (isSyncing) "Sincronizando..." else "Sincronizar agora",
-                                    enabled = sheetUrlInput.isNotBlank() && !isSyncing,
-                                    onClick = {
-                                        isSyncing = true
-                                        scope.launch {
-                                            val result = NotyrCrmStore.syncFromGoogleSheetsCsv(
-                                                spreadsheetUrl = sheetUrlInput,
-                                                gidOverride = sheetGidInput
-                                            )
-                                            isSyncing = false
-                                            result.onSuccess { count ->
-                                                onNotify("$count lead(s) sincronizado(s) da planilha.")
-                                            }.onFailure { err ->
-                                                onNotify(err.message ?: "Não foi possível sincronizar a planilha.")
-                                            }
+                            NexusPrimaryButton(
+                                text = if (isSyncing) "Sincronizando..." else "Sincronizar agora",
+                                enabled = sheetUrlInput.isNotBlank() && !isSyncing && !isDiagnosing,
+                                onClick = {
+                                    isSyncing = true
+                                    scope.launch {
+                                        val outcome = NotyrCrmStore.syncWithDiagnostics(
+                                            spreadsheetUrl = sheetUrlInput,
+                                            gidOverride = sheetGidInput
+                                        )
+                                        isSyncing = false
+                                        if (outcome.importedCount != null) {
+                                            diagnosticReport = null
+                                            onNotify("${outcome.importedCount} lead(s) sincronizado(s) da planilha.")
+                                        } else {
+                                            diagnosticReport = outcome.report
+                                            onNotify(outcome.errorMessage ?: "Não foi possível sincronizar a planilha.")
                                         }
-                                    },
-                                    modifier = Modifier.weight(1f)
-                                )
-                                val effectiveGid = sheetGidInput.trim().ifEmpty {
-                                    NotyrSheetsCsvParser.extractGid(sheetUrlInput).orEmpty()
-                                }
-                                if (effectiveGid.isNotEmpty()) {
-                                    NexusSecondaryButton(
-                                        text = "Salvar aba",
-                                        onClick = {
-                                            newTabLabel = crmState.savedTabs.firstOrNull { it.gid == effectiveGid }?.label.orEmpty()
-                                            showSaveTabDialog = true
-                                        }
-                                    )
-                                }
-                                val openUrl = NotyrSheetsCsvParser.buildSpreadsheetOpenUrl(sheetUrlInput, sheetGidInput)
-                                if (openUrl != null) {
-                                    NexusSecondaryButton(
-                                        text = "Abrir",
-                                        leadingIcon = Icons.AutoMirrored.Outlined.OpenInNew,
-                                        onClick = {
-                                            runCatching {
-                                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(openUrl)))
-                                            }.onFailure {
-                                                onNotify("Não foi possível abrir o link no navegador.")
-                                            }
-                                        }
-                                    )
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            NexusSecondaryButton(
+                                text = if (isDiagnosing) "Testando..." else "Testar e diagnosticar",
+                                leadingIcon = Icons.Outlined.BugReport,
+                                enabled = sheetUrlInput.isNotBlank() && !isSyncing && !isDiagnosing,
+                                onClick = {
+                                    isDiagnosing = true
+                                    scope.launch {
+                                        val report = NotyrCrmStore.diagnoseGoogleSheetsCsv(
+                                            spreadsheetUrl = sheetUrlInput,
+                                            gidOverride = sheetGidInput
+                                        )
+                                        isDiagnosing = false
+                                        diagnosticReport = report
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            val effectiveGid = sheetGidInput.trim().ifEmpty {
+                                NotyrSheetsCsvParser.extractGid(sheetUrlInput).orEmpty()
+                            }
+                            val openUrl = NotyrSheetsCsvParser.buildSpreadsheetOpenUrl(sheetUrlInput, sheetGidInput)
+                            if (effectiveGid.isNotEmpty() || openUrl != null) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    if (effectiveGid.isNotEmpty()) {
+                                        NexusSecondaryButton(
+                                            text = "Salvar aba",
+                                            onClick = {
+                                                newTabLabel = crmState.savedTabs.firstOrNull { it.gid == effectiveGid }?.label.orEmpty()
+                                                showSaveTabDialog = true
+                                            },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                    if (openUrl != null) {
+                                        NexusSecondaryButton(
+                                            text = "Abrir planilha",
+                                            leadingIcon = Icons.AutoMirrored.Outlined.OpenInNew,
+                                            onClick = {
+                                                runCatching {
+                                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(openUrl)))
+                                                }.onFailure {
+                                                    onNotify("Não foi possível abrir o link no navegador.")
+                                                }
+                                            },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
                                 }
                             }
-                            if (isSyncing) {
+                            if (isSyncing || isDiagnosing) {
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -356,11 +398,22 @@ fun NotyrCrmScreen(
                                         color = palette.accentNeon
                                     )
                                     Text(
-                                        text = "Baixando leads da planilha...",
+                                        text = if (isDiagnosing) "Testando conexão e estrutura da planilha..." else "Baixando leads da planilha...",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = palette.textSecondary
                                     )
                                 }
+                            }
+                            diagnosticReport?.let { report ->
+                                Spacer(modifier = Modifier.height(10.dp))
+                                NotyrSheetsDiagnosticCard(
+                                    report = report,
+                                    onCopy = {
+                                        clipboard.setText(AnnotatedString(report.formatCopyableText()))
+                                        onNotify("Diagnóstico copiado.")
+                                    },
+                                    onDismiss = { diagnosticReport = null }
+                                )
                             }
                         }
                     }
@@ -785,3 +838,170 @@ private fun NotyrCrmLeadEditorDialog(
         }
     }
 }
+
+@Composable
+private fun NotyrSheetsDiagnosticCard(
+    report: NotyrSheetsDiagnosticReport,
+    onCopy: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val palette = LocalNexusPalette.current
+    val statusColor = when {
+        report.isSuccess -> palette.positive
+        report.responseKind == NotyrSheetsResponseKind.GOOGLE_LOGIN_HTML ||
+            report.responseKind == NotyrSheetsResponseKind.EMPTY_BODY ||
+            report.responseKind == NotyrSheetsResponseKind.VALID_CSV -> palette.warning
+        else -> palette.danger
+    }
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = statusColor.copy(alpha = if (palette.isDark) 0.10f else 0.08f),
+        border = BorderStroke(1.dp, statusColor.copy(alpha = 0.35f))
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                androidx.compose.foundation.layout.Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(statusColor)
+                )
+                Text(
+                    text = report.responseKind.label,
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = statusColor,
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.size(28.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Close,
+                        contentDescription = "Fechar diagnóstico",
+                        tint = palette.textSecondary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+
+            Text(
+                text = report.summaryMessage,
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.textPrimary
+            )
+
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                DiagnosticLine("Link", "${report.urlKind.label} · GID: ${report.gid?.ifBlank { "padrão" } ?: "padrão"}")
+                report.spreadsheetId?.let { DiagnosticLine("ID", it) }
+                if (report.redirectChain.isNotEmpty()) {
+                    DiagnosticLine("Saltos HTTP", report.redirectChain.joinToString(" -> "))
+                }
+                if (!report.contentType.isNullOrBlank()) {
+                    DiagnosticLine(
+                        "Resposta",
+                        "${report.contentType} · ${report.charset ?: "UTF-8"} · ${report.bodyBytes} B"
+                    )
+                }
+                if (report.delimiterLabel != null) {
+                    DiagnosticLine(
+                        "Estrutura",
+                        "${report.delimiterLabel} · ${report.totalRows} linha(s) · cabeçalho linha ${report.headerRowNumber ?: 1}"
+                    )
+                    DiagnosticLine(
+                        "Contagem",
+                        "${report.importableCount} importáveis · ${report.skippedCount} ignoradas"
+                    )
+                }
+                if (report.skipReasons.isNotEmpty()) {
+                    DiagnosticLine("Ignoradas", report.skipReasons.joinToString("; "))
+                }
+            }
+
+            if (report.columnMappings.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "Mapeamento de colunas",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = palette.textPrimary
+                    )
+                    report.columnMappings.forEach { m ->
+                        val target = if (m.headerName != null) {
+                            "\"${m.headerName}\" (col ${m.columnIndex + 1})"
+                        } else {
+                            m.note ?: "não encontrada"
+                        }
+                        Text(
+                            text = "• ${m.fieldLabel} <- $target",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 11.sp
+                            ),
+                            color = if (m.headerName != null) palette.textSecondary else palette.textSecondary.copy(alpha = 0.72f),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            if (report.sampleRows.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "Amostra (primeiras linhas)",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = palette.textPrimary
+                    )
+                    report.sampleRows.forEachIndexed { idx, row ->
+                        Text(
+                            text = "${idx + 1}: ${row.joinToString(" | ")}",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 10.5.sp
+                            ),
+                            color = palette.textSecondary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                NexusSecondaryButton(
+                    text = "Copiar diagnóstico",
+                    leadingIcon = Icons.Outlined.ContentCopy,
+                    onClick = onCopy,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DiagnosticLine(label: String, value: String) {
+    val palette = LocalNexusPalette.current
+    Text(
+        text = "$label: $value",
+        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+        color = palette.textSecondary,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis
+    )
+}
+
