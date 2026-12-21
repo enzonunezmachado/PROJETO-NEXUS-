@@ -1,0 +1,29 @@
+﻿2026-12-21T11:26:51.7521766Z ##[group]Run actions/upload-artifact@v4
+2026-12-21T11:26:51.7522061Z with:
+2026-12-21T11:26:51.7522289Z   name: NEXUS-Signing-Verification-Report
+2026-12-21T11:26:51.7522657Z   path: /home/runner/work/_temp/signing-verification-report.txt
+2026-12-21T11:26:51.7523004Z   if-no-files-found: ignore
+2026-12-21T11:26:51.7523246Z   compression-level: 6
+2026-12-21T11:26:51.7523468Z   overwrite: false
+2026-12-21T11:26:51.7523708Z   include-hidden-files: false
+2026-12-21T11:26:51.7523943Z env:
+2026-12-21T11:26:51.7524228Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+2026-12-21T11:26:51.7524867Z   JAVA_HOME_17_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+2026-12-21T11:26:51.7525235Z   ANDROID_HOME: /usr/local/lib/android/sdk
+2026-12-21T11:26:51.7525523Z   ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+2026-12-21T11:26:51.7525824Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
+2026-12-21T11:26:51.7526107Z   GRADLE_USER_HOME: /home/runner/.gradle
+2026-12-21T11:26:51.7526391Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+2026-12-21T11:26:51.7526704Z   GRADLE_BUILD_ACTION_CACHE_RESTORED: true
+2026-12-21T11:26:51.7527092Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
+2026-12-21T11:26:51.7527508Z   DEVELOCITY_INJECTION_CUSTOM_VALUE: gradle-actions
+2026-12-21T11:26:51.7527806Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
+2026-12-21T11:26:51.7528098Z   DEBUG_SIGNING_MODE: shared-repo-debug-keystore
+2026-12-21T11:26:51.7528508Z   EXPECTED_DEBUG_SHA256: D825D8672854A0BC8EF94AB5070C63B8538F54523D31EC2A3E212363F566B9D2
+2026-12-21T11:26:51.7528910Z   HAS_RELEASE_SIGNING: false
+2026-12-21T11:26:51.7529173Z   RELEASE_SIGNING_MODE: skipped-no-secrets
+2026-12-21T11:26:51.7529456Z   EXPECTED_RELEASE_SHA256: 
+2026-12-21T11:26:51.7529692Z ##[endgroup]
+2026-12-21T11:26:51.8912052Z (node:2965) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+2026-12-21T11:26:51.8912824Z (Use `node --trace-deprecation ...` to show where the warning was created)
+2026-12-21T11:26:51.8925085Z No files were found with the provided path: /home/runner/work/_temp/signing-verification-report.txt. No artifacts will be uploaded.

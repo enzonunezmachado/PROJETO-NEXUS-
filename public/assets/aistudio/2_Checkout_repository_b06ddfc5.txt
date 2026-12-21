@@ -1,0 +1,73 @@
+﻿2026-12-21T11:23:43.8149302Z ##[group]Run actions/checkout@v4
+2026-12-21T11:23:43.8149829Z with:
+2026-12-21T11:23:43.8150076Z   repository: enzonunezmachado/PROJETO-NEXUS-
+2026-12-21T11:23:43.8152284Z   token: ***
+2026-12-21T11:23:43.8152499Z   ssh-strict: true
+2026-12-21T11:23:43.8152713Z   ssh-user: git
+2026-12-21T11:23:43.8152933Z   persist-credentials: true
+2026-12-21T11:23:43.8153174Z   clean: true
+2026-12-21T11:23:43.8153397Z   sparse-checkout-cone-mode: true
+2026-12-21T11:23:43.8153643Z   fetch-depth: 1
+2026-12-21T11:23:43.8153860Z   fetch-tags: false
+2026-12-21T11:23:43.8154080Z   show-progress: true
+2026-12-21T11:23:43.8154312Z   lfs: false
+2026-12-21T11:23:43.8154529Z   submodules: false
+2026-12-21T11:23:43.8154986Z   set-safe-directory: true
+2026-12-21T11:23:43.8155230Z   allow-unsafe-pr-checkout: false
+2026-12-21T11:23:43.8155690Z ##[endgroup]
+2026-12-21T11:23:43.9026172Z Syncing repository: enzonunezmachado/PROJETO-NEXUS-
+2026-12-21T11:23:43.9027522Z ##[group]Getting Git version info
+2026-12-21T11:23:43.9027919Z Working directory is '/home/runner/work/PROJETO-NEXUS-/PROJETO-NEXUS-'
+2026-12-21T11:23:43.9028564Z [command]/usr/bin/git version
+2026-12-21T11:23:43.9040270Z git version 2.56.1
+2026-12-21T11:23:43.9059048Z ##[endgroup]
+2026-12-21T11:23:43.9070467Z Temporarily overriding HOME='/home/runner/work/_temp/b6781905-2b6a-4dfd-a1ca-c4a7c7305830' before making global git config changes
+2026-12-21T11:23:43.9071519Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-21T11:23:43.9076481Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/PROJETO-NEXUS-/PROJETO-NEXUS-
+2026-12-21T11:23:43.9168759Z Deleting the contents of '/home/runner/work/PROJETO-NEXUS-/PROJETO-NEXUS-'
+2026-12-21T11:23:43.9191922Z ##[group]Initializing the repository
+2026-12-21T11:23:43.9194106Z [command]/usr/bin/git init /home/runner/work/PROJETO-NEXUS-/PROJETO-NEXUS-
+2026-12-21T11:23:43.9513726Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-21T11:23:43.9514881Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-12-21T11:23:43.9516103Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-12-21T11:23:43.9516695Z hint: call:
+2026-12-21T11:23:43.9517236Z hint:
+2026-12-21T11:23:43.9517552Z hint: 	git config --global init.defaultBranch <name>
+2026-12-21T11:23:43.9518063Z hint:
+2026-12-21T11:23:43.9518348Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-21T11:23:43.9518772Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-21T11:23:43.9519160Z hint:
+2026-12-21T11:23:43.9519489Z hint: 	git branch -m <name>
+2026-12-21T11:23:43.9519847Z hint:
+2026-12-21T11:23:43.9520262Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-12-21T11:23:43.9521268Z Initialized empty Git repository in /home/runner/work/PROJETO-NEXUS-/PROJETO-NEXUS-/.git/
+2026-12-21T11:23:43.9533319Z [command]/usr/bin/git remote add origin https://github.com/enzonunezmachado/PROJETO-NEXUS-
+2026-12-21T11:23:43.9591599Z ##[endgroup]
+2026-12-21T11:23:43.9592046Z ##[group]Disabling automatic garbage collection
+2026-12-21T11:23:43.9596071Z [command]/usr/bin/git config --local gc.auto 0
+2026-12-21T11:23:43.9666458Z ##[endgroup]
+2026-12-21T11:23:43.9667107Z ##[group]Setting up auth
+2026-12-21T11:23:43.9673041Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-21T11:23:43.9705640Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-21T11:23:44.0631497Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-21T11:23:44.0662055Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-21T11:23:44.0897984Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-21T11:23:44.0927003Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-21T11:23:44.1166467Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-21T11:23:44.4047258Z ##[endgroup]
+2026-12-21T11:23:44.4048175Z ##[group]Fetching the repository
+2026-12-21T11:23:44.4055572Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +34a24ce753d3e6431207380bffd98fa664e8c22a:refs/remotes/origin/main
+2026-12-21T11:23:46.2131100Z From https://github.com/enzonunezmachado/PROJETO-NEXUS-
+2026-12-21T11:23:46.2132034Z  * [new ref]         34a24ce753d3e6431207380bffd98fa664e8c22a -> origin/main
+2026-12-21T11:23:46.2135077Z ##[endgroup]
+2026-12-21T11:23:46.2135585Z ##[group]Determining the checkout info
+2026-12-21T11:23:46.2137956Z ##[endgroup]
+2026-12-21T11:23:46.2144108Z [command]/usr/bin/git sparse-checkout disable
+2026-12-21T11:23:46.2206859Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-12-21T11:23:46.2218308Z ##[group]Checking out the ref
+2026-12-21T11:23:46.2228514Z [command]/usr/bin/git checkout --progress --force -B main refs/remotes/origin/main
+2026-12-21T11:23:46.5153350Z Switched to a new branch 'main'
+2026-12-21T11:23:46.5162127Z branch 'main' set up to track 'origin/main'.
+2026-12-21T11:23:46.5177196Z ##[endgroup]
+2026-12-21T11:23:46.5220007Z [command]/usr/bin/git log -1 --format=%H
+2026-12-21T11:23:46.5243880Z 34a24ce753d3e6431207380bffd98fa664e8c22a

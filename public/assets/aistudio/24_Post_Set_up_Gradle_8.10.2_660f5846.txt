@@ -1,0 +1,20 @@
+﻿2026-12-21T11:26:51.9199052Z Post job cleanup.
+2026-12-21T11:26:52.1320176Z In post-action step
+2026-12-21T11:26:52.1330204Z ##[group]Stopping Gradle daemons
+2026-12-21T11:26:52.1331259Z Stopping Gradle daemons for /home/runner/work/_temp/.gradle-actions/gradle-installations/installs/gradle-8.10.2
+2026-12-21T11:26:52.1345124Z [command]/home/runner/work/_temp/.gradle-actions/gradle-installations/installs/gradle-8.10.2/bin/gradle --stop
+2026-12-21T11:26:52.7787351Z Stopping Daemon(s)
+2026-12-21T11:26:52.8467664Z 1 Daemon stopped
+2026-12-21T11:26:52.8679808Z ##[endgroup]
+2026-12-21T11:26:52.8680825Z Not performing cache-cleanup due to build failure
+2026-12-21T11:26:52.8681771Z ##[group]Caching Gradle state
+2026-12-21T11:26:54.0957083Z [command]/usr/bin/tar --posix -cf cache.tzst --exclude cache.tzst -P -C /home/runner/work/PROJETO-NEXUS-/PROJETO-NEXUS- --files-from manifest.txt --use-compress-program zstdmt
+2026-12-21T11:26:56.6358904Z Sent 156299593 of 223408457 (70.0%), 149.1 MBs/sec
+2026-12-21T11:26:56.7165037Z Sent 223408457 of 223408457 (100.0%), 197.1 MBs/sec
+2026-12-21T11:26:56.8505771Z Saved cache entry with key gradle-transforms-v1-fcd4f662060439b38be8a6240c30e4d1 from /home/runner/.gradle/caches/transforms-4/*/,/home/runner/.gradle/caches/*/transforms/*/ in 3215ms
+2026-12-21T11:26:58.6539939Z [command]/usr/bin/tar --posix -cf cache.tzst --exclude cache.tzst -P -C /home/runner/work/PROJETO-NEXUS-/PROJETO-NEXUS- --files-from manifest.txt --use-compress-program zstdmt
+2026-12-21T11:26:59.3949712Z Sent 14333989 of 14333989 (100.0%), 27.4 MBs/sec
+2026-12-21T11:26:59.4708780Z Saved cache entry with key gradle-home-v1|Linux-X64|build[63d2197c54ced12b6f4f9c1bdd7465c1]-34a24ce753d3e6431207380bffd98fa664e8c22a from /home/runner/.gradle/caches,/home/runner/.gradle/notifications,/home/runner/.gradle/.setup-gradle in 829ms
+2026-12-21T11:26:59.4710355Z ##[endgroup]
+2026-12-21T11:26:59.4715688Z Generating Job Summary
+2026-12-21T11:26:59.4726390Z Completed post-action step

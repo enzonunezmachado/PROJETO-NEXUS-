@@ -1,0 +1,67 @@
+﻿2026-12-21T11:23:55.8220373Z ##[group]Run set -euo pipefail
+2026-12-21T11:23:55.8220714Z [36;1mset -euo pipefail[0m
+2026-12-21T11:23:55.8220914Z [36;1m[0m
+2026-12-21T11:23:55.8221191Z [36;1mSDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"[0m
+2026-12-21T11:23:55.8221562Z [36;1mSDKMANAGER="$(command -v sdkmanager || true)"[0m
+2026-12-21T11:23:55.8221830Z [36;1mif [ -z "$SDKMANAGER" ]; then[0m
+2026-12-21T11:23:55.8222247Z [36;1m  SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f 2>/dev/null | sort -V | tail -n1 || true)"[0m
+2026-12-21T11:23:55.8222636Z [36;1mfi[0m
+2026-12-21T11:23:55.8222850Z [36;1mif [ -z "$SDKMANAGER" ] || [ ! -x "$SDKMANAGER" ]; then[0m
+2026-12-21T11:23:55.8223238Z [36;1m  echo "::error::sdkmanager não encontrado no Android SDK ($SDK_ROOT)."[0m
+2026-12-21T11:23:55.8223558Z [36;1m  exit 1[0m
+2026-12-21T11:23:55.8223724Z [36;1mfi[0m
+2026-12-21T11:23:55.8223879Z [36;1m[0m
+2026-12-21T11:23:55.8224193Z [36;1m# Aceita licenças caso build-tools;35.0.0 exija aceite adicional (sem falhar por SIGPIPE)[0m
+2026-12-21T11:23:55.8225002Z [36;1m(set +o pipefail; yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true)[0m
+2026-12-21T11:23:55.8225352Z [36;1m[0m
+2026-12-21T11:23:55.8225602Z [36;1m"$SDKMANAGER" --sdk_root="$SDK_ROOT" "platform-tools" "build-tools;35.0.0"[0m
+2026-12-21T11:23:55.8225902Z [36;1m[0m
+2026-12-21T11:23:55.8226082Z [36;1mADB_BIN="$SDK_ROOT/platform-tools/adb"[0m
+2026-12-21T11:23:55.8226379Z [36;1mAPKSIGNER_BIN="$SDK_ROOT/build-tools/35.0.0/apksigner"[0m
+2026-12-21T11:23:55.8226643Z [36;1m[0m
+2026-12-21T11:23:55.8226800Z [36;1mif [ ! -x "$ADB_BIN" ]; then[0m
+2026-12-21T11:23:55.8227116Z [36;1m  echo "::error::Binário obrigatório ausente ou não executável: $ADB_BIN"[0m
+2026-12-21T11:23:55.8227412Z [36;1m  exit 1[0m
+2026-12-21T11:23:55.8227569Z [36;1mfi[0m
+2026-12-21T11:23:55.8227746Z [36;1mif [ ! -x "$APKSIGNER_BIN" ]; then[0m
+2026-12-21T11:23:55.8228095Z [36;1m  echo "::error::Binário obrigatório ausente ou não executável: $APKSIGNER_BIN"[0m
+2026-12-21T11:23:55.8228434Z [36;1m  exit 1[0m
+2026-12-21T11:23:55.8228597Z [36;1mfi[0m
+2026-12-21T11:23:55.8228752Z [36;1m[0m
+2026-12-21T11:23:55.8228948Z [36;1mecho "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"[0m
+2026-12-21T11:23:55.8229242Z [36;1mecho "SDK tools validados: $ADB_BIN e $APKSIGNER_BIN"[0m
+2026-12-21T11:23:55.8229507Z [36;1m"$ADB_BIN" version[0m
+2026-12-21T11:23:55.8229707Z [36;1m"$APKSIGNER_BIN" version[0m
+2026-12-21T11:23:55.8266471Z shell: /usr/bin/bash -e {0}
+2026-12-21T11:23:55.8266698Z env:
+2026-12-21T11:23:55.8266958Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+2026-12-21T11:23:55.8267553Z   JAVA_HOME_17_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+2026-12-21T11:23:55.8267872Z   ANDROID_HOME: /usr/local/lib/android/sdk
+2026-12-21T11:23:55.8268114Z   ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+2026-12-21T11:23:55.8268336Z ##[endgroup]
+2026-12-21T11:23:57.2291573Z yes: standard output: Broken pipe
+2026-12-21T11:23:57.3515075Z WARNING: The SDK Manager CLI tool (sdkmanager) is deprecated. Use Android CLI instead.
+2026-12-21T11:23:57.3516250Z The 'android' binary can also be found in the cmdline-tools directory, and 'android sdk' is the replacement for 'sdkmanager'.
+2026-12-21T11:23:57.3517464Z To learn more about the Android CLI and how to use it, see the documentation (https://d.android.com/tools/agents/android-cli)
+2026-12-21T11:23:57.3518014Z 
+2026-12-21T11:23:57.9706169Z Loading package information...                                                  
+2026-12-21T11:23:58.0472448Z Loading local repository...                                                     
+2026-12-21T11:23:58.0473354Z [                                       ] 3% Loading local repository...        
+2026-12-21T11:23:58.0555613Z [                                       ] 3% Fetch remote repository...         
+2026-12-21T11:23:58.2956116Z [=                                      ] 3% Fetch remote repository...         
+2026-12-21T11:23:58.4059953Z [=                                      ] 4% Fetch remote repository...         
+2026-12-21T11:23:58.4279439Z [=                                      ] 5% Fetch remote repository...         
+2026-12-21T11:23:58.4578781Z [==                                     ] 5% Fetch remote repository...         
+2026-12-21T11:23:58.4938071Z [==                                     ] 6% Fetch remote repository...         
+2026-12-21T11:23:58.5436121Z [==                                     ] 7% Fetch remote repository...         
+2026-12-21T11:23:58.5437326Z [==                                     ] 7% Computing updates...               
+2026-12-21T11:23:58.5520399Z [===                                    ] 8% Computing updates...               
+2026-12-21T11:23:58.5577083Z [===                                    ] 10% Computing updates...              
+2026-12-21T11:23:58.5578093Z [=======================================] 100% Computing updates...             
+2026-12-21T11:23:58.5578628Z 
+2026-12-21T11:23:58.5846864Z SDK tools validados: /usr/local/lib/android/sdk/platform-tools/adb e /usr/local/lib/android/sdk/build-tools/35.0.0/apksigner
+2026-12-21T11:23:58.8301736Z Android Debug Bridge version 1.0.41
+2026-12-21T11:23:58.8302160Z Version 37.0.3-16887417
+2026-12-21T11:23:58.8302603Z Installed as /usr/local/lib/android/sdk/platform-tools/adb
+2026-12-21T11:23:58.8303071Z Running on Linux 7.0.0-1024-azure (x86_64)
+2026-12-21T11:23:59.0377990Z 0.9

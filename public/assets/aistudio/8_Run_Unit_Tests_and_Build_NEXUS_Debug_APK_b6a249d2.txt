@@ -1,0 +1,119 @@
+﻿2026-12-21T11:24:12.0399782Z ##[group]Run gradle :app:testDebugUnitTest :app:assembleDebug
+2026-12-21T11:24:12.0400188Z [36;1mgradle :app:testDebugUnitTest :app:assembleDebug[0m
+2026-12-21T11:24:12.0433818Z shell: /usr/bin/bash -e {0}
+2026-12-21T11:24:12.0434064Z env:
+2026-12-21T11:24:12.0434373Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+2026-12-21T11:24:12.0434963Z   JAVA_HOME_17_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+2026-12-21T11:24:12.0435335Z   ANDROID_HOME: /usr/local/lib/android/sdk
+2026-12-21T11:24:12.0435609Z   ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+2026-12-21T11:24:12.0435899Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
+2026-12-21T11:24:12.0436174Z   GRADLE_USER_HOME: /home/runner/.gradle
+2026-12-21T11:24:12.0436449Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+2026-12-21T11:24:12.0436717Z   GRADLE_BUILD_ACTION_CACHE_RESTORED: true
+2026-12-21T11:24:12.0437093Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
+2026-12-21T11:24:12.0437532Z   DEVELOCITY_INJECTION_CUSTOM_VALUE: gradle-actions
+2026-12-21T11:24:12.0437821Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
+2026-12-21T11:24:12.0438106Z   DEBUG_SIGNING_MODE: shared-repo-debug-keystore
+2026-12-21T11:24:12.0438509Z   EXPECTED_DEBUG_SHA256: D825D8672854A0BC8EF94AB5070C63B8538F54523D31EC2A3E212363F566B9D2
+2026-12-21T11:24:12.0438893Z   HAS_RELEASE_SIGNING: false
+2026-12-21T11:24:12.0439142Z   RELEASE_SIGNING_MODE: skipped-no-secrets
+2026-12-21T11:24:12.0439404Z   EXPECTED_RELEASE_SHA256: 
+2026-12-21T11:24:12.0439637Z ##[endgroup]
+2026-12-21T11:24:12.7447985Z Starting a Gradle Daemon (subsequent builds will be faster)
+2026-12-21T11:24:24.7476356Z > Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+2026-12-21T11:24:24.7477378Z > Task :app:preBuild UP-TO-DATE
+2026-12-21T11:24:24.7477870Z > Task :app:preDebugBuild UP-TO-DATE
+2026-12-21T11:24:24.8491736Z > Task :app:generateDebugBuildConfig
+2026-12-21T11:24:25.2447709Z > Task :app:generateDebugResValues
+2026-12-21T11:24:25.2455539Z > Task :app:checkDebugAarMetadata
+2026-12-21T11:24:25.2456291Z > Task :app:mapDebugSourceSetPaths
+2026-12-21T11:24:25.2457171Z > Task :app:generateDebugResources
+2026-12-21T11:24:26.4494327Z > Task :app:packageDebugResources
+2026-12-21T11:24:28.1446463Z > Task :app:createDebugCompatibleScreenManifests
+2026-12-21T11:24:28.1475756Z > Task :app:extractDeepLinksDebug
+2026-12-21T11:24:28.1503069Z > Task :app:mergeDebugResources
+2026-12-21T11:24:28.2453009Z > Task :app:parseDebugLocalResources
+2026-12-21T11:24:28.4456043Z > Task :app:processDebugMainManifest
+2026-12-21T11:24:28.5443994Z > Task :app:processDebugManifest
+2026-12-21T11:24:28.5447119Z > Task :app:processDebugManifestForPackage
+2026-12-21T11:24:28.5447849Z > Task :app:javaPreCompileDebug
+2026-12-21T11:24:28.7455964Z > Task :app:preDebugUnitTestBuild UP-TO-DATE
+2026-12-21T11:24:28.7465420Z > Task :app:javaPreCompileDebugUnitTest
+2026-12-21T11:24:28.7467737Z > Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
+2026-12-21T11:24:28.8495933Z > Task :app:mergeDebugShaders
+2026-12-21T11:24:28.8525624Z > Task :app:compileDebugShaders NO-SOURCE
+2026-12-21T11:24:28.8550819Z > Task :app:generateDebugAssets UP-TO-DATE
+2026-12-21T11:24:28.8567277Z > Task :app:mergeDebugAssets
+2026-12-21T11:24:28.8575223Z > Task :app:compressDebugAssets
+2026-12-21T11:24:28.8616033Z > Task :app:desugarDebugFileDependencies
+2026-12-21T11:24:29.0443963Z > Task :app:mergeDebugJniLibFolders
+2026-12-21T11:24:29.0456850Z > Task :app:checkDebugDuplicateClasses
+2026-12-21T11:24:29.2470750Z > Task :app:mergeDebugNativeLibs
+2026-12-21T11:24:29.3476007Z > Task :app:mergeLibDexDebug
+2026-12-21T11:24:29.3505477Z > Task :app:validateSigningDebug
+2026-12-21T11:24:29.3537862Z > Task :app:writeDebugAppMetadata
+2026-12-21T11:24:29.4476040Z > Task :app:writeDebugSigningConfigVersions
+2026-12-21T11:24:29.4505018Z 
+2026-12-21T11:24:29.4535995Z > Task :app:stripDebugDebugSymbols
+2026-12-21T11:24:29.4575884Z Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so.
+2026-12-21T11:24:29.5445165Z 
+2026-12-21T11:24:29.5465684Z > Task :app:processDebugResources
+2026-12-21T11:24:45.0455972Z > Task :app:mergeExtDexDebug
+2026-12-21T11:24:50.9470796Z > Task :app:kspDebugKotlin
+2026-12-21T11:25:20.9456249Z > Task :app:compileDebugKotlin
+2026-12-21T11:26:07.5445163Z w: file:///home/runner/work/PROJETO-NEXUS-/PROJETO-NEXUS-/app/src/main/java/com/nexus/app/data/ingestion/StructuredInputTransactionHandler.kt:213:53 Condition is always 'false'.
+2026-12-21T11:26:07.5456308Z w: file:///home/runner/work/PROJETO-NEXUS-/PROJETO-NEXUS-/app/src/main/java/com/nexus/app/data/repository/RepositoryTasksDelegate.kt:63:58 Condition is always 'true'.
+2026-12-21T11:26:07.5476253Z w: file:///home/runner/work/PROJETO-NEXUS-/PROJETO-NEXUS-/app/src/main/java/com/nexus/app/data/repository/RepositoryTasksDelegate.kt:139:71 Condition is always 'true'.
+2026-12-21T11:26:07.5478775Z w: file:///home/runner/work/PROJETO-NEXUS-/PROJETO-NEXUS-/app/src/main/java/com/nexus/app/ui/components/MarketQuoteComponents.kt:73:41 'val Icons.Outlined.TrendingUp: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Outlined.TrendingUp.
+2026-12-21T11:26:07.5489763Z w: file:///home/runner/work/PROJETO-NEXUS-/PROJETO-NEXUS-/app/src/main/java/com/nexus/app/ui/components/MarketQuoteComponents.kt:74:43 'val Icons.Outlined.TrendingDown: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Outlined.TrendingDown.
+2026-12-21T11:26:07.5492952Z w: file:///home/runner/work/PROJETO-NEXUS-/PROJETO-NEXUS-/app/src/main/java/com/nexus/app/ui/components/charts/MarketHistoryChart.kt:632:104 'val Icons.Outlined.ShowChart: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Outlined.ShowChart.
+2026-12-21T11:26:07.5496226Z w: file:///home/runner/work/PROJETO-NEXUS-/PROJETO-NEXUS-/app/src/main/java/com/nexus/app/ui/screens/DashboardCustomizationAndQuotesScreens.kt:218:44 'val Icons.Outlined.ShowChart: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Outlined.ShowChart.
+2026-12-21T11:26:07.5499271Z w: file:///home/runner/work/PROJETO-NEXUS-/PROJETO-NEXUS-/app/src/main/java/com/nexus/app/ui/screens/MarketTickerConfigScreen.kt:251:58 'val Icons.Outlined.ShowChart: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Outlined.ShowChart.
+2026-12-21T11:26:07.5502602Z w: file:///home/runner/work/PROJETO-NEXUS-/PROJETO-NEXUS-/app/src/main/java/com/nexus/app/ui/screens/crm/NotyrCrmScreen.kt:93:21 'val LocalClipboardManager: ProvidableCompositionLocal<ClipboardManager>' is deprecated. Use LocalClipboard instead which supports suspend functions.
+2026-12-21T11:26:07.5505935Z w: file:///home/runner/work/PROJETO-NEXUS-/PROJETO-NEXUS-/app/src/main/java/com/nexus/app/ui/screens/editors/AppointmentEditorSupport.kt:109:46 'val Icons.Outlined.OpenInNew: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Outlined.OpenInNew.
+2026-12-21T11:26:07.5509016Z w: file:///home/runner/work/PROJETO-NEXUS-/PROJETO-NEXUS-/app/src/main/java/com/nexus/app/ui/screens/editors/AppointmentEditorSupport.kt:125:46 'val Icons.Outlined.OpenInNew: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Outlined.OpenInNew.
+2026-12-21T11:26:07.5512141Z w: file:///home/runner/work/PROJETO-NEXUS-/PROJETO-NEXUS-/app/src/main/java/com/nexus/app/ui/screens/editors/TaskEditorSupport.kt:171:46 'val Icons.Outlined.ReceiptLong: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Outlined.ReceiptLong.
+2026-12-21T11:26:07.5526307Z w: file:///home/runner/work/PROJETO-NEXUS-/PROJETO-NEXUS-/app/src/main/java/com/nexus/app/ui/screens/editors/TaskEditorSupport.kt:451:35 'val Icons.Outlined.ReceiptLong: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Outlined.ReceiptLong.
+2026-12-21T11:26:07.5529484Z w: file:///home/runner/work/PROJETO-NEXUS-/PROJETO-NEXUS-/app/src/main/java/com/nexus/app/ui/screens/events/EventDetailChromeComponents.kt:386:42 'val Icons.Outlined.OpenInNew: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Outlined.OpenInNew.
+2026-12-21T11:26:07.5532900Z w: file:///home/runner/work/PROJETO-NEXUS-/PROJETO-NEXUS-/app/src/main/java/com/nexus/app/ui/screens/events/EventEditorSections.kt:113:54 'val Icons.Outlined.OpenInNew: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Outlined.OpenInNew.
+2026-12-21T11:26:07.5536072Z w: file:///home/runner/work/PROJETO-NEXUS-/PROJETO-NEXUS-/app/src/main/java/com/nexus/app/ui/screens/events/EventFullDetailScreen.kt:400:57 'val Icons.Outlined.OpenInNew: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Outlined.OpenInNew.
+2026-12-21T11:26:07.5538362Z w: file:///home/runner/work/PROJETO-NEXUS-/PROJETO-NEXUS-/app/src/main/java/com/nexus/app/ui/screens/home/HomeScreen.kt:313:74 Condition is always 'true'.
+2026-12-21T11:26:07.5540988Z w: file:///home/runner/work/PROJETO-NEXUS-/PROJETO-NEXUS-/app/src/main/java/com/nexus/app/ui/screens/more/DiagnosticsAndWidgetsScreens.kt:63:21 'val LocalClipboardManager: ProvidableCompositionLocal<ClipboardManager>' is deprecated. Use LocalClipboard instead which supports suspend functions.
+2026-12-21T11:26:07.5544278Z w: file:///home/runner/work/PROJETO-NEXUS-/PROJETO-NEXUS-/app/src/main/java/com/nexus/app/ui/screens/planning/GoalFullDetailScreen.kt:301:62 'val Icons.Outlined.TrendingUp: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Outlined.TrendingUp.
+2026-12-21T11:26:11.7476272Z 
+2026-12-21T11:26:11.7505653Z > Task :app:compileDebugJavaWithJavac
+2026-12-21T11:26:11.8460743Z > Task :app:processDebugJavaRes
+2026-12-21T11:26:12.4476087Z > Task :app:bundleDebugClassesToCompileJar
+2026-12-21T11:26:13.2445913Z > Task :app:bundleDebugClassesToRuntimeJar
+2026-12-21T11:26:39.7443215Z > Task :app:dexBuilderDebug
+2026-12-21T11:26:41.2496262Z > Task :app:mergeDebugGlobalSynthetics
+2026-12-21T11:26:43.3455881Z > Task :app:kspDebugUnitTestKotlin
+2026-12-21T11:26:43.5466031Z > Task :app:mergeProjectDexDebug
+2026-12-21T11:26:43.6466270Z > Task :app:mergeDebugJavaResource
+2026-12-21T11:26:45.2456564Z > Task :app:packageDebug
+2026-12-21T11:26:45.2475540Z > Task :app:createDebugApkListingFileRedirect
+2026-12-21T11:26:45.2536142Z > Task :app:assembleDebug
+2026-12-21T11:26:49.4445991Z > Task :app:compileDebugUnitTestKotlin
+2026-12-21T11:26:49.4475646Z > Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+2026-12-21T11:26:49.4505538Z > Task :app:processDebugUnitTestJavaRes
+2026-12-21T11:26:51.2443362Z 
+2026-12-21T11:26:51.2457857Z > Task :app:testDebugUnitTest FAILED
+2026-12-21T11:26:51.2458468Z 
+2026-12-21T11:26:51.2459377Z NotyrTabsAndBackupUnitTests > round-trips CRM state with saved tabs and event budgets through backup validator FAILED
+2026-12-21T11:26:51.2460555Z     java.lang.AssertionError at NotyrTabsAndBackupUnitTests.kt:60
+2026-12-21T11:26:51.2461519Z 
+2026-12-21T11:26:51.2461762Z 262 tests completed, 1 failed
+2026-12-21T11:26:51.3445264Z 
+2026-12-21T11:26:51.3453779Z gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1797852257259.json
+2026-12-21T11:26:51.3455929Z FAILURE: Build failed with an exception.
+2026-12-21T11:26:51.3456419Z 
+2026-12-21T11:26:51.3456795Z * What went wrong:
+2026-12-21T11:26:51.3457505Z Execution failed for task ':app:testDebugUnitTest'.
+2026-12-21T11:26:51.3458882Z > There were failing tests. See the report at: file:///home/runner/work/PROJETO-NEXUS-/PROJETO-NEXUS-/app/build/reports/tests/testDebugUnitTest/index.html
+2026-12-21T11:26:51.3459746Z 
+2026-12-21T11:26:51.3460000Z * Try:
+2026-12-21T11:26:51.3460505Z > Run with --scan to get full insights.
+2026-12-21T11:26:51.3460916Z 
+2026-12-21T11:26:51.3461186Z BUILD FAILED in 2m 39s
+2026-12-21T11:26:51.3467220Z 45 actionable tasks: 45 executed
+2026-12-21T11:26:51.7447065Z ##[error]Process completed with exit code 1.
